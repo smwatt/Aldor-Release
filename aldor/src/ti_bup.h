@@ -19,5 +19,6 @@
 
 extern void             tiBottomUp              (Stab, AbSyn, TForm);
 extern void             tibup                   (Stab, AbSyn, TForm);
+extern void             tibupApplyPreference    (Stab, AbSyn, TForm);
 
 #endif /* !_TI_BUP_H_ */

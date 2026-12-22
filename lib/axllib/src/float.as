@@ -150,7 +150,10 @@ Float: FloatingPointNumberSystem with {
 	outputFixed:	(N) -> ();
 	outputGeneral:	()  -> ();
 	outputGeneral:	(N) -> ();
-	outputSpacing:	(SI) -> ();
+	outputSpacing: (SI) -> ();
+        ++ Set the decimal digit-group size (default10); zero disables spaces.
+        ++ Integer groups count from the decimal point; fractional groups count
+        ++ from its left edge. A leading minus is not a digit. Negative sizes fail.
 	mantissa:	% -> I;
 	exponent:	% -> I;
 	bits:		% -> I;
@@ -922,6 +925,7 @@ Float: FloatingPointNumberSystem with {
 	padFromLeft(s: S): S == {
 		zero? SPACING => s;
 		n: SI := (#s) - 1;
+		n < 0 => s;
 		t: S := new(n + 1 + n quo SPACING, separator);
 		j: SI := minIndex t;
 		for i: SI in 0..n repeat {
@@ -932,13 +936,16 @@ Float: FloatingPointNumberSystem with {
 		t
 	}
 	padFromRight(s: S): S == {
+		import from Char;
 		zero? SPACING => s;
 		n: SI := (#s) - 1;
-		t: S := new(n + 1 + n quo SPACING, separator);
+		n < 0 => s;
+		prefix: SI := if s.(minIndex s) = apply("-", 1$SI) then 1 else 0;
+		t: S := new(n + 1 + (n - prefix) quo SPACING, separator);
 		j: SI := maxIndex t;
 		for i: SI in n..0 by -1 repeat {
 			t.j := s.(i + minIndex s);
-			if (n-i+1) rem SPACING = 0 then j := j-1;
+			if (n-i+1) rem SPACING = 0 and i > prefix then j := j-1;
 			j := j-1;
 		}
 		t
@@ -969,8 +976,11 @@ Float: FloatingPointNumberSystem with {
 		concat(padFromRight int, ".", padFromLeft frac, exp);
 	}
 
-	outputSpacing(n: SI): () ==
-		{ free SPACING; SPACING := n }
+	outputSpacing(n: SI): () == {
+		free SPACING;
+		n < 0 => error "outputSpacing: negative group size";
+		SPACING := n;
+	}
 	outputFixed(): () ==
 		{ free OUTMODE, OUTPREC; OUTMODE := "fixed"; OUTPREC := -1 }
 	outputFixed(n: I): () ==

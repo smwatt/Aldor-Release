@@ -14,201 +14,72 @@ macro {
 	Z  == MachineInteger;
 }
 
-#if ALDOC
-\thistype{String}
-\History{Manuel Bronstein}{4/10/98}{created}
-\Usage{import from \this}
-\Descr{\this~provides basic strings, null--terminated,
-$0$-indexed and without bound checking.}
-\begin{exports}
-\category{\altype{ArrayType}(\altype{Character},
-\altype{PackedPrimitiveArray} \altype{Character})}\\
-\alexp{$+$}: & (\%, \%) $\to$ \% & concatenation\\
-\alexp{char}: & \% $\to$ \altype{Character} & first character\\
-\alexp{coerce}: & \altype{Character} $\to$ \% & conversion to a string\\
-\alexp{coerce}:
-& \% $\to$ \altype{TextReader} & conversion to a text input stream\\
-\alexp{coerce}:
-& \% $\to$ \altype{TextWriter} & conversion to a text output stream\\
-\alexp{error}: & \% $\to$ \builtin{Exit} & error exit\\
-\alexp{leftTrim}: & (\%, \altype{Character}) $\to$ \% & trim leading part\\
-\alexp{rightTrim}: & (\%, \altype{Character}) $\to$ \% & trim trailing part\\
-\alexp{rightTrim!}: & (\%, \altype{Character}) $\to$ \% & trim trailing part\\
-\alexp{new}: & Z $\to$ \% & buffer allocation\\
-\alexp{pointer}: & \% $\to$ \altype{Pointer} &
-conversion to a null--terminated C--string\\
-\alexp{string}: & \altype{Pointer} $\to$ \% &
-conversion from a null--terminated C--string\\
-\alexp{substring}: & (\%, Z)    $\to$ \% & substring\\
-                   & (\%, Z, Z) $\to$ \% & \\
-\end{exports}
-\begin{alwhere}
-Z &==& \altype{MachineInteger}\\
-\end{alwhere}
-#endif
 
+-- Historical documentation: String: Manuel Bronstein; 4/10/98; created.
+-- Historical documentation: StringBuffer: Manuel Bronstein; 14/11/2003; created.
++++: Null-terminated strings, $0$-indexed and without bounds checking.
 String: ArrayType(Ch, PackedPrimitiveArray Ch) with {
+	+++: Concatenates $s$ and $t$ by copying all their characters. Neither input is
+	+++: changed or shares characters with the result. Adding the empty string on either
+	+++: side therefore copies $s$. If $s$ is "abcde", then $s+(s+2)$ is
+	+++: "abcdecde".
 	+: (%, %) -> %;
-#if ALDOC
-\alpage{$+$}
-\Usage{s \name~t}
-\Signature{(\%, \%)}{\%}
-\Params{ {\em s,t} & \% & strings\\ }
-\Retval{$s \name t$ returns the string $s t$. Copies all the characters
-of $s$ and $t$, so $s$ is unchanged after the call, and $s$ and $t$ do
-not share characters with $s + t$.}
-\Remarks{$s + \alfunc{FiniteLinearStructureType}{empty}$
-and $\alfunc{FiniteLinearStructureType}{empty} + s$ both return
-a copy of $s$.}
-\begin{asex}
-If $s$ is the string ``abcde'',
-then $s + (s + 2)$ is the string ``abcdecde''.
-\end{asex}
-#endif
+	+++: Returns the first character of a nonempty string.
 	char: % -> Ch;
-#if ALDOC
-\alpage{char}
-\Usage{\name~s}
-\Signature{\%}{\altype{Character}}
-\Params{ {\em s} & \% & a nonempty string\\ }
-\Descr{Returns the first character of s.}
-#endif
+	+++: Converts a character to a one-character string.
 	coerce: Ch -> %;
+	+++: Creates a text reader with a fresh cursor at the beginning of the string. To read
+	+++: successive values, retain and reuse the reader rather than coercing the string on
+	+++: every read.
+	+++:
+	+++: ~~~aldor
+	+++: import from MachineInteger, String;
+	+++: s := "  12  56";
+	+++: a:MachineInteger := << s::TextReader;
+	+++: b:MachineInteger := << s::TextReader;
+	+++: ~~~
+	+++:
+	+++: ~~~aldor
+	+++: import from MachineInteger, String;
+	+++: s := "  12  56";
+	+++: p := s::TextReader;
+	+++: a:MachineInteger := << p;
+	+++: b:MachineInteger := << p;
+	+++: ~~~
+	+++:
+	+++: The first example assigns $12$ to both a and b; the second assigns $12$ to a
+	+++: and $56$ to b.
 	coerce: % -> TextReader;
+	+++: Creates a text writer with a fresh cursor at the beginning of the string. Writes
+	+++: modify the underlying characters. The string does not grow, so it must have room
+	+++: for all output; writing does not protect against overwriting.
 	coerce: % -> TextWriter;
-#if ALDOC
-\alpage{coerce}
-\Usage{c::\%\\ s::TextReader\\ s::TextWriter}
-\Signatures{
-\name: & \altype{Character} $\to$ \%\\
-\name: & \% $\to$ \altype{TextReader}\\
-\name: & \% $\to$ \altype{TextWriter}\\
-}
-\Params{
-{\em c} & \altype{Character} & a character\\
-{\em s} & \% & a string\\
-}
-\Descr{c::String converts the character c to the string ``c'', while
-s::T where T is an I/O stream type
-converts the string s to a text reader or writer, allowing
-one to read data or write data to it.}
-\Remarks{When writing to a string, you must ensure that the string is
-large enough for all the data that will be written to it, since the
-string will not be extended and this function does not protect you against
-overwriting. When reading from or writing to a string, each coercion to
-a reader or writer resets the stream to the beginning of the string,
-and the string is not side--affected by the subsequent read or write
-operations, while the stream is side--affected.
-Thus, when reading several values from the same string, you must assign
-the reader to a variable and read the values from that variable,
-as in the example below.}
-\begin{asex}
-\begin{ttyout}
-import from MachineInteger, String;
-s := "  12  56";
-a:MachineInteger := << s::TextReader;
-b:MachineInteger := << s::TextReader;
-\end{ttyout}
-assigns the value 12 to both a and b, while
-\begin{ttyout}
-import from MachineInteger, String;
-s := "  12  56";
-p := s::TextReader;
-a:MachineInteger := << p;
-b:MachineInteger := << p;
-\end{ttyout}
-assigns 12 to a and 56 to b.
-\end{asex}
-\alseealso{PrimitiveMemoryBlock}{coerce}
-#endif
+	+++: Writes the message to stderr and exits.
 	error: % -> Exit;
-#if ALDOC
-\alpage{error}
-\Usage{\name~s}
-\Signature{\%}{\builtin{Exit}}
-\Params{ {\em s} & \% & a string\\ }
-\Descr{Writes the message s to \alfunc{TextWriter}{stderr} and exits.}
-#endif
-	++ `leftTrim(s,c)' removes leading  occurrences of `c' from `s'.
-	++ `rightTrim(s,c)' removes trailing occurrences of `c' from `s'.
+	+++: Returns a copy of $s$ without leading occurrences of $c$. If its first
+	+++: character is not $c$, returns $s$ without copying.
 	leftTrim: (%, Character) -> %;
+        +++: Returns a copy of $s$ without trailing occurrences of $c$. If its last
+        +++: character is not $c$, returns $s$ without copying.
         rightTrim: (%, Character) -> %;
+        +++: Removes trailing occurrences of $c$ in place, without copying $s$.
         rightTrim!: (%, Character) -> %;
-#if ALDOC
-\alpage{leftTrim,rightTrim}
-\altarget{leftTrim}
-\altarget{rightTrim}
-\altarget{rightTrim!}
-\Usage{leftTrim(s, c)\\ rightTrim(s, c)\\ rightTrim!(s, c)}
-\Signature{(\%, \altype{Character})}{\%}
-\Params{
-{\em s} & \% & a string\\
-\emph{c} & \altype{Character} & a character\\
-}
-\Descr{leftTrim(s,c) (resp.~rightTrim(s,c)) returns a copy of \emph{s}
-without its leading (resp.~trailing) occurences of \emph{c}.
-No copy is made and \emph{s} is returned if the leading (resp.~trailing)
-character of \emph{s} is not \emph{c}.
-rightTrim!(s,c) removes the trailing occurences of \emph{c} from \emph{s}
-without making a copy.}
-#endif
+	+++: Creates $n+1$ null characters for a nonnegative size $n$, useful as a
+	+++: fixed-capacity memory buffer or TextWriter destination.
 	new: Z -> %;
-#if ALDOC
-\alpage{new}
-\Usage{\name~n}
-\Signature{\altype{MachineInteger}}{\%}
-\Params{ {\em n} & \altype{MachineInteger} & a nonnegative size\\ }
-\Retval{Returns a string of $n+1$ null characters. This is useful when
-creating a memory buffer of a specified number of bytes, or when creating
-a string to be used as an \altype{TextWriter}.}
-#endif
+	+++: Returns the C pointer for the null-terminated string. Use this adapter for C calls
+	+++: even though it is a no-op in release builds; debug builds require it. Declare C
+	+++: char* parameters as Pointer in Aldor prototypes.
 	pointer: % -> Pointer;
+	+++: Views a null-terminated C string at pointer $p$. Use this adapter even though it
+	+++: is a no-op in release builds; debug builds require it.
 	string: Pointer -> %;
-#if ALDOC 
-\alpage{pointer,string}
-\altarget{pointer}
-\altarget{string}
-\Usage{pointer~s\\ string~p}
-\Signatures{
-pointer: & \% $\to$ \altype{Pointer}\\
-string: & \altype{Pointer} $\to$ \%\\
-}
-\Params{ 
-{\em s} & \% & A \salli string\\
-{\em p} & \altype{Pointer} & A null--terminated C--string\\
-}
-\Descr{Use those functions to safely convert between null--terminated
-returned or needed by C--functions
-and \salli strings. Those functions have no effect
-in the release version of \salli, but they are
-necessary when using the debug version, so it is recommended to use
-them in all cases. The C--type {\tt char*} should be replaced
-by \altype{Pointer} in the prototypes
-when using C--functions in \salli clients.}
-#endif
 	string: Literal -> %;
-	++ `substring(s, start, len)' returns the substring of `s'
-	++ of length `len' beginning at position `start'.
+        +++: Copies the substring beginning at index $n$. In particular,
+        +++: substring(s,0) copies the entire string.
         substring: (%, Z) -> %;
+        +++: Copies the substring of length $m$ beginning at index $n$.
         substring: (%, Z, Z) -> %;
-#if ALDOC
-\alpage{substring}
-\Usage{\name(s, n)\\ \name(s, n, m)}
-\Signatures{
-\name: & (\%, \altype{MachineInteger}) $\to$ \%\\
-\name: & (\%, \altype{MachineInteger}, \altype{MachineInteger}) $\to$ \%\\
-}
-\Params{
-{\em s} & \% & a string\\
-\emph{n} & \altype{MachineInteger} & an index\\
-\emph{m} & \altype{MachineInteger} & a length\\
-}
-\Descr{
-\name(s,n) returns a copy of the substring starting at position \emph{n}
-of \emph{s}, while \name(s,n,m) returns a copy of the substring of length
-\emph{m} starting at position \emph{n} of \emph{s}.}
-\Remarks{\name(s,0) returns a copy of \emph{s}.}
-#endif
 } == add {
 	Rep == PackedPrimitiveArray Ch;
 
@@ -488,62 +359,20 @@ extend Enumeration(T: Tuple Type): Join(PrimitiveType, OutputType) == add {
 	}
 }
 
-#if ALDOC
-\thistype{StringBuffer}
-\History{Manuel Bronstein}{14/11/2003}{created}
-\Usage{import from \this}
-\Descr{\this~provides extensible character buffers that can be used as
-input or output, either for reading an undetermined number of characters
-from a \altype{TextReader} into them,
-or for writing an undetermined number of characters into them.}
-\begin{exports}
-\category{\altype{DataStructureType}}\\
-\category{\altype{OutputType}}\\
-\category{\altype{PrimitiveType}}\\
-\alexp{coerce}:
-& \% $\to$ \altype{TextReader} & conversion to a text input stream\\
-\alexp{coerce}:
-& \% $\to$ \altype{TextWriter} & conversion to a text output stream\\
-\alfunc{FiniteLinearStructureType}{empty}: & \% & create an empty string\\
-\alexp{string}: & \% $\to$ \altype{String} & conversion to a regular string\\
-\end{exports}
-#endif
 
++++: Extensible character buffers for reading or writing an undetermined number of
++++: characters.
 StringBuffer: Join(DataStructureType, PrimitiveType, OutputType) with {
+	+++: Creates a text reader over the buffer.
 	coerce: % -> TextReader;
+	+++: Creates a text writer over the buffer. The buffer grows to accommodate all output.
 	coerce: % -> TextWriter;
-#if ALDOC
-\alpage{coerce}
-\Usage{s::TextReader\\ s::TextWriter}
-\Signatures{
-\name: & \% $\to$ \altype{TextReader}\\
-\name: & \% $\to$ \altype{TextWriter}\\
-}
-\Params{ {\em s} & \% & a string\\ }
-\Descr{s::T where T is an I/O stream type
-converts the string s to a text reader or writer, allowing
-one to read data or write data to it.}
-\Remarks{When writing to an extensible string, the string grows to
-accomodate all the data that you write to it.}
-#endif
+	+++: Creates a new empty extensible buffer.
 	new: () -> %;
-#if ALDOC
-\alpage{new}
-\Signature{()}{\%}
-\Retval{Returns a new empty buffer.}
-#endif
+	+++: Returns the underlying string without copying. Later modifications to the buffer
+	+++: can affect that string. Copy the returned string when independent storage is
+	+++: required.
 	string: % -> String;
-#if ALDOC 
-\alpage{string}
-\Usage{\name~s}
-\Signature{\%}{\altype{String}}
-\Params{ {\em s} & \% & a string\\ }
-\Descr{Returns the underlying string.}
-\Remarks{This function does not make a copy of the string, so if
-\emph{s} is modified after calling {\tt str := \name s},
-then \emph{str} is affected. Use \alfunc{CopyableType}{copy} on
-\emph{str} if you need to prevent this.}
-#endif
 } == add {
 	Rep == Record(sz:Z, str:String);
 	import from String;

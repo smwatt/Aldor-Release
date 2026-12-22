@@ -14,6 +14,7 @@
 // Copyright (C) 1990-2026 Stephen M. Watt.
 
 # include "axlphase.h"
+# include "unicode.h"
 
 /*****************************************************************************
  *
@@ -374,6 +375,15 @@ scmdHandleLibrary(MutString id, MutString key)
         bool            keyed;
 
         /* Intern the symbol, if present. */
+        std::string canonical;
+        // Command labels are historically raw whitespace-delimited strings,
+        // not source tokens: U_tag is referenced as U__tag in Aldor source.
+        if (id) {
+                size_t bad;
+                if (!aldor::unicode::validate(std::string_view(id), bad))
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,"Malformed UTF-8 in library label.");
+                if (aldor::unicode::canonicalName(id, canonical)) id = canonical.data();
+        }
         sym  = id ? Symbol::intern(id) : 0;
 
         /* Determine if the argument is a true file name or a library key. */

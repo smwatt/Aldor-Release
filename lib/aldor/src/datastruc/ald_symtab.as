@@ -10,54 +10,17 @@
 
 #include "aldor"
 
-#if ALDOC
-\thistype{SymbolTable}
-\History{Manuel Bronstein}{10/01/96}{created}
-\Usage{import from \this~T}
-\Params{ T & \altype{PrimitiveType} & Type of the symbols in the table\\ }
-\Descr{\this~T provides symbol tables where all the symbols have type T.}
-\begin{exports}
-\alexp{apply}:
-& (\%, \altype{Symbol}) $\to$ \altype{Partial} T & Search for a symbol\\
-\alexp{set!}: & (\%, \altype{Symbol}, T) $\to$ T & Add a symbol\\
-\alexp{table}: & () $\to$ \% & Create an empty table\\
-\end{exports}
-#endif
 
+-- Historical documentation: SymbolTable: Manuel Bronstein; 10/01/96; created.
++++: Symbol tables with values of type $T$.
 SymbolTable(T:PrimitiveType):with {
+	+++: Looks up the symbol, returning its value if found and failed otherwise.
 	apply: (%, Symbol) -> Partial T;
-#if ALDOC
-\alpage{apply}
-\Usage{ \name(t, x)\\t~x }
-\Signature{(\%, \altype{Symbol})}{\altype{Partial} T}
-\Params{
-{\em t} & \% & A symbol table\\
-{\em x} & \altype{Symbol} & A variable name\\
-}
-\Retval{Returns the value that x has in t if it is found, \failed otherwise.}
-#endif
+	+++: Assigns $v$ to symbol $x$ in table $t$, replacing any previous value, and
+	+++: returns $v$.
 	set!: (%, Symbol, T) -> T;
-#if ALDOC
-\alpage{set!}
-\Usage{ \name(t, x, v)\\t.x := v }
-\Signature{(\%, \altype{Symbol}, T)}{T}
-\Params{
-{\em t} & \% & A symbol table\\
-{\em x} & \altype{Symbol} & A variable name\\
-{\em v} & T & A value\\
-}
-\Descr{Assigns the value v to x in t. If x already had a value in t, the
-older value is lost.}
-\Retval{Returns v.}
-#endif
+	+++: Creates an empty symbol table.
 	table: () -> %;
-#if ALDOC
-\alpage{table}
-\Usage{\name()}
-\Signature{()}{\%}
-\Retval{Returns an empty symbol table.}
-\alseealso{\alexp{set!}}
-#endif
 } == add {
 	Rep == HashTable(Symbol, T);
 	import from Rep;

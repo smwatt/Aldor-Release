@@ -24,6 +24,15 @@
  *
  ****************************************************************************/
 
+// Any is valid in backend-neutral data; an executable query never returns it.
+enum class FoamHostEnv : unsigned char {
+        Any = 0,
+        FoamInterpreter = 1,
+        C99 = 2,
+        CommonLisp = 3,
+        Scheme = 4
+};
+
 enum foamTag {
         FOAM_START,
                 /*
@@ -142,11 +151,109 @@ enum foamTag {
 
                 FOAM_NARY_LIMIT,
 
-        FOAM_LIMIT = FOAM_NARY_LIMIT
+        /* Frozen legacy wire bound AND unset-kind sentinel. */
+        FOAM_LIMIT = FOAM_NARY_LIMIT,
+        FOAM_Bits1 = FOAM_LIMIT + 1,
+        FOAM_Bits2, FOAM_Bits4, FOAM_Bits8,
+        FOAM_Bits16, FOAM_Bits32, FOAM_Bits64, FOAM_Bits128,
+        FOAM_BitsOp,
+        FOAM_ScalarOp,
+        FOAM_NonAssoc,           /* Structural association boundary, not a builtin. */
+        FOAM_Box,                /* Tagged Word; current native adapters use 64 bits. */
+        FOAM_RepCell,            /* Internal bounded scalar storage, not a Box. */
+        FOAM_TAG_LIMIT
 };
 
 typedef enum foamTag           FoamTag;
 
+/* Wire tags retain their historical ordinals. Type families, intrinsic
+ * widths and physical target representations are separate questions. */
+static inline bool foamIsBitsType(int tag) {
+        return tag >= FOAM_Bits1 && tag <= FOAM_Bits128;
+}
+static inline bool foamIsFixedIntegerType(int tag) {
+        return tag >= FOAM_Int8 && tag <= FOAM_Int128;
+}
+static inline bool foamIsFixedBitType(int tag) {
+        return foamIsBitsType(tag) || foamIsFixedIntegerType(tag);
+}
+/* Intrinsic width of the fixed bit carriers (Bits and legacy Int literals).
+ * Zero for every other family, including Box, Word and floating carriers. */
+static inline int foamFixedBitWidth(int tag) {
+        if (foamIsBitsType(tag)) return 1 << (tag - FOAM_Bits1);
+        if (foamIsFixedIntegerType(tag)) return 8 << (tag - FOAM_Int8);
+        return 0;
+}
+static inline unsigned foamIntrinsicWidth(int tag) {
+        switch (tag) {
+        case FOAM_Char: case FOAM_Byte: return BYTE_BITS;
+        case FOAM_HInt: return 16;
+        case FOAM_SFlo: return 32;
+        case FOAM_DFlo: return 64;
+        default: return foamFixedBitWidth(tag);
+        }
+}
+/* Positive proof about stored contents, never an inference from byte width. */
+static inline bool foamIsPointerFreeRepresentation(int tag) {
+        return foamIsBitsType(tag) || foamIsFixedIntegerType(tag) ||
+               tag == FOAM_Bool || tag == FOAM_Byte || tag == FOAM_Char ||
+               tag == FOAM_HInt || tag == FOAM_SInt || tag == FOAM_SFlo ||
+               tag == FOAM_DFlo;
+}
+// B41.0a: declared representation, not equality of widths or an ABI proof.
+static inline bool foamIsWordRepresentation(int tag) {
+        return tag==FOAM_Word || tag==FOAM_Bool;
+}
+// Physical reference carrier, not a claim of ownership or pointer-free payload.
+static inline bool foamIsReferenceCarrier(int tag) {
+        return tag==FOAM_Nil || tag==FOAM_Ptr || tag==FOAM_Rec || tag==FOAM_Arr ||
+               tag==FOAM_RRec || tag==FOAM_TR || tag==FOAM_Clos || tag==FOAM_Env ||
+               tag==FOAM_Prog || tag==FOAM_BInt;
+}
+namespace aldor::scalar {
+// Explicit target facts; zero means unknown. No compiler-host sizeof inference.
+struct Target {
+        unsigned wordWidth=0, sintWidth=0;
+        bool asciiCharacters=false;
+        unsigned floatWidth=0, pointerWidth=0, boxWidth=0;
+        unsigned boxRepresentation=0; // Unknown unless the selected target supplies it.
+};
+}
+/* Physical bit width for the explicitly supplied target; zero means unknown.
+ * Small Bits carriers occupy a byte. Box and pointer widths are independent
+ * target facts, not properties of Word and not compiler-host sizeof values. */
+static inline unsigned foamRepresentationWidth(int tag, const aldor::scalar::Target &target) {
+        if (foamIsWordRepresentation(tag)) return target.wordWidth;
+        if (tag==FOAM_Box) return target.boxWidth;
+        if (tag==FOAM_SInt) return target.sintWidth;
+        if (foamIsReferenceCarrier(tag) || tag==FOAM_CEnv || tag==FOAM_CProg)
+                return target.pointerWidth;
+        unsigned bits=foamIntrinsicWidth(tag);
+        return bits && bits<BYTE_BITS ? BYTE_BITS : bits;
+}
+static inline bool foamIsScalarLiteralTag(int tag) {
+        return tag < FOAM_DATA_LIMIT || foamIsBitsType(tag);
+}
+/* New opcodes are local to BitsOp; legacy builtin ordinals are unchanged. */
+enum foamBitsOperation {
+        FOAM_BITS_AND, FOAM_BITS_OR, FOAM_BITS_XOR, FOAM_BITS_NOT,
+        FOAM_BITS_EQ, FOAM_BITS_SEXT, FOAM_BITS_ZEXT
+};
+#define FOAM_WIRE_EXTENSION 239
+static inline int foamWireTag(int tag, int format) {
+        return tag > FOAM_LIMIT ? FOAM_WIRE_EXTENSION + tag - FOAM_Bits1
+             : tag + format * (FOAM_LIMIT - FOAM_VECTOR_START);
+}
+static inline int foamWireFormat(int wire) {
+        return wire >= FOAM_WIRE_EXTENSION || wire < FOAM_VECTOR_START ? 0
+             : (wire - FOAM_VECTOR_START) / (FOAM_LIMIT - FOAM_VECTOR_START);
+}
+extern int foamWireDecode(int wire, int format);
+
+static_assert(FOAM_LIMIT == 83 && FOAM_VECTOR_START == 44);
+static_assert(FOAM_NonAssoc == 94 && FOAM_WIRE_EXTENSION + FOAM_NonAssoc - FOAM_Bits1 == 249);
+static_assert(FOAM_Box == 95 && FOAM_WIRE_EXTENSION + FOAM_Box - FOAM_Bits1 == 250);
+static_assert(FOAM_WIRE_EXTENSION + FOAM_TAG_LIMIT - FOAM_Bits1 <= 256);
 
 enum foamBValTag {
         FOAM_BVAL_START,
@@ -441,11 +548,108 @@ enum foamBValTag {
 #if EDIT_1_0_n1_AB
                 FOAM_BVal_ssaPhi,
 #endif
-                /* Aldor canonical-word 32-bit type-code combiner. */
-                FOAM_BVal_AldorHash32Combine,
+        /* Aldor canonical-word 32-bit type-code combiner. */
+        FOAM_BVal_AldorHash32Combine,
+
+        /* D072B1 typed Box operations; appended to preserve old ordinals. */
+        FOAM_BVal_BoxBits32,
+        FOAM_BVal_BoxInt32,
+        FOAM_BVal_BoxFlo32,
+        FOAM_BVal_BoxBits128,
+        FOAM_BVal_BoxRec,
+        FOAM_BVal_UnboxBits32,
+        FOAM_BVal_UnboxInt32,
+        FOAM_BVal_UnboxFlo32,
+        FOAM_BVal_UnboxBits128,
+        FOAM_BVal_UnboxRec,
+        FOAM_BVal_IsBoxBits32,
+        FOAM_BVal_IsBoxInt32,
+        FOAM_BVal_IsBoxFlo32,
+        FOAM_BVal_IsBoxBits128,
+        FOAM_BVal_IsBoxRec,
+        /* D072C 64-bit scalar Box operations; appended for AO29 stability. */
+        FOAM_BVal_BoxBits64,
+        FOAM_BVal_BoxInt64,
+        FOAM_BVal_BoxNat64,
+        FOAM_BVal_BoxFlo64,
+        FOAM_BVal_UnboxBits64,
+        FOAM_BVal_UnboxInt64,
+        FOAM_BVal_UnboxNat64,
+        FOAM_BVal_UnboxFlo64,
+        FOAM_BVal_IsBoxBits64,
+        FOAM_BVal_IsBoxInt64,
+        FOAM_BVal_IsBoxNat64,
+        FOAM_BVal_IsBoxFlo64,
+        /* Bounded constructors are appended AO29-compatible BCalls. */
+        FOAM_BVal_Box32Bits64,
+        FOAM_BVal_Box32Int64,
+        FOAM_BVal_Box32Nat64,
+        FOAM_BVal_Box32Flo64,
+        FOAM_BVal_Box32Bits128,
+        FOAM_BVal_Box64Bits128,
+        /* D073 Pair operations use Pair-coded managed Box references. */
+        FOAM_BVal_Pair_New,
+        FOAM_BVal_Pair_Car,
+        FOAM_BVal_Pair_Cdr,
+        FOAM_BVal_Pair_SetCar,
+        FOAM_BVal_Pair_SetCdr,
+        FOAM_BVal_BoxPair,
+        FOAM_BVal_UnboxPair,
+        FOAM_BVal_IsBoxPair,
+        /* D075 Arr references use MNode/code-7, appended for AO29 stability. */
+        FOAM_BVal_BoxArr,
+        FOAM_BVal_UnboxArr,
+        FOAM_BVal_IsBoxArr,
+        /* D078 Het references use MNode/code-4, appended for AO29 stability. */
+        FOAM_BVal_BoxHet,
+        FOAM_BVal_UnboxHet,
+        FOAM_BVal_IsBoxHet,
+        /* D079 Gar references use MNode/code-3, appended for AO29 stability. */
+        FOAM_BVal_BoxGar,
+        FOAM_BVal_UnboxGar,
+        FOAM_BVal_IsBoxGar,
+        /* B41.7a: backend/link queries append stable AO29 ordinals. */
+        FOAM_BVal_HostEnvironment,
+        FOAM_BVal_HostHasNativeIntegers,
+        FOAM_BVal_HostHasGmpProvider,
+        FOAM_BVal_HostUsesBdwGc,
+        /* B41.7b: signed immediate IData, not generic Int64 boxing. */
+        FOAM_BVal_TryBoxIData,
+        FOAM_BVal_UnboxIData,
+        FOAM_BVal_IsBoxIData,
+        /* Compiler-private scalar transfer operations. Old ordinals stay fixed. */
+        FOAM_BVal_RepCellLow,
+        FOAM_BVal_RepCellHigh,
+        FOAM_BVal_RepCellJoin,
+        FOAM_BVal_DataBufferPrepare,
+        FOAM_BVal_DataBufferEnsure,
+        FOAM_BVal_DataBufferGet,
+        FOAM_BVal_DataBufferSet,
+        FOAM_BVal_DataBufferCapture,
+        FOAM_BVal_DataCall,
+        /* REP1 pure representation queries; existing AO ordinals stay fixed. */
+        FOAM_BVal_SFixBits,
+        FOAM_BVal_SFloBits,
         FOAM_BVAL_LIMIT
 };
+constexpr bool
+foamHostQuery(unsigned op)
+{
+        return op >= FOAM_BVal_HostEnvironment && op <= FOAM_BVal_HostUsesBdwGc;
+}
+constexpr bool
+foamRepresentationQuery(unsigned op)
+{
+        return op == FOAM_BVal_SFixBits || op == FOAM_BVal_SFloBits;
+}
+// Shared by folding and backends; unknown/unsupported targets leave out intact.
+extern bool foamRepresentationParameter(unsigned op, const aldor::scalar::Target &, AInt &out);
+/* Persistent target requirements, distinct from transient optimizer facts. */
+extern bool foamBoxProfileSupported(unsigned, const aldor::scalar::Target &);
+extern unsigned foamNativeBoxProfile();
 
+static_assert(FOAM_BVAL_START == 0);
+static_assert(FOAM_BVAL_LIMIT <= 2048, "legacy builtins exceed family zero");
 
 enum foamProtoTag {
    FOAM_PROTO_START,
@@ -509,38 +713,83 @@ union foamArg;
  * Node layout and Store allocation remain unchanged.
  */
 class Foam {
-public:
+      public:
         Foam() = default;
-        constexpr Foam(std::nullptr_t) noexcept : rep_(nullptr) {}
+        constexpr Foam(std::nullptr_t) noexcept : rep_(nullptr)
+        {
+        }
 
-        static Foam fromPointer(void *p) noexcept { return Foam(p); }
-        static Foam fromPacked(AInt bits) noexcept { return Foam(bits); }
-        void *asPointer() const noexcept { return rep_; }
-        AInt packed() const noexcept
-                { return static_cast<AInt>(reinterpret_cast<std::uintptr_t>(rep_)); }
+        static Foam
+        fromPointer(void *p) noexcept
+        {
+                return Foam(p);
+        }
+        static Foam
+        fromPacked(AInt bits) noexcept
+        {
+                return Foam(bits);
+        }
+        void *
+        asPointer() const noexcept
+        {
+                return rep_;
+        }
+        AInt
+        packed() const noexcept
+        {
+                return static_cast<AInt>(
+                        reinterpret_cast<std::uintptr_t>(rep_));
+        }
 
-        foam *operator->() const noexcept { return rep_; }
-        bool isNull() const noexcept { return rep_ == nullptr; }
-        explicit operator bool() const noexcept { return !isNull(); }
+        foam *
+        operator->() const noexcept
+        {
+                return rep_;
+        }
+        bool
+        isNull() const noexcept
+        {
+                return rep_ == nullptr;
+        }
+        explicit
+        operator bool() const noexcept
+        {
+                return !isNull();
+        }
 
-        FoamTag tag() const noexcept;
-        Length &argc() const noexcept;
+        FoamTag  tag() const noexcept;
+        Length  &argc() const noexcept;
         foamArg *argv() const noexcept;
 
-        friend bool operator==(Foam a, Foam b) noexcept
-                { return a.rep_ == b.rep_; }
-        friend bool operator!=(Foam a, Foam b) noexcept
-                { return !(a == b); }
-        friend bool operator==(Foam a, std::nullptr_t) noexcept
-                { return a.isNull(); }
-        friend bool operator!=(Foam a, std::nullptr_t) noexcept
-                { return !a.isNull(); }
+        friend bool
+        operator==(Foam a, Foam b) noexcept
+        {
+                return a.rep_ == b.rep_;
+        }
+        friend bool
+        operator!=(Foam a, Foam b) noexcept
+        {
+                return !(a == b);
+        }
+        friend bool
+        operator==(Foam a, std::nullptr_t) noexcept
+        {
+                return a.isNull();
+        }
+        friend bool
+        operator!=(Foam a, std::nullptr_t) noexcept
+        {
+                return !a.isNull();
+        }
 
-private:
-        explicit Foam(void *p) noexcept
-                : rep_(reinterpret_cast<foam *>(p)) {}
+      private:
+        explicit Foam(void *p) noexcept : rep_(reinterpret_cast<foam *>(p))
+        {
+        }
         explicit Foam(AInt bits) noexcept
-                : rep_(reinterpret_cast<foam *>(static_cast<std::uintptr_t>(bits))) {}
+            : rep_(reinterpret_cast<foam *>(static_cast<std::uintptr_t>(bits)))
+        {
+        }
         foam *rep_;
 };
 
@@ -571,13 +820,16 @@ struct foamHdr {
         BPack(FoamTag)          tag;
         BPack(UByte)            mark;    /* Foam Audit tag */
         BPack(UByte)            dvMark;  /* deadvar elim tag */
+        /* Semantic flags survive optimizer scratch use. Keeping these in the
+         * scratch union makes a definition number or pointer an invalid bool
+         * and can change dead-code decisions in optimized compiler builds. */
+        bool                    pure;
+        bool                    fixed;
+        bool                    lazy;
         SrcPos                  pos;     /* src pos of FOAM_Seq elements */
         union {
                 OptInfo         opt;     /* info for optimizer */
-                bool            pure;    /* true for pure calls */
-                bool            fixed;   /* true for fixed decls */
                 Symbol          sym;     /* ... to be used in genc */
-                bool            lazy;    /* EInfo used inside lazy getter */
                 int             defNo;   /* Used by of_copyp.c (see file) */
                 UdInfoList      defList; /* Reaching definitions (of_copyp.c)*/
                 ExpInfo         expInfo; /* for common subexpr elimination */
@@ -592,10 +844,10 @@ struct foamHdr {
 };
 
 union foamArg {
-        Foam       code;
-        AInt       data;
-        MutString  str;
-        BInt       bint;
+        Foam      code;
+        AInt      data;
+        MutString str;
+        BInt      bint;
 };
 
 struct foamGen {
@@ -1073,6 +1325,12 @@ struct foamCast {
         Foam                    expr;
 };
 
+#define foamNewNonAssoc(e)      foamNew(FOAM_NonAssoc, 1, e)
+struct foamNonAssoc {
+        struct foamHdr hdr;
+        Foam expr;
+};
+
 struct foamPCall {
         struct foamHdr          hdr;
         AInt                    protocol;
@@ -1279,6 +1537,7 @@ union foam {
         struct foamRRNew        foamRRNew;
         struct foamTRNew        foamTRNew;
         struct foamCast         foamCast;
+        struct foamNonAssoc     foamNonAssoc;
         struct foamPCall        foamPCall;
         struct foamBCall        foamBCall;
         struct foamCCall        foamCCall;
@@ -1303,12 +1562,21 @@ union foam {
 };
 
 #ifdef __cplusplus
-inline FoamTag Foam::tag() const noexcept
-        { return static_cast<FoamTag>(rep_->hdr.tag); }
-inline Length &Foam::argc() const noexcept
-        { return rep_->hdr.argc; }
-inline foamArg *Foam::argv() const noexcept
-        { return rep_->foamGen.argv; }
+inline FoamTag
+Foam::tag() const noexcept
+{
+        return static_cast<FoamTag>(rep_->hdr.tag);
+}
+inline Length &
+Foam::argc() const noexcept
+{
+        return rep_->hdr.argc;
+}
+inline foamArg *
+Foam::argv() const noexcept
+{
+        return rep_->foamGen.argv;
+}
 #endif
 
 /******************************************************************************
@@ -1364,7 +1632,9 @@ extern struct foamProto_info foamProtoInfoTable[];
 extern struct foamDDecl_info foamDDeclInfoTable[];
 
 #define foamInfo(tag)       (foamInfoTable    [(int)(tag)-(int)FOAM_START])
-#define foamBValInfo(tag)   (foamBValInfoTable[(int)(tag)-(int)FOAM_BVAL_START])
+// Historical metadata only: reject before indexing even at indirect macro sites.
+extern struct foamBVal_info &foamLegacyBuiltinInfo(AInt);
+#define foamBValInfo(tag)   foamLegacyBuiltinInfo(tag)
 #define foamProtoInfo(tag)  (foamProtoInfoTable[(int)(tag)-(int)FOAM_PROTO_START])
 #define foamDDeclInfo(tag)  (foamDDeclInfoTable[(int)(tag)])
 
@@ -1402,9 +1672,9 @@ extern struct foamDDecl_info foamDDeclInfoTable[];
 #define foamDvMark(foam)     ((foam)->hdr.dvMark)
 #define foamPos(foam)        ((foam)->hdr.pos)
 #define foamOptInfo(foam)    ((foam)->hdr.info.opt)
-#define foamPure(foam)       ((foam)->hdr.info.pure)
-#define foamFixed(foam)      ((foam)->hdr.info.fixed)
-#define foamLazy(foam)       ((foam)->hdr.info.lazy)
+#define foamPure(foam)       ((foam)->hdr.pure)
+#define foamFixed(foam)      ((foam)->hdr.fixed)
+#define foamLazy(foam)       ((foam)->hdr.lazy)
 #define foamSyme(foam)       ((foam)->hdr.syme)
 #define foamStab(foam)       ((foam)->hdr.info.stab)
 
@@ -1429,6 +1699,11 @@ extern struct foamDDecl_info foamDDeclInfoTable[];
 #define IB_SINGLESTMT    (1 << 11)      /* prog has a single statement   */
 #define IB_CALLEDONCE    (1 << 12)      /* prog is called once.          */
 #define IB_NOENVUSE      (1 << 13)      /* Prog does not refer to its environment */
+#define IB_LOOP_EXPANDED (1 << 14)      /* Avoid expanding scalar remainders again */
+#define IB_BOX_PROFILE_SHIFT 15
+#define IB_BOX_PROFILE_MASK (3 << IB_BOX_PROFILE_SHIFT)
+#define foamProgBoxProfile(x) \
+        (((x)->foamProg.infoBits & IB_BOX_PROFILE_MASK) >> IB_BOX_PROFILE_SHIFT)
 
 /* Foam prog information bits */
 #define foamProgIsSidingEffect(x) ((x)->foamProg.infoBits & IB_SIDE)
@@ -1463,6 +1738,8 @@ extern struct foamDDecl_info foamDDeclInfoTable[];
 #define foamProgSetHasSingleStmt(x)  ((x)->foamProg.infoBits |= IB_SINGLESTMT)
 #define foamProgSetIsCalledOnce(x)   ((x)->foamProg.infoBits |= IB_CALLEDONCE)
 #define foamProgSetNoEnvUse(x)       ((x)->foamProg.infoBits |= IB_NOENVUSE)
+extern unsigned foamBoxProfile(Foam);
+extern unsigned foamRequireBoxProfile(Foam, unsigned inherited = 0);
 
 #define foamProgUnsetSide(x)         ((x)->foamProg.infoBits &= ~IB_SIDE)
 #define foamProgUnsetLeaf(x)         ((x)->foamProg.infoBits &= ~IB_LEAF)
@@ -1528,6 +1805,18 @@ Statement( {                                                            \
 
 
 extern void              foamInit       (void);
+extern bool              foamNeedsScalarAwarePasses    (Foam);
+extern bool              foamHasNonAssoc(Foam);
+// Analysis/final-backend view only; never peel association boundaries for algebra.
+extern Foam              foamSkipNonAssoc(Foam);
+extern bool              foamHasNewBuiltins (Foam);
+extern bool              foamIsNewBuiltin (Foam);
+extern Foam              foamNormalizeBuiltins (Foam, Foam formats = nullptr, Foam prog = nullptr);
+extern void              foamBuiltinValidate (Foam);
+extern bool              foamBuiltinMustEvaluate (Foam);
+extern FoamTag           foamBuiltinResultType (Foam);
+extern void              foamRejectInternalExecution (Foam);
+extern void              foamRejectBuiltinExecution (Foam, const char *);
 
 extern Foam              foamNewEmpty   (FoamTag t, Length argc);
 
@@ -1561,6 +1850,28 @@ foamNewSetArg(foamArg &arg, T value)
                 static_assert(!sizeof(U), "unsupported foamNew argument type");
 }
 
+// B41.0: recognize logical Bool independently of bitstrings. Raw legacy or
+// foreign noncanonical payloads require a compatibility proof, not masking.
+// Casts and predicate evaluation belong to the forthcoming optimizer steps.
+inline bool foamBoolConstantValue(Foam foam, bool &value)
+{
+        if (!foam || foamTag(foam)!=FOAM_Bool || foamArgc(foam)!=1)
+                return false;
+        AInt payload=foam->foamBool.BoolData;
+        if (payload!=0 && payload!=1) return false;
+        value=payload==1;
+        return true;
+}
+
+inline void foamCanonicalizeScalarLiteral(Foam foam)
+{
+        int width = foamFixedBitWidth(foamTag(foam));
+        if (!width) return;
+        for (Length i = 0; i < foamArgc(foam); ++i)
+                foamArgv(foam)[i].data &= 255;
+        if (width < 8) foamArgv(foam)[0].data &= (1 << width) - 1;
+}
+
 template <class... Args>
 inline Foam
 foamNew(FoamTag tag, Length argc, Args... args)
@@ -1570,6 +1881,7 @@ foamNew(FoamTag tag, Length argc, Args... args)
         Foam foam = foamNewEmpty(tag, argc);
         Length i = 0;
         (foamNewSetArg(foamArgv(foam)[i++], args), ...);
+        foamCanonicalizeScalarLiteral(foam);
         return foam;
 }
 #endif
@@ -1594,6 +1906,7 @@ extern Foam              foamCopyNode   (Foam);
 extern bool              foamAuditAll   (Foam, UShort);
 extern bool              foamAudit      (Foam);
 extern void              foamAuditSetAll(void);
+extern bool              foamValidateProgLabels(Foam);
 extern int               foamTagLimit   (void);
 extern int               foamTagSpanLength(void);
 
@@ -1638,6 +1951,9 @@ extern Foam              foamGetProgHdrFrBuffer (Buffer, int);
 extern FoamTag           foamExprType   (Foam, Foam, Foam, FoamBox, FoamBox,
                                          AInt *);
 extern int               foamCountSubtreesOfKind(Foam foam, FoamTag kind);
+/* The optional first statement captures a new DataType entry's incoming
+ * transfer words before activation allocation can invoke another call. */
+extern Foam              foamDataEntryCapture(Foam prog);
 
 #define foamIsBCallOf(fm,bv)    \
         ((fm) && foamTag(fm) == FOAM_BCall && (fm)->foamBCall.op == (bv))
@@ -1657,6 +1973,19 @@ extern int               foamCountSubtreesOfKind(Foam foam, FoamTag kind);
 #define foamTRDDeclIDecl(ddecl, n) ((ddecl)->foamDDecl.argv[1+(n)])
 #define foamTRDDeclTDecl(ddecl, n) ((ddecl)->foamDDecl.argv     \
                                     [1+ foamTRDDeclIDeclN(ddecl) + (n)])
+
+static inline bool
+foamTRDDeclIsPointerFree(Foam format)
+{
+        if (!format || format->foamDDecl.usage != FOAM_DDecl_TrailingArray)
+                return false;
+        /* Entry0 describes the header/tail split, not an application field. */
+        for (Length i = 1; i < foamDDeclArgc(format); ++i)
+                if (!foamIsPointerFreeRepresentation(
+                            format->foamDDecl.argv[i]->foamDecl.type))
+                        return false;
+        return true;
+}
 
 /*
  * This macro can be used to strip multiple casts from an expression. Be

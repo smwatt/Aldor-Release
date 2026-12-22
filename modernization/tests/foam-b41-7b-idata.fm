@@ -1,0 +1,22 @@
+; B41.7b: selected-backend signed IData, multiple results and rejection.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init))
+ (DDecl Consts (Decl Prog "smoke" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+ (DDecl Multis (Decl Box "boxed" -1 4) (Decl Bool "valid" -1 4)))
+ (DDef
+  (Def (Const 0) (Prog 0 4 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals (Decl Box "boxed" -1 4) (Decl Bool "valid" -1 4))
+   (DFluid) (DEnv 4)
+   (Seq
+    (Set (Values (Loc 0) (Loc 1))
+      (MFmt 5 (BCall TryBoxIData (Cast Word (SInt -1)))))
+    (If (Loc 1) 0) (BCall Halt (SInt 201)) (Label 0)
+    (If (BCall IsBoxIData (Loc 0)) 1) (BCall Halt (SInt 202)) (Label 1)
+    (If (BCall SIntEQ (Cast SInt (BCall UnboxIData (Loc 0))) (SInt -1)) 2)
+    (BCall Halt (SInt 203)) (Label 2)
+    (Set (Values (Loc 0) (Loc 1))
+      (MFmt 5 (BCall TryBoxIData (Cast Word (Bits64 255 255 255 255 255 255 255 127)))))
+    (If (BCall BoolNot (Loc 1)) 3) (BCall Halt (SInt 204)) (Label 3)
+    (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))))

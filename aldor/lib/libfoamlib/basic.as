@@ -18,6 +18,7 @@
 #assert AllMacros
 
 #include "foamlib"
+#include "foamcount.as"
 
 --)exn Exception
 --)exn ErrorException
@@ -324,16 +325,16 @@ String: with {
 	string(l: Literal): % == l pretend %;
 
         apply(s: %, i: SingleInteger): Character ==
-                ArrElt(rep s, i::BSInt-1)::Character;
+                ArrElt(rep s, rtCountMachine(rtCountPrev(rtCount(i))))::Character;
 
         set!(s: %, i: SingleInteger, c: Character): Character ==
-                ArrSet(rep s, i::BSInt-1, c::BChar)::Character;
+                ArrSet(rep s, rtCountMachine(rtCountPrev(rtCount(i))), c::BChar)::Character;
 
         end?(s: %, i: SingleInteger): Boolean ==
-		(ArrElt(rep s, i::BSInt-1) = EOS()::BChar)::Boolean;
+		(ArrElt(rep s, rtCountMachine(rtCountPrev(rtCount(i)))) = EOS()::BChar)::Boolean;
 
         end!(s: %, i: SingleInteger): () ==
-		ArrSet(rep s, i::BSInt-1, EOS()::BChar);
+		ArrSet(rep s, rtCountMachine(rtCountPrev(rtCount(i))), EOS()::BChar);
 
         empty(size: SingleInteger): % == {
                 s := per ArrNew(EOS()::BChar, size::BSInt+1);
@@ -346,9 +347,9 @@ String: with {
 		dispose! rep s;
 
         #(s: %): SingleInteger == {
-		i: BSInt := 1;
-		while not end?(s, i::SingleInteger) repeat i := i + 1;
-		(i - 1)::SingleInteger
+		i: RtCount := rtCountOne;
+		while not end?(s, rtCountInteger(i)) repeat i := rtCountNext(i);
+		rtCountInteger(rtCountPrev(i))
 	}
 
         data(s: %): BArr == rep s;

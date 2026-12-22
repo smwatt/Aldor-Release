@@ -461,7 +461,10 @@ ccGetReady(void)
                         s0 = strConcat(car(l), "/");
                         s1 = strConcat(s0, ccSystem);
                         strFree(s0);
-                        ccPushOption(CCOPT_LibPath, s1);
+                        // ABI-only configuration sections need not have a
+                        // parallel library directory. Retain real overrides;
+                        // do not hand nonexistent implicit paths to the linker.
+                        if (osDirIsThere(s1)) ccPushOption(CCOPT_LibPath, s1);
                 }
         }
         for(l = libSearchPathDelta(); l; l = cdr(l))
@@ -590,7 +593,8 @@ ccLinkProgram(MutString newwd, FileName *files, int numFiles)
                 struct ccOption *o;
                 for (o = ccOptionList; o; o = o->next) {
                         if (o->tag == CCOPT_OutputFile && o->arg) {
-                                FileName requested = FileName::parseStatic(o->arg);
+                                FileName requested =
+                                        FileName::parseStatic(o->arg);
                                 FileName localOut = FileName::create(
                                         "", requested.name(), requested.type());
                                 if (!fileIsThere(localOut)) {
@@ -598,9 +602,11 @@ ccLinkProgram(MutString newwd, FileName *files, int numFiles)
                                                 "Aldor: linker returned success but output '%s' "
                                                 "was not created in '%s'.\n",
                                                 o->arg, osCurDirName());
-                                        fprintf(osStderr, "Aldor: link command: %s\n",
+                                        fprintf(osStderr,
+                                                "Aldor: link command: %s\n",
                                                 command);
-                                        comsgFatal(NULL, ALDOR_F_LinkFailed, command);
+                                        comsgFatal(NULL, ALDOR_F_LinkFailed,
+                                                   command);
                                 }
                                 localOut.free();
                                 break;

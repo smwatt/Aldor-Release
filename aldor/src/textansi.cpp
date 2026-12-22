@@ -81,7 +81,7 @@ txtForegroundANSI(ColourANSI col)
 {
         static char result[ANSI_ESCAPE_MAXLEN+1];
         String fmt = term_escapes[termType()-FirstANSITerm][AF_cap];
-        (void)sprintf(result, fmt, col);
+        (void)snprintf(result, sizeof result, fmt, col);
         return result;
 }
 
@@ -95,7 +95,7 @@ txtBackgroundANSI(ColourANSI col)
 {
         static char result[ANSI_ESCAPE_MAXLEN+1];
         String fmt = term_escapes[termType()-FirstANSITerm][AB_cap];
-        (void)sprintf(result, fmt, col);
+        (void)snprintf(result, sizeof result, fmt, col);
         return result;
 }
 
@@ -113,6 +113,6 @@ txtColourANSI(ColourANSI fg, ColourANSI bg)
         /* We assume that the next two calls return different pointers */
         String set_fg = fg==NormalColour ? "" : txtForegroundANSI(fg);
         String set_bg = bg==NormalColour ? "" : txtBackgroundANSI(bg);
-        (void)sprintf(result, "%s%s", set_fg, set_bg);
+        (void)snprintf(result, sizeof result, "%s%s", set_fg, set_bg);
         return result;
 }

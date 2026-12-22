@@ -7,32 +7,6 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{PrimeFieldUnivariateFactorizer}
-\History{Laurent Bernardin}{8/6/95}{created}
-\History{Manuel Bronstein}{27/7/98}{added Shoup's distinct degree factorization}
-\Usage{import from \this(F, P)}
-\Params{
-{\em F} & \altype{PrimeFieldCategory0} & Coefficient ring of the polynomials\\
-{\em P} & \altype{UnivariatePolynomialAlgebra} F & A polynomial ring\\
-}
-\Descr{\this~provides implementations of various univariate factorization
-algorithms over a prime field.}
-\begin{exports}
-\alexp{berlekamp}: & P $\to$ \altype{List} P & Berlekamp's algorithm\\
-\alexp{cantorZassenhaus}:
-& P $\to$ \altype{List} P & Cantor-Zassenhaus algorithm\\
-\alexp{factor}: & P $\to$ (F, PROD) & Factor (default algorithm)\\
-\alexp{factor}: & (P $\to$ \altype{List} P) $\to$ (P $\to$ (F, PROD)) &
-Factor (given algorithm)\\
-\alexp{roots}:
-& (P, \altype{Boolean}) $\to$ \altype{Generator} FR F & Roots of a polynomial\\
-\end{exports}
-\begin{aswhere}
-FR &==& \altype{FractionalRoot}\\
-PROD & == & \altype{Product} P\\
-\end{aswhere}
-#endif
 
 macro {
 	SI == MachineInteger;
@@ -44,60 +18,39 @@ macro {
 	ARR == PrimitiveArray;
 }
 
+-- Historical documentation: PrimeFieldUnivariateFactorizer: Laurent Bernardin; 8/6/95;
+-- created.
+-- Historical documentation: PrimeFieldUnivariateFactorizer: Manuel Bronstein; 27/7/98;
+-- added Shoup's distinct degree factorization.
++++: PrimeFieldUnivariateFactorizer provides implementations of various univariate
++++: factorization algorithms over a prime field.
++++:
++++: $F$ denotes coefficient ring of the polynomials. $P$ denotes a polynomial
++++: ring.
 PrimeFieldUnivariateFactorizer(F:PrimeFieldCategory0,
 				P:UnivariatePolynomialAlgebra0 F): with {
+	+++: Returns the list of irreducible factors of $p$.
+	+++:
+	+++: $p$ denotes the square free and monic polynomial to factor.
 	berlekamp:		P -> List P;
-#if ALDOC
-\alpage{berlekamp}
-\Usage{\name~p}
-\Signature{P}{List P}
-\Params{ {\em p} & P & The square free and monic polynomial to factor.\\ }
-\Retval{Returns the list of irreducible factors of $p$.}
-#endif
 
+	+++: Returns the list of irreducible factors of $p$.
+	+++:
+	+++: $p$ denotes the square free and monic polynomial to factor.
 	cantorZassenhaus:	P -> List P;
-#if ALDOC
-\alpage{cantorZassenhaus}
-\Usage{\name~p}
-\Signature{P}{List P}
-\Params{ {\em p} & P & The square free and monic polynomial to factor.\\ }
-\Retval{Returns the list of irreducible factors of $p$.}
-#endif
 
+	+++: Returns the roots of $p$ in F with their multiplicities. Assumes that $p$ is
+	+++: squarefree if $sqrfree?$ is true.
+	+++:
+	+++: ${sqfree?}$ denotes indicates whether p is squarefree.
 	roots:			(P, Boolean) -> Generator RR;
-#if ALDOC
-\alpage{roots}
-\Usage{\name(p, sqrfree?)}
-\Signature{(P, \altype{Boolean}}{\altype{Generator} \altype{FractionalRoot} F}
-\Params{
-{\em p} & P & A polynomial.\\
-{\em sqfree?} & \altype{Boolean} & Indicates whether p is squarefree\\
-}
-\Retval{Returns the roots of $p$ in F with their multiplicities. Assumes
-that $p$ is squarefree if $sqrfree?$ is \true.}
-#endif
+	+++: Returns $(c,p_1^{e_1}\cdots p_n^{e_n})$ with pairwise coprime irreducible
+	+++: $p_i$ and $p=c\prod_{i=1}^np_i^{e_i}$.
 	factor:			P -> (F, PL);
+	+++: Returns the factorization map using the supplied engine to factor monic squarefree
+	+++: components. Returns $(c,p_1^{e_1}\cdots p_n^{e_n})$ with pairwise coprime
+	+++: irreducible $p_i$ and $p=c\prod_{i=1}^np_i^{e_i}$.
 	factor:			(P->List P) -> (P->(F, PL));
-#if ALDOC
-\alpage{factor}
-\Usage{\name~p\\ \name(e)(p)}
-\Signatures{
-\name: & P $\to$ (F, Product P)\\
-\name: & (P $\to$ List P) $\to$ (P $\to$ (F, Product P))\\
-}
-\Params{
-{\em p} & P & The polynomial to factor.\\
-{\em e} & P $\to$ List P & The factorization engine to use. 
-}
-\Retval{Returns $(c, p_1^{e_1} \cdots p_n^{e_n})$ such that
-each $p_i$ is irreducible, the $p_i$'s have no common factors, and
-$$
-p = c\;\prod_{i=1}^n p_i^{e_i}\,.
-$$
-}
-\Remarks{Uses the factorizer {\em e} for factoring the monic squarefree
-factors of $p$.}
-#endif
 } == add {
 	local charac:Z		== characteristic$P;
 	local char2?:Boolean	== even? charac;

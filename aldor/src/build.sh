@@ -40,7 +40,7 @@ doBuild() {
     # complete quoted-header dependency closure so a genuinely fresh
     # ALDORROOT does not depend on stale headers from an earlier build.
     for file in \
-        foam_c.h foam_c0.h cport.h platform.h cconfig.h fenvport.h optcfg.h foamopt.h
+        foam_c.h foam_c0.h cport.h platform.h cconfig.h fenvport.h optcfg.h foamopt.h $FoamcPublicH
     do
         cpCmd "$file" "$ALDORROOT/include"
     done
@@ -89,6 +89,10 @@ doBuild() {
     do
         compileCAsCppIntoLib ${file%.c} libascomp
     done
+    for file in $NativeC
+    do
+        compileCIntoLib ${file%.c} libascomp
+    done
     for file in $TestCpp
     do
         compileCppIntoLib ${file%.cpp} libascomp
@@ -103,8 +107,15 @@ doBuild() {
         local SrcDir=`pwd`
         cd "$ALDORROOT/bin"
         local target="$2$ALDOR_EXEEXT"
-        "$HOST_CXX" $GLOBAL_CXXFLAGS $CFLAGS -I"$SrcDir" -o "$target" \
-            "$SrcDir/$1.cpp" "$LIBPATH/libascomp.$ALDOR_LIBEXT" -lm
+        local stackFlags=()
+        # The Cygwin default of 2 MiB cannot hold the interpreter's
+        # ordinary non-tail frames in the boundary regression.
+        case "$ALDOR_HOST_SYSTEM:$ALDOR_TOOLCHAIN" in
+            CYGWIN*:gcc|CYGWIN*:clang) stackFlags=(-Wl,--stack,16777216) ;;
+        esac
+        "$HOST_CXX" "${GLOBAL_GMP_INCLUDE_ARGS[@]}" $GLOBAL_CXXFLAGS $CFLAGS -I"$SrcDir" -o "$target" \
+            "$SrcDir/$1.cpp" "$LIBPATH/libascomp.$ALDOR_LIBEXT" "${stackFlags[@]}" \
+            "${GLOBAL_GMP_LIB_ARGS[@]}" $GLOBAL_LDFLAGS -lm -lz
         ensureExecutable "$target"
     ) }
 
@@ -112,6 +123,9 @@ doBuild() {
     buildmain main_t aldor_t
     echo "--- aldor"
     buildmain main   aldor
+
+    echo "--- foamread"
+    buildmain foamread_main foamread
 
     # Hook to pause so that one can unquarantine by hand, if needed.
     if [ -n "$ALDOR_PAUSE_BUILD" ] ; then

@@ -33,6 +33,7 @@
  */
 
 # include "axlphase.h"
+# include "unicode.h"
 
 /******************************************************************************
  *
@@ -451,6 +452,19 @@ inclLine(List<SrcLine> *psll, InclIsContinuedFun isCont)
                 }
                 fileState.lineNumber++;
                 inclSerialLineNo++;
+                size_t bad;
+                if (!aldor::unicode::validate(
+                            std::string_view(curLineString,
+                                             inclBuffer.position() - 1),
+                            bad)) {
+                        spos = SrcPos::create(fileState.curFname,
+                                              fileState.lineNumber,
+                                              inclSerialLineNo, 1)
+                                       .offset(bad);
+                        comsgError(abNewNothing(spos), ALDOR_E_ExplicitMsg,
+                                   "Malformed UTF-8 or NUL in source.");
+                        return true;
+                }
                 if (inclIsDirective(curLineString)) {
                         /*!! This may be too costly with deep nesting. */
                         d_sll = inclHandleDirective();

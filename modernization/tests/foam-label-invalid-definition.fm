@@ -1,0 +1,14 @@
+; D083 malformed: two slots are declared, but label 2 is defined.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init))
+ (DDecl Consts (Decl Prog "smoke" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0) (Prog 0 2 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq
+    (If (BCall SIntEQ (SInt 1) (SInt 1)) 0) (BCall Halt (SInt 321)) (Label 0)
+    (If (BCall SIntEQ (SInt 2) (SInt 2)) 1) (BCall Halt (SInt 322)) (Label 1)
+    (Label 2)
+    (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))))

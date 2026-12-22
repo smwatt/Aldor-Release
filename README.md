@@ -1,9 +1,8 @@
 # Aldor 1.5: A language from the 90s designed for the 20s
 
-This introduction describes Aldor 1.5, with examples reflecting
-version 1.5.1. The latest release is Aldor 1.5.1.
-
-**[Download Aldor 1.5.1](https://github.com/smwatt/Aldor-Release/releases/latest)**
+**Aldor 1.5.11** modernizes the language, compiler, runtime and libraries.
+See the [cumulative release notes since 1.5.1](doc/whats-new-1.5.11.md),
+including the source rebuild and foreign reference requirements.
 
 ## What is Aldor?
 
@@ -108,11 +107,6 @@ test: large families of related types, layers of parameterization, algorithms
 stated over abstract properties, and representations chosen for performance.
 Mechanisms developed to cope cleanly with that degree of structure have
 proven useful well beyond the setting that originally required them.
-
-Aldor 1.5 restores the language as an actively maintained, portable,
-open-source system. More than an exercise in software preservation, this
-release establishes a platform for renewed experimentation with programming
-languages, compilation, and symbolic computation.
 
 The following examples show what some of these ideas look like in actual
 Aldor programs.
@@ -523,29 +517,31 @@ Release source archives and prebuilt platform packages are available from:
 
 https://github.com/smwatt/Aldor-Release/releases
 
-## Prebuilt Aldor packages
+## Prebuilt Aldor 1.5.11 packages
 
-Prebuilt Aldor 1.5.1 packages are available for the following platforms. One compiler toolchain has been selected for each platform, although both GCC and Clang have been successfully built and tested on all six.
+The release uses Clang and the unsigned48 NaNBox representation on all six
+platforms. Keep each package's compiler, headers and libraries together.
 
-| Platform            | Toolchain | Package                               |
-|---------------------|-------|-------------------------------------------|
-| Cygwin x86-64       | GCC   | `aldor-1.5.1-cygwin-x86_64-gcc.tgz`       |
-| Debian RISC-V 64    | GCC   | `aldor-1.5.1-debian-riscv64-gcc.tgz`      |
-| macOS Apple Silicon | Clang | `aldor-1.5.1-macos-aarch64-clang.tgz`     |
-| macOS Intel         | Clang | `aldor-1.5.1-macos-x86_64-clang.tgz`      |
-| Ubuntu 24.04 x86-64 | GCC   | `aldor-1.5.1-ubuntu24.04-x86_64-gcc.tgz`  |
-| Ubuntu 26.04 ARM64  | GCC   | `aldor-1.5.1-ubuntu26.04-aarch64-gcc.tgz` |
+| Platform | Architecture | Package |
+| --- | --- | --- |
+| Cygwin | x86_64 | `aldor-1.5.11-cygwin-x86_64-clang-nanbox.tgz` |
+| Debian Linux | riscv64 | `aldor-1.5.11-debian-riscv64-clang-nanbox.tgz` |
+| macOS | arm64 | `aldor-1.5.11-macos-arm64-clang-nanbox.tgz` |
+| macOS | x86_64 | `aldor-1.5.11-macos-x86_64-clang-nanbox.tgz` |
+| Ubuntu Linux | aarch64 | `aldor-1.5.11-ubuntu-aarch64-clang-nanbox.tgz` |
+| Ubuntu Linux | x86_64 | `aldor-1.5.11-ubuntu-x86_64-clang-nanbox.tgz` |
 
-All builds and tests pass for the twelve platform/toolchain combinations.
-
-The packages and standalone source distribution are available from the [Aldor releases page](https://github.com/smwatt/Aldor-Release/releases/latest).
+Qualification scope and deployment requirements are recorded with each
+package. In particular, the native RV64 package has focused qualification;
+it does not claim a completed routine four-configuration matrix or hosted
+library qualification. Historical 1.5.1 packages retain their original scope.
 
 ### Using a prebuilt package
 
 Unpack the package in a convenient location:
 
 ```sh
-tar xzf aldor-1.5.1-ubuntu24.04-x86_64-gcc.tgz
+tar xzf aldor-1.5.11-ubuntu-x86_64-clang-nanbox.tgz
 ```
 
 Aldor uses the environment variable `ALDORROOT` to identify the root of the
@@ -592,19 +588,53 @@ ALDORROOT=/path/to/aldor ALDOR_TOOLCHAIN=gcc bash build.sh
 ALDORROOT=/path/to/aldor ALDOR_TOOLCHAIN=clang bash build.sh
 ```
 
-For a complete clean build and test for each supported native compiler family
-found on the host:
+For a complete clean build and test with both LoBox and NanBox for each
+supported native compiler family found on the host (four configurations when
+Clang and GCC are available):
 
 ```sh
 bash rebuild.sh
 ```
 
 `rebuild.sh` selects build roots automatically; `ALDORROOT` does not need to
-be set when using it.
+be set when using it. Roots and delivery archives include both compiler and
+boxing scheme, for example `build/aldor-1.5.11-macos-arm64-clang-lobox` and
+`build/aldor-1.5.11-macos-arm64-gcc-nanbox`. Each combination runs independently;
+a failure is reported without skipping the remaining combinations. An explicit
+`ALDOR_TOOLCHAIN=clang` selects that family; `ALDOR_BOX_REP=LoBox` or `NanBox`
+selects one boxing scheme when a bounded rebuild is needed.
+
+The default test depth is routine: all primary regressions in each world plus
+focused native and hosted checks at their appropriate configuration scope.
+`ALDOR_TEST_LEVEL=full bash rebuild.sh` retains comprehensive qualification;
+`ALDOR_TEST_LEVEL=stress bash rebuild.sh` also runs extended searches/scaling.
+The installed v1.5.1 timing baseline is sampled once after the matrix, separately
+from concurrent correctness tests. No historical compiler is constructed for it.
+
+Build-wide Aldor options are configured separately from native C/C++ flags.
+The default `ALDOR_CALLING_CONVENTION=default` preserves historical compiler
+options. Use `ALDOR_CALLING_CONVENTION=legacy` to explicitly pass
+`-Qno-musttail`, or `ALDOR_CALLING_CONVENTION=n3v2` with Clang 21 to select
+the uniform N3V2 ABI and its currently coupled musttail lowering. The N3V2
+profile checks the selected Clang version and compiles a small musttail probe
+before proceeding. The option profile and final Aldor response options are
+recorded in build and test logs.
+
+Use `ALDOR_EXTRA_ALDOR_ARGS` for additional Aldor response options, for
+example `ALDOR_EXTRA_ALDOR_ARGS='-Q3 -Dlabel="two words"'`. The Aldor
+response parser handles quoting; these options are never passed through
+`GLOBAL_CFLAGS` or `GLOBAL_CXXFLAGS`. Do not put `-Qmusttail` or
+`-Qno-musttail` in this variable: the calling-convention profile owns that
+choice. Unknown Aldor options fail when Aldor parses them. N3V2 currently
+cannot be selected without musttail lowering, and it is not supported with
+GCC.
 
 Generated build roots used by `rebuild.sh` are placed outside the source tree.
 
 ## Documentation
+
+The compiler generates [LaTeX and Markdown documentation](doc/documentation-generation.md)
+with `-Ftex` and `-Fmd`, from either source (`.as`) or compiled objects (`.ao`).
 
 Guides and manuals for earlier versions:
 
@@ -617,11 +647,35 @@ These and additional historical and technical documentation is under [`doc/`](do
 
 ## Releases
 
-The `v1.5.1` tag identifies the Aldor 1.5.1 public source snapshot.
-
-The corresponding GitHub Release provides the standalone source archive and
-validated binary packages for supported platform/compiler combinations.
+The 1.5.11 release uses the `v1.5.11` version identifier. Its source archive
+and six binary packages have separate source/build provenance and checksums.
+Release tags and public assets are published only after owner approval.
+The `v1.5.1` tag continues to identify the historical 1.5.1 source snapshot.
 
 ## Licensing and provenance
 
 See [`legal/`](legal/) for copyright and licensing information.
+### Version 29 compiler library storage
+
+The compiler and compiler-linked tools require zlib headers and `-lz`. macOS
+provides these through the selected SDK; Ubuntu uses `zlib1g-dev`, and Cygwin
+uses `zlib-devel`. Generated C99 and the runtime ABI acquire no zlib dependency.
+All `.ao` and `.al` libraries must be rebuilt from source with version 29;
+previous library formats are intentionally rejected.
+## Build 42 primitive defaults
+
+Normal compilation selects modern scalar emission, constant folding and peephole
+optimization. Explicit historical rollback is
+`-Qno-scalar-emit -Qno-cfold-new -Qno-peep-new`. For a complete historical build,
+put those options in `ALDOR_EXTRA_ALDOR_ARGS` and use a separate build root, for
+example `ALDOR_BUILD_ROOT=/absolute/historical-root` with the package `build.sh`.
+Use the same toolchain, boxing and calling-convention environment for its tests.
+Explicit modern flags remain available; Q levels do not change these selections.
+
+The native acceptance scope is macOS arm64 C99, Clang 21/GCC 14.3, LoBox/NanBox.
+The build-root profile stamp rejects changed options, compiler paths, boxing or
+calling conventions before reusing artifacts. Use a fresh root or explicit reset;
+an older unstamped installation is not silently adopted. Runtime-only `-Qcc`,
+N3V2/musttail selection and the runtime ABI are unchanged. Hosted library bootstrap
+and unsupported-target qualifications remain separate. See the Build 42 report
+under `dev/notes/04-values-ownership-and-optimization/` for exact acceptance data.

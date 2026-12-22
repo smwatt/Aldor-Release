@@ -11,43 +11,18 @@
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{SingleFloat}
-\History{Manuel Bronstein}{26/10/98}{created}
-\Usage{import from \this}
-\Descr{\this~implements the single-precision signed machine floats.}
-\begin{exports}
-\category{\altype{CopyableType}}\\
-\category{\altype{FloatType}}\\
-\category{\altype{PackableType}}\\
-\alalias{\this}{**}{$\land$}: & (\%, \%) $\to$ \% & exponentiation\\
-\alexp{max}: & \% & largest single--precision machine float\\
-\alexp{min}: & \% & smallest single--precision machine float\\
-\end{exports}
-#endif
 
+-- Historical documentation: SingleFloat: Manuel Bronstein; 26/10/98; created.
++++: Single-precision signed machine floating-point values.
 SingleFloat: Join(CopyableType, FloatType, PackableType) with {
+	+++: Returns $x$ to the power $y$.
 	^: (%, %) -> %;
-#if ALDOC
-\alpage{**}
-\Usage{$x\land y$}
-\Signatures{$\land$: & (\%,\%) $\to$ \%\\}
-\Params{ {\em x,y} & \% & floats\\ }
-\Retval{Returns $x$ to the power $y$.}
-#endif
 	coerce: % -> SFlo$Machine;
 	coerce: SFlo$Machine -> %;
+	+++: The largest single-precision machine float.
 	max: %;
+	+++: The smallest single-precision machine float.
 	min: %;
-#if ALDOC
-\alpage{max,min}
-\altarget{max}
-\altarget{min}
-\Usage{max\\min}
-\alconstant{\%}
-\Retval{max and min return respectively the largest and the smallest
-single--precision machine floats.}
-#endif
 } == add {
 	import from Machine;
 	Rep == SFlo;
@@ -119,8 +94,8 @@ single--precision machine floats.}
 
 	-- TEMPORARY: FIX FOR 64-BIT dissemble-bug in Machine (BUG1236)
 	local b64?:Boolean	== { import from Z; bytes = 8 }
-	local maskneg:Z		== shift(-1, 32);
 	local maskpos:Z		== 2^32 - 1;
+	local maskneg:Z		== ~maskpos;
 	local patch(x:SInt):SInt == {
 		b64? => {
 			n := x::Z;

@@ -13,6 +13,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <ctype.h>
+#include <errno.h>
 
 #include "util.h"
 
@@ -103,6 +104,7 @@ void           fframeRemoveOutFiles _OF((struct fframe *pff));
  * Common parts for test functions.
  */
 void reportStart   _OF((MutString name, MutString kind));
+void reportOutput  _OF((MutString name));
 void reportResult  _OF((MutString src, int wasErr, MutString outOld, MutString outNew));
 int  runWrapped    _OF((MutString cmd, MutString outFNameOrNull));
 
@@ -262,7 +264,12 @@ testAldorGlean(Length argc, MutString *argv) {
 	MutString	buf = strAlloc(cc);
 
 	for (i = 0; i < argc; i += 1) {
-		if (!osFileIsThere(argv[i])) continue;
+		if (!osFileIsThere(argv[i])) {
+            reportStart(argv[i], "input");
+            fprintf(stdout, "ERROR\nMissing test input: %s\n", argv[i]);
+            failv[failc++] = argv[i];
+            continue;
+        }
 
 		if (strIsSuffix(".as", argv[i])) {
 			FILE *	argi;
@@ -347,7 +354,7 @@ MutString	HelpMsg[] = {
  * Display help message.
  */
 void
-testAldorHelp()
+testAldorHelp(void)
 {
 	Length	i, msgc = sizeof(HelpMsg)/sizeof(HelpMsg[0]);
 
@@ -361,7 +368,7 @@ testAldorHelp()
  * Remove all generated files.
  */
 
-MutString	Ext[] = { "ax", "ai", "ao", "fm", "asy", "l", "c", "o" };
+MutString	Ext[] = { "ax", "ai", "ao", "fm", "asy", "l", "lsp", "c", "o", "obj", "exe" };
 
 void
 testAldorClean(MutString fn)
@@ -430,12 +437,24 @@ testAldorDispatch(MutString args, MutString fn)
 void
 testAldorScript(MutString fn)
 {
+    static unsigned long sequence;
     struct fframe *pff  = fframeAlloc(fn, "sh", 1, "shR");
     struct fset   *pres = pff->setv + 0;
 
     reportStart(pff->srcNameNoDir, "script");
 
-	osPutEnv(strPrintf("TMPDIR=%s", OutDir));
+    MutString work;
+    int created = 0;
+    for (unsigned attempt = 0; attempt < 100 && !created; ++attempt) {
+        work = osFileCombine(OutDir, strPrintf("script-%ld-%lu",
+                             (long) osFnameTempSeed(), ++sequence));
+        created = osMakeDir(work) == 0;
+    }
+    if (!created) {
+        fprintf(stderr, "Cannot create isolated script directory in %s\n", OutDir);
+        exitFailure();
+    }
+	osPutEnv(strPrintf("TMPDIR=%s", work));
     int rc = osRunScript(pff->srcNameInInit, pres->nameInOut);
 
     reportResult(pff->srcNameNoDir, rc != 0, pres->nameInRef, pres->nameInOut);
@@ -449,6 +468,72 @@ testAldorScript(MutString fn)
  * This one is different from all the others because we decompile .ao files
  * to show the output or diffs.  We could make those actions smarter instead.
  */
+static int
+compileFoamIsUnit(MutString name)
+{
+    FILE *file = fopen(name, "rb");
+    const char prefix[] = "(Unit";
+    unsigned i = 0;
+    int c, valid = 0;
+    if (!file) return 0;
+    do { c = fgetc(file); } while (c != EOF && isspace((unsigned char)c));
+    while (i < sizeof prefix-1 && c == prefix[i]) { ++i; c = fgetc(file); }
+    valid = i == sizeof prefix-1 && c != EOF &&
+            (isspace((unsigned char)c) || c == ')') && !ferror(file);
+    fclose(file);
+    return valid;
+}
+
+static int
+decodeCompileFoam(MutString compiler, MutString ao, MutString fm,
+                  MutString log, MutString source) {
+    /* A failed decoder must not leave the previous stage's FOAM as its result. */
+    osFileRemove(fm);
+    MutString cmd = strPrintf("'%s' -R '%s' -F fm '%s'", compiler, OutDir, ao);
+    if (runWrapped(cmd, log) != 0 || !osFileIsThere(fm) || !compileFoamIsUnit(fm)) {
+        fprintf(stdout, "ERROR\n--- AO decoder output: %s ---\n", log);
+        reportOutput(log);
+        fprintf(stdout, "A fresh decoded FOAM Unit is required.\n");
+        failv[failc++] = source;
+        return 0;
+    }
+    return 1;
+}
+
+static int
+compileBytesEqual(MutString left, MutString right)
+{
+    /* osFileEqual is a text comparator: it discards CR bytes and translates
+     * path separators. AO payloads and checksums must be compared as bytes. */
+    unsigned char a[4096], b[4096];
+    FILE *first = fopen(left, "rb"), *second = fopen(right, "rb");
+    int equal = first && second;
+    if (equal) {
+        for (;;) {
+            size_t na = fread(a, 1, sizeof a, first);
+            size_t nb = fread(b, 1, sizeof b, second);
+            if (na != nb || memcmp(a, b, na)) { equal = 0; break; }
+            if (na < sizeof a) break;
+        }
+        if (ferror(first) || ferror(second)) equal = 0;
+    }
+    if (first) fclose(first);
+    if (second) fclose(second);
+    return equal;
+}
+
+static int
+isPortableAo29(MutString name)
+{
+    const unsigned char prefix[] = {'A','L','D','O','A','O',2,0,0x12,1,29,0};
+    unsigned char header[sizeof prefix];
+    FILE *file = fopen(name, "rb");
+    int matches = file && fread(header, 1, sizeof header, file) == sizeof header &&
+                  memcmp(header, prefix, sizeof prefix) == 0;
+    if (file) fclose(file);
+    return matches;
+}
+
 void
 testAldorCompile(MutString args, MutString fn) {
     struct fframe *pff  = fframeAlloc(fn, "as", 2, "ao", "fm");
@@ -459,20 +544,27 @@ testAldorCompile(MutString args, MutString fn) {
                     osFileCombine(OutDir, strPrintf("new-%s",pfm->nameNoDir));
 	MutString	fmNameInOutFromOld =
                     osFileCombine(OutDir, strPrintf("std-%s",pfm->nameNoDir));
+    MutString newDecodeLog = strConcat(pfm->nameInOut, ".decode-new.log");
+    MutString oldDecodeLog = strConcat(pfm->nameInOut, ".decode-old.log");
+    MutString compileLog = strConcat(pao->nameInOut, ".compile.log");
+
+    osFileRemove(fmNameInOutFromNew);
+    osFileRemove(fmNameInOutFromOld);
 
     reportStart(pff->srcNameNoDir, "compilation");
 
 	MutString cmd = strPrintf("'%s' -R '%s' %s '%s'",
 			Aldor, OutDir, args, pff->srcNameInInit);
-	if (runWrapped(cmd, NULL) != 0) {
+	osFileRemove(pao->nameInOut);
+	if (runWrapped(cmd, compileLog) != 0 || !osFileIsThere(pao->nameInOut)) {
 		fprintf(stdout, "ERROR\n");
+		reportOutput(compileLog);
 		failv[failc++] = pff->srcNameNoDir;
 	}
 	else if (strEqual(Action, "show")) {
+		if (!decodeCompileFoam(Aldor, pao->nameInOut, pfm->nameInOut,
+                              newDecodeLog, pff->srcNameNoDir)) goto compileDone;
 		fnewline(stdout);
-		cmd = strPrintf("'%s' -R '%s' -F fm '%s'",
-            Aldor, OutDir, pao->nameInOut);
-		runWrapped(cmd, NULL);
 		osFileCat(pfm->nameInOut);
 		if (!KeepTemps) osFileRemove(pfm->nameInOut);
 	}
@@ -480,30 +572,40 @@ testAldorCompile(MutString args, MutString fn) {
 		fprintf(stdout, "\n>> Installing result file %s\n", pao->nameInRef);
 		osFileCopy(pao->nameInOut, pao->nameInRef);
 	}
-	else if (osFileEqual(pao->nameInRef, pao->nameInOut)) {
+	else if (compileBytesEqual(pao->nameInRef, pao->nameInOut)) {
+		/* Matching opaque bytes are insufficient if the producer emitted an
+         * unreadable AO. A fresh successful decode also rules out stale FOAM. */
+        if (!decodeCompileFoam(Aldor, pao->nameInOut, pfm->nameInOut,
+                              newDecodeLog, pff->srcNameNoDir)) goto compileDone;
 		fprintf(stdout, "OK\n");
 	}
 	else {
 		fprintf(stdout, "(not identical) "); fflush(stdout);
 
-		cmd = strPrintf("'%s' -R '%s' -F fm '%s'",
-				Aldor, OutDir, pao->nameInOut);
-		runWrapped(cmd, NULL);
-
-		osFileCopy(pfm->nameInOut, fmNameInOutFromNew);
+		if (!decodeCompileFoam(Aldor, pao->nameInOut, pfm->nameInOut,
+                              newDecodeLog, pff->srcNameNoDir)) goto compileDone;
+		if (osFileCopy(pfm->nameInOut, fmNameInOutFromNew) != 0) {
+            fprintf(stdout, "ERROR\nCannot retain newly decoded FOAM\n");
+            failv[failc++] = pff->srcNameNoDir;
+            goto compileDone;
+        }
+		if (!decodeCompileFoam(OAldor, pao->nameInRef, pfm->nameInOut,
+                              oldDecodeLog, pff->srcNameNoDir)) goto compileDone;
+		if (osFileCopy(pfm->nameInOut, fmNameInOutFromOld) != 0) {
+            fprintf(stdout, "ERROR\nCannot retain reference FOAM\n");
+            failv[failc++] = pff->srcNameNoDir;
+            goto compileDone;
+        }
 		if (!KeepTemps) osFileRemove(pfm->nameInOut);
 
-		cmd = strPrintf("'%s' -R '%s' -F fm '%s'",
-            OAldor, OutDir, pao->nameInRef);
-		runWrapped(cmd, NULL);
-		osFileCopy(pfm->nameInOut, fmNameInOutFromOld);
-		if (!KeepTemps) osFileRemove(pfm->nameInOut);
-
-		if (osFileEqual(fmNameInOutFromOld, fmNameInOutFromNew)) {
+		if (osFileEqual(fmNameInOutFromOld, fmNameInOutFromNew) &&
+                !(isPortableAo29(pao->nameInRef) && isPortableAo29(pao->nameInOut))) {
 			fprintf(stdout, "OK\n");
 		}
 		else {
 			fprintf(stdout, "DIFFERENT\n");
+            if (osFileEqual(fmNameInOutFromOld, fmNameInOutFromNew))
+                fprintf(stdout, "AO29 bytes differ despite identical decoded FOAM; metadata is part of the reference.\n");
 			if (!NoDiff)
                 osShowDiff(fmNameInOutFromOld, fmNameInOutFromNew);
 			failv[failc++] = pff->srcNameNoDir;
@@ -513,20 +615,55 @@ testAldorCompile(MutString args, MutString fn) {
             osFileRemove(fmNameInOutFromOld);
         }
 	}
+compileDone:
     fframeRemoveOutFiles(pff);
 }
 
 /*
  * For .as files containing a line '--> testrun'
  */
-static void
-cleanGeneratedMain(void)
+static MutString
+executionDirectory(void)
 {
-    const char *names[] = { "aldormain.c", "aldormain.o", "aldormain.exe", "aldormain.obj" };
-    for (unsigned i = 0; i < sizeof(names)/sizeof(names[0]); i++) {
-        MutString path = osFileCombine(OutDir, (MutString) names[i]);
-        osFileRemove(path);
+    static unsigned long sequence;
+    for (unsigned attempt = 0; attempt < 100; ++attempt) {
+        MutString work = osFileCombine(OutDir, strPrintf("execution-%ld-%lu",
+                            (long)osFnameTempSeed(), ++sequence));
+        if (osMakeDir(work) == 0) return work;
     }
+    fprintf(stderr, "Cannot create isolated execution directory in %s\n", OutDir);
+    exitFailure();
+    return NULL;
+}
+
+static void
+recordExecution(MutString work, MutString command, int rc, MutString output)
+{
+    if (!KeepTemps) return;
+    MutString receipt = osFileCombine(work, "command.txt");
+    FILE *file = fopen(receipt, "wb");
+    if (!file) {
+        fprintf(stderr, "Cannot record test command: %s\n", receipt);
+        exitFailure();
+    }
+    int failed = fprintf(file, "exit=%d\n%s\n", rc, command) < 0;
+    if (fclose(file) != 0) failed = 1;
+    if (failed || osFileCopy(output, osFileCombine(work, "stdout-stderr.log")) != 0) {
+        fprintf(stderr, "Cannot retain execution evidence in %s\n", work);
+        exitFailure();
+    }
+}
+
+static void
+cleanExecutionDirectory(MutString work, MutString source)
+{
+    if (KeepTemps) return;
+    MutString saved = OutDir;
+    OutDir = work;
+    testAldorClean(source);
+    testAldorClean("aldormain.as");
+    OutDir = saved;
+    (void)osRemoveDir(work);
 }
 
 void
@@ -535,14 +672,17 @@ testAldorRun(MutString args, MutString fn) {
     struct fset   *pout = pff->setv + 0;
 
     reportStart(pff->srcNameNoDir, "execution");
-    cleanGeneratedMain();
+    MutString work = executionDirectory();
+
 
 	MutString cmd = strPrintf(
         "'%s' -R '%s' -M base='%s%s' -Ccc=\"%s\" -grun %s '%s'",
-		Aldor, OutDir, pff->srcDir, OS_PATH_SEP, CC, args, pff->srcNameInInit);
+		Aldor, work, pff->srcDir, OS_PATH_SEP, CC, args, pff->srcNameInInit);
 	int rc = runWrapped(cmd, pout->nameInOut);
+    recordExecution(work, cmd, rc, pout->nameInOut);
 
     reportResult(pout->nameNoDir, rc != 0, pout->nameInRef, pout->nameInOut);
+    cleanExecutionDirectory(work, fn);
     fframeRemoveOutFiles(pff);
 }
 
@@ -555,12 +695,15 @@ testAldorInterpret(MutString args, MutString fn) {
     struct fset   *pout = pff->setv + 0;
 
     reportStart(pff->srcNameNoDir, "execution");
+    MutString work = executionDirectory();
 
 	MutString cmd = strPrintf("'%s' -R '%s' -M base='%s%s' -ginterp %s '%s'",
-		Aldor, OutDir, pff->srcDir, OS_PATH_SEP, args, pff->srcNameInInit);
+		Aldor, work, pff->srcDir, OS_PATH_SEP, args, pff->srcNameInInit);
 	int rc = runWrapped(cmd, pout->nameInOut);
+    recordExecution(work, cmd, rc, pout->nameInOut);
 
     reportResult (pff->srcNameNoDir, rc!=0, pout->nameInRef, pout->nameInOut);
+    cleanExecutionDirectory(work, fn);
     fframeRemoveOutFiles(pff);
 }
 
@@ -704,6 +847,51 @@ testAldorGenerate(MutString args, MutString fn) {
  * Do not use a null sentinel here.  Passing an untyped integer 0 through
  * varargs and retrieving it as MutString is undefined and fails on Win64.
  */
+/* A retained result is evidence from its own invocation. Keep it outside
+ * the next compiler output directory so it cannot become an input or an
+ * incidental out-of-date diagnostic in another test category. */
+static void
+prepareFrameOutputs(struct fframe *pff)
+{
+    static unsigned long sequence;
+    static const char *extensions[] = {
+        "ax", "ai", "ao", "fm", "asy", "l", "lsp", "c", "o", "obj",
+        "out", "int", "E", "shR", "", "exe"
+    };
+    MutString retained = NULL;
+    const size_t generated = sizeof extensions / sizeof extensions[0];
+    for (size_t i = 0; i < generated + (size_t)pff->setc; ++i) {
+        MutString name = i < generated
+            ? strPrintf("%s%s%s", pff->baseName,
+                        *extensions[i] ? "." : "", extensions[i])
+            : pff->setv[i-generated].nameNoDir;
+        MutString previous = osFileCombine(OutDir, name);
+        if (!osFileIsThere(previous) || osDirIsThere(previous)) continue;
+        if (KeepTemps) {
+            if (!retained) {
+                int created = 0;
+                for (unsigned attempt = 0; attempt < 100 && !created; ++attempt) {
+                    retained = osFileCombine(OutDir, strPrintf("retained-%ld-%lu",
+                        (long)osFnameTempSeed(), ++sequence));
+                    created = osMakeDir(retained) == 0;
+                }
+                if (!created) {
+                    fprintf(stderr, "Cannot retain prior test outputs in %s\n", OutDir);
+                    exitFailure();
+                }
+            }
+            if (osFileCopy(previous, osFileCombine(retained, name)) != 0) {
+                fprintf(stderr, "Cannot retain prior test output: %s\n", previous);
+                exitFailure();
+            }
+        }
+        if (osFileRemove(previous) != 0) {
+            fprintf(stderr, "Cannot clear prior test output: %s\n", previous);
+            exitFailure();
+        }
+    }
+}
+
 struct fframe *fframeAlloc(MutString fn, MutString srcExt, int setc, ...) {
     struct fframe *pff = (struct fframe *) malloc(sizeof(*pff));
     if (!pff) { fprintf(stderr, "Cannot allocate.\n"); exit(EXIT_FAILURE); }
@@ -729,14 +917,57 @@ struct fframe *fframeAlloc(MutString fn, MutString srcExt, int setc, ...) {
         ps->nameInRef = strConcat(pff->baseName, ps->extn);
         ps->nameInOut = osFileCombine(OutDir, ps->nameNoDir);
         ps->nameInRef = osFileCombine(RefDir, ps->nameNoDir);
+        /* Calling-convention-specific text is a separate reference, never
+         * a normalization of the emitted program. Unchanged outputs retain
+         * their historical reference. A wrong effective ABI still differs. */
+        const char *profile = getenv("ALDOR_CALLING_CONVENTION");
+        const char *optimizer = getenv("ALDOR_TEST_OPTIMIZER_PROFILE");
+        if (optimizer && *optimizer && !strEqual((MutString)optimizer, "modern") &&
+                !strEqual((MutString)optimizer, "historical")) {
+            fprintf(stderr, "Unknown optimizer reference profile: %s\n", optimizer);
+            exit(EXIT_FAILURE);
+        }
+        MutString optimizerRefs = NULL;
+        if (optimizer && strEqual((MutString)optimizer, "historical")) {
+            optimizerRefs = osFileCombine(osFileCombine(RefDir, "profiles"), "historical");
+            MutString reference = osFileCombine(optimizerRefs, ps->nameNoDir);
+            if (osFileIsThere(reference)) ps->nameInRef = reference;
+        }
+        if (profile && (strEqual((MutString)profile, "n3v2") ||
+                        strEqual((MutString)profile, "legacy"))) {
+            MutString profiles = osFileCombine(RefDir, "profiles");
+            MutString selected = osFileCombine(profiles, (MutString)profile);
+            MutString reference = osFileCombine(selected, ps->nameNoDir);
+            if (osFileIsThere(reference)) ps->nameInRef = reference;
+            if (optimizerRefs) {
+                MutString combined = osFileCombine(osFileCombine(optimizerRefs,
+                    (MutString)profile), ps->nameNoDir);
+                if (osFileIsThere(combined)) ps->nameInRef = combined;
+            }
+        }
     }
     va_end(extn_list);
+    /* Retained products are evidence, never inputs to a new comparison. */
+    for (int i = 0; i < setc; ++i) {
+        if (osFileSame(pff->setv[i].nameInOut, pff->setv[i].nameInRef)) {
+            fprintf(stderr, "Output aliases reference: %s\n", pff->setv[i].nameInOut);
+            exitFailure();
+        }
+    }
+    prepareFrameOutputs(pff);
+    for (int i = 0; i < setc; ++i) {
+        if (osFileRemove(pff->setv[i].nameInOut) != 0 && errno != ENOENT) {
+            fprintf(stderr, "Cannot clear previous output: %s\n", pff->setv[i].nameInOut);
+            exitFailure();
+        }
+    }
     return pff;
 }
 
 void
 fframeRemoveOutFiles(struct fframe *pff)
 {
+    if (KeepTemps) return;
     for (int i = 0; i < pff->setc; i++)
         /* The files might not have been created, but trying remove anyway. */
         osFileRemove(pff->setv[i].nameInOut);
@@ -750,15 +981,26 @@ reportStart(MutString name, MutString kind) {
 }
 
 void
+reportOutput(MutString name)
+{
+    osFileCat(name);
+    /* Captured output may end in a partial line after a crash. Keep the next
+     * structured result at the start of a line without changing that file. */
+    fputc('\n', stdout);
+}
+
+void
 reportResult(MutString src, int wasErr, MutString outOld, MutString outNew)
 {
     int diffedEqual = 0;;
+
+    if (!osFileIsThere(outNew)) wasErr = 1;
 
 	if (wasErr) {
 		fprintf(stdout, "ERROR\n");
         failv[failc++] = src;
         fprintf(stdout, "--- execution/compiler output: %s ---\n", outNew);
-        osFileCat(outNew);
+        reportOutput(outNew);
         return;
     }
 	else if (osFileEqual(outOld, outNew)) {
@@ -780,14 +1022,14 @@ reportResult(MutString src, int wasErr, MutString outOld, MutString outNew)
         failv[failc++] = src;
         if (!osFileIsThere(outOld)) {
             fprintf(stdout, " < reference missing; new output follows >\n");
-            osFileCat(outNew);
+            reportOutput(outNew);
             return;
         }
     }
 
     if (strEqual(Action, "show")) {
         fprintf(stdout, " New output is:\n");
-        osFileCat(outNew);
+        reportOutput(outNew);
     }
 	else if (strEqual(Action, "install")) {
 		fprintf(stdout, " Installing %s\n", outOld);

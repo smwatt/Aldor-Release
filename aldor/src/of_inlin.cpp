@@ -112,6 +112,8 @@
 # include "inlutil.h"
 # include "opttools.h"
 # include "optfoam.h"
+# include "foamscalarsem.h"
+# include "foamrepr.h"
 
 
 /*****************************************************************************
@@ -227,6 +229,7 @@ int     inlRejectInfo;
 #define INL_REJ_DontInlineMe            12
 #define INL_REJ_RecursiveCall           13
 #define INL_REJ_LocalInConst0           14
+#define INL_REJ_DataEntry               15
 
 extern void     inlPrintRejectCause     (String);
 extern void     inlPrintUninlinedCalls  (InlPriCall, PriQ::Key);
@@ -288,7 +291,7 @@ local Foam      inlInlineSymeCall       (Foam, Foam *, Foam, Syme, bool);
 local Foam      inlInlineOpenCall       (Foam, Foam *, Foam, Foam, bool);
 local Foam      inlInlineConstCall      (Foam, Foam *, Foam, Foam, bool);
 local Foam      inlInlineBody           (Foam, Foam, Foam *, Foam, Foam, bool);
-local Foam      inlInlineProg           (Foam, Foam *, Foam *, bool);
+local Foam      inlInlineProg           (Foam, Foam *, Foam *, bool, bool);
 local void      inlAddEnv               (Foam envLoc, Foam env, bool);
 local Foam      inlParentEnv            (Foam envLoc, Foam env);
 
@@ -365,7 +368,10 @@ local int       inlAddLex               (FoamTag, int);
 local int       inlAddLabel             (void);
 local void      inlAddLocalDecls        (Foam, Foam *);
 local void      inlGetTypeFrDecl        (Foam decl, FoamTag *, int *);
-local bool      inlUseParam             (Foam, int);
+local bool      inlUseParam             (Foam, int, bool);
+local bool      inlReadOnlyActual       (Foam, Foam = nullptr);
+local bool      inlReadOnlyCast         (Foam, Foam);
+local bool      inlParamBeforeEffect    (Foam, int);
 local Foam      inlFoamEnvElt           (Foam);
 
 local void      inlSimplifyDDef         (Foam);
@@ -379,7 +385,6 @@ local Foam      inlReturn               (Foam);
 local void      inlComputeEEltSyme      (Foam eelt);
 local Foam      inlLex                  (Foam);
 local Foam      inlEnv                  (Foam);
-local bool      inlIsSideEffecting      (Foam);
 local FoamTag   inlExprType             (Foam, AInt *);
 local bool      inlSameDEnv             (Foam denv1, Foam denv2);
 
@@ -1621,7 +1626,26 @@ inlId(Foam var)
 
         assert(foamTag(foam) != FOAM_Prog);
 
-        return foamCopy(foam);
+        Foam value = foamCopy(foam);
+        if (foamTag(var) == FOAM_CCall && symeDataValueABI(symeOriginal(syme))) {
+                // The saved constant is the natural value; this forcer
+                // returns its Word adaptation. Preserve that boundary when
+                // replacing it, using the same codec as source lowering.
+                FoamTag carrier = tfDataCarrier(symeType(syme));
+                if (carrier == FOAM_LIMIT) {
+                        foamFree(value);
+                        return var;
+                }
+                if (inlExprType(value, NULL) != carrier)
+                        value = foamNewCast(carrier, value);
+                Foam adapted = foamGenericAdapt(carrier, value, false);
+                if (!adapted) {
+                        foamFree(value);
+                        return var;
+                }
+                return adapted;
+        }
+        return value;
 }
 
 local Foam
@@ -1724,11 +1748,21 @@ inlInlineSymeCall(Foam call, Foam *argv, Foam env, Syme syme, bool valueMode)
         Foam            code, val, envLoc;
         Fluid fluidBinding_inlInlinee(inlInlinee);
 
-        inlNewInlinee();
-        inlInlinee->syme = syme;
-
         code = inlGetFoam(syme);
         if (!code) return call;
+
+        // A captured-DataType export publishes a typed entry around this
+        // internal buffered entry. Its semantic Syme names the source body,
+        // not necessarily the closure being called. Even equal Word arities
+        // do not establish equal protocols. Keep the actual call; a known
+        // constant closure/open call can still inline its proven entry below.
+        if (foamDataEntryCapture(code)) {
+                inlRejectInfo = INL_REJ_DataEntry;
+                return call;
+        }
+
+        inlNewInlinee();
+        inlInlinee->syme = syme;
 
         if (symeIsLocalConst(syme) && foamOptInfo(code) &&
             foamOptInfo(code)->inlState != INL_Inlined)
@@ -1834,6 +1868,9 @@ local Foam
 inlInlineBody(Foam code, Foam call, Foam *argv, Foam env,
               Foam envLoc, bool valueMode)
 {
+        // A folded representation constant still constrains its target after
+        // the original procedure is inlined and removed from the caller's AO.
+        inlProg->prog->foamProg.infoBits |= code->foamProg.infoBits & IB_BOX_PROFILE_MASK;
         int     i, paramArgc, localArgc, format;
         bool    hasOCall = false;
         bool    noLocalEnv, usesInnerEnvironment = false;
@@ -1856,6 +1893,56 @@ inlInlineBody(Foam code, Foam call, Foam *argv, Foam env,
         for(i=0; i<paramArgc; i++) paramCount[i] = 0;
         inlGetProgInfo(code->foamProg.body, paramCount, &hasOCall,
                        &usesInnerEnvironment);
+
+        /* Exporter substitution alone does not bind an ordinary function's
+         * domain parameters. Extend that same semantic substitution while
+         * actual arguments still carry their source identities. Domain
+         * parameters occurring in argument/result types must be constant by
+         * the language rule. This survives separate AO; the transient DEEP
+         * flag does not. Other formals stay generic. A parameter actual is
+         * only a semantic rename, not a concrete domain. */
+        Syme  callee = inlInlinee->syme;
+        TForm signature = callee ? symeType(callee) : NULL;
+        if (signature && tfIsAnyMap(signature) &&
+            tfMapArgc(signature) == paramArgc) {
+                for (i = 0; i < paramArgc; ++i) {
+                        TForm formal = tfMapArgN(signature, i);
+                        Syme  parameter = tfDefineeSyme(formal);
+                        Foam  actual = argv[i];
+                        while (foamTag(actual) == FOAM_Cast)
+                                actual = actual->foamCast.expr;
+                        Syme identity = foamSyme(actual);
+                        if (!parameter || paramCount[i] < 0 || !identity ||
+                            !(symeIsImport(identity) ||
+                              symeIsLexConst(identity) ||
+                              symeIsParam(identity)) ||
+                            !(foamTag(actual) == FOAM_Lex ||
+                              foamTag(actual) == FOAM_Loc ||
+                              foamTag(actual) == FOAM_EElt ||
+                              foamTag(actual) == FOAM_Glo ||
+                              foamTag(actual) == FOAM_Par) ||
+                            !tfIsDomainType(tfDefineeType(formal)) ||
+                            !tfIsDomainType(symeType(identity)) ||
+                            !tfMapArgUsedInType(signature, i))
+                                continue;
+                        if (!inlInlinee->sigma) {
+                                if (symeIsImport(callee)) {
+                                        AbSub exporter = tfSatSubList(tfGetExpr(
+                                                symeExporter(callee)));
+                                        inlInlinee->sigma =
+                                                absCopyBindings(exporter);
+                                        absFree(exporter);
+                                }
+                                else
+                                        inlInlinee->sigma = absNew(stabFile());
+                        }
+                        if (inlInlinee->sigma != absFail()) {
+                                absSetFVars(inlInlinee->sigma, FreeVar{});
+                                absExtend(parameter, abFrSyme(identity),
+                                          inlInlinee->sigma);
+                        }
+                }
+        }
 
         if (usesInnerEnvironment) {
                 Foam denv = code->foamProg.levels;
@@ -1912,11 +1999,16 @@ inlInlineBody(Foam code, Foam call, Foam *argv, Foam env,
         /* Compute a label offset for the labels on the labels in the prog. */
         inlProg->newLabel = inlProg->numLabels + code->foamProg.nLabels;
 
-        inlAddEnv(envLoc, env, usesInnerEnvironment);
+        Foam capture=foamDataEntryCapture(code);
+        if(!capture) inlAddEnv(envLoc, env, usesInnerEnvironment);
 
+        bool readOnlyArguments=true;
+        for(i=0;i<paramArgc;++i)
+                if(!inlReadOnlyActual(argv[i])) readOnlyArguments=false;
         /* Initialize the variables used to hold the paramters of the call. */
         for(i=0; i< paramArgc; i++) {
-                if (inlUseParam(argv[i], paramCount[i]))
+                if (inlUseParam(argv[i], paramCount[i],readOnlyArguments &&
+                                inlParamBeforeEffect(code,i)))
                         paramArgv[i] = argv[i];
                 else {
                         FoamTag type;
@@ -1924,6 +2016,25 @@ inlInlineBody(Foam code, Foam call, Foam *argv, Foam env,
                         AInt     fmt;
                         type = inlExprType(argv[i], &fmt);
                         var = inlAddTempLocal(type, fmt);
+                        if (inlInlinee->sigma && signature &&
+                            tfIsAnyMap(signature) &&
+                            tfMapArgc(signature) == paramArgc) {
+                                Syme formal =
+                                        tfDefineeSyme(tfMapArgN(signature, i));
+                                Sefo actual =
+                                        formal ? absLookup(formal, NULL,
+                                                           inlInlinee->sigma)
+                                               : NULL;
+                                if (actual && abTag(actual) == AB_Id &&
+                                    (symeIsImport(abSyme(actual)) ||
+                                     symeIsLexConst(abSyme(actual)) ||
+                                     symeIsParam(abSyme(actual)))) {
+                                        foamSyme(var) = abSyme(actual);
+                                        foamSyme(fboxNth(inlProg->locals->fbox,
+                                                         var->foamLoc.index)) =
+                                                abSyme(actual);
+                                }
+                        }
                         paramArgv[i] = var;
                         inlAddStmt(foamNewSet(foamCopy(paramArgv[i]),argv[i]));
                         inlProg->prog->foamProg.size += 3;
@@ -1931,7 +2042,11 @@ inlInlineBody(Foam code, Foam call, Foam *argv, Foam env,
         }
 
         /* Integrate the inlinee into the inliner. */
-        foam = inlInlineProg(code, paramArgv, localArgv, valueMode);
+        if(capture) {
+                inlAddStmt(inlTransformExpr(capture,paramArgv,localArgv));
+                inlAddEnv(envLoc, env, usesInnerEnvironment);
+        }
+        foam = inlInlineProg(code, paramArgv, localArgv, valueMode,capture!=NULL);
 
         inlProg->numLabels = inlProg->newLabel;
 
@@ -2018,6 +2133,15 @@ inlParentEnv(Foam envLoc, Foam env)
  * Get parameter and lexical usage information from a foam prog.
  */
 local void
+inlMarkAssignedParams(Foam lhs, int *paramCount)
+{
+        if (foamTag(lhs) == FOAM_Par)
+                paramCount[lhs->foamPar.index] = -1;
+        else if (foamTag(lhs) == FOAM_Values)
+                foamIter(lhs, arg, inlMarkAssignedParams(*arg, paramCount));
+}
+
+local void
 inlGetProgInfo(Foam foam, int *paramCount, bool *hasOCall,
                bool *hasInnerEnv)
 {
@@ -2033,8 +2157,8 @@ inlGetProgInfo(Foam foam, int *paramCount, bool *hasOCall,
                         paramCount[i]++;
                 break;
           case FOAM_Set:
-                if (foamTag(foam->foamSet.lhs) == FOAM_Par)
-                        paramCount[foam->foamSet.lhs->foamPar.index] = -1;
+          case FOAM_Def:
+                inlMarkAssignedParams(foam->foamSet.lhs, paramCount);
                 break;
           case FOAM_OCall:
                 *hasOCall = true;
@@ -2063,7 +2187,7 @@ inlGetProgInfo(Foam foam, int *paramCount, bool *hasOCall,
  * Inline a program body into a prog.
  */
 local Foam
-inlInlineProg(Foam code, Foam *paramArgv, Foam *localArgv, bool valueMode)
+inlInlineProg(Foam code, Foam *paramArgv, Foam *localArgv, bool valueMode, bool captured)
 {
         Foam            body = code->foamProg.body, expr, retVal;
         int             argc = foamArgc(body), i, rc;
@@ -2080,7 +2204,7 @@ inlInlineProg(Foam code, Foam *paramArgv, Foam *localArgv, bool valueMode)
                 retVal = inlTransformExpr(expr, paramArgv, localArgv);
         }
         else if (rc == 0) {
-                for (i = 0; i < argc; i++)
+                for (i = captured ? 1 : 0; i < argc; i++)
                         inlAddStmt(inlTransformExpr(body->foamSeq.argv[i],
                                                     paramArgv, localArgv));
                 if (code->foamProg.retType != FOAM_NOp)
@@ -2095,7 +2219,7 @@ inlInlineProg(Foam code, Foam *paramArgv, Foam *localArgv, bool valueMode)
                 inlInlinee->returnLabel = inlAddLabel();
 
                 /* Transform and add statements. */
-                for (i = 0; i < argc; i++)
+                for (i = captured ? 1 : 0; i < argc; i++)
                         inlAddStmt(inlTransformExpr(body->foamSeq.argv[i],
                                                     paramArgv, localArgv));
                 /* Common return point. */
@@ -2645,7 +2769,11 @@ inlUpdateConstProg(Foam prog)
 
         for(i=0; i< foamArgc(prog->foamProg.levels); i++)
                 levels[i] = inlGetFormat(levels[i]);
-        if (prog->foamProg.retType == FOAM_NOp)
+        /* A copied record result carries a format just like its parameters
+         * and allocation body; all three must use this unit's format table. */
+        if (prog->foamProg.retType == FOAM_NOp ||
+            prog->foamProg.retType == FOAM_Rec ||
+            prog->foamProg.retType == FOAM_TR)
                 prog->foamProg.format = inlGetFormat(prog->foamProg.format);
 }
 
@@ -3028,7 +3156,7 @@ inlTFormIsInlinable(Stab stab, TForm tf)
  * Determine when we need temporary variables for parameters
  */
 local bool
-inlUseParam(Foam param, int count)
+inlUseParam(Foam param, int count, bool beforeEffect)
 {
         /* true means don't make a local */
         if (count < 0)  /* side effect on arg */
@@ -3040,47 +3168,130 @@ inlUseParam(Foam param, int count)
         if (count > 1)
                 return false;
 
-        /*
-         * Need to check what happens when we have a Cast for param.
-         * If we strip the cast with foamDereferenceCast() then we
-         * end up with bad foam sharing.
-         */
-        if (inlIsSideEffecting(param))
-                return false;
-        else
-                return true;
+        // One textual use can execute repeatedly, or after the callee changes
+        // storage read by the actual argument. Purity alone does not establish
+        // stability. Capture nontrivial expressions at the call boundary;
+        // ordinary propagation may remove the temporary after proving it safe.
+        // Do not strip casts: some casts allocate a boxed value.
+        return otIsFoamConst(param) ||
+               (foamTag(param)==FOAM_Env && param->foamEnv.level!=0) ||
+               foamTag(param)==FOAM_Const ||
+               (count==1 && beforeEffect && inlReadOnlyActual(param));
 }
 
-/*
- * Check whether a param is side-effecting.
- */
+// Read-only operand trees can move through other such trees. In
+// particular a getter's input need not acquire a new owner root on every
+// iteration. Unknown calls, allocation, exceptional operations and FP work
+// remain barriers. Array literals may allocate but do not mutate existing
+// storage: they require exactly one executed use, never omission/duplication.
+// Use declared carriers/widths, never a library identity.
 local bool
-inlIsSideEffecting(Foam param)
+inlReadOnlyCast(Foam value,Foam code)
 {
-        FoamTag         tag;
-        Foam            op;
-        ProgInfo        prog;
+        Foam operand=value->foamCast.expr;
+        // Localized constants can refer to formats appended during inlining.
+        FoamTag from=code?foamExprType(operand,code,inlInlinee->formats,
+                nullptr,inlInlineeIsLocal()?inlUnit->formats:nullptr,nullptr):
+                inlExprType(operand,nullptr);
+        FoamTag to=FoamTag(value->foamCast.type);
+        auto target=optScalarTarget();
+        bool reference=(from==FOAM_Word || foamIsReferenceCarrier(from)) &&
+                       (to==FOAM_Word || foamIsReferenceCarrier(to));
+        unsigned width=foamRepresentationWidth(from,target);
+        return from==to || ofAreBitPreservingCastTypes(from,to,target) ||
+               (reference && width && width==foamRepresentationWidth(to,target));
+}
 
-        tag = foamTag(param);
-        switch (tag) {
-          case FOAM_Set:
-                return true;
-          case FOAM_PCall:
-                return true;
-          case FOAM_OCall:
-                op = param->foamOCall.op;
+local bool
+inlReadOnlyActual(Foam value,Foam code)
+{
+        int tag=foamTag(value);
+        if(foamIsScalarLiteralTag(tag)) return true;
+        switch(tag) {
+        case FOAM_Loc: case FOAM_Par: case FOAM_Lex: case FOAM_Glo:
+        case FOAM_Const: case FOAM_Nil: case FOAM_Arr: break;
+        case FOAM_Env: if(value->foamEnv.level==0)return false;break;
+        case FOAM_NonAssoc: case FOAM_Values: case FOAM_MFmt:
+        case FOAM_RElt: case FOAM_IRElt: case FOAM_RRElt:
+        case FOAM_TRElt: case FOAM_AElt: case FOAM_EElt: break;
+        case FOAM_Cast: if(!inlReadOnlyCast(value,code))return false;break;
+        case FOAM_BCall:
+                if(!foamIsNewBuiltin(value) || foamBuiltinMustEvaluate(value) ||
+                   aldor::scalar::usesFloatingPoint(value->foamBCall.op)) return false;
                 break;
-          case FOAM_CCall:
-                op = param->foamCCall.op;
-                break;
-          case FOAM_BCall:
-                return foamBValInfo(param->foamBCall.op).hasSideFx;
-          default:
-                return false;
+        default:return false;
         }
-        prog = inlGetProgInfoFrSyme(foamSyme(op));
-        if (!prog) return true;
-        return prog->foamProg.infoBits & IB_SIDE;
+        foamIter(value, arg, {
+                if (!inlReadOnlyActual(*arg, code))
+                        return false;
+        });
+        return true;
+}
+
+// A call observes its operands before its own effect. Permit that final
+// operand position, then end the movable prefix. This also preserves constant
+// literal parsing without moving a read past a parse diagnostic or opaque call.
+local bool
+inlReadOnlyOperands(Foam value,Foam code,bool &effect)
+{
+        if(inlReadOnlyActual(value,code))return true;
+        if(foamTag(value)==FOAM_NonAssoc)
+                return inlReadOnlyOperands(value->foamNonAssoc.expr,code,effect);
+        if(foamTag(value)==FOAM_MFmt)
+                return inlReadOnlyOperands(value->foamMFmt.value,code,effect);
+        if(foamTag(value)==FOAM_Cast)
+                return inlReadOnlyCast(value,code) &&
+                       inlReadOnlyOperands(value->foamCast.expr,code,effect);
+        if(foamTag(value)!=FOAM_BCall && foamTag(value)!=FOAM_CCall &&
+           foamTag(value)!=FOAM_OCall && foamTag(value)!=FOAM_PCall)return false;
+        foamIter(value, arg, {
+                if (!inlReadOnlyActual(*arg, code))
+                        return false;
+        });
+        effect = true;
+        return true;
+}
+
+local bool
+inlContainsParam(Foam value,int parameter)
+{
+        if(foamTag(value)==FOAM_Par && value->foamPar.index==parameter)return true;
+        foamIter(value, arg, {
+                if (inlContainsParam(*arg, parameter))
+                        return true;
+        });
+        return false;
+}
+
+// Delay a single use only in the straight-line prefix preceding effects.
+// Store operands are read before the store itself; later reads, control flow
+// and opaque calls require the original eager temporary. This is independent
+// of the names/types of the getter, setter, backing storage or arithmetic.
+local bool
+inlParamBeforeEffect(Foam code,int parameter)
+{
+        Foam body=code->foamProg.body;
+        if(foamTag(body)!=FOAM_Seq)return false;
+        bool barrier=false,seen=false;
+        foamIter(body,arg,{
+                Foam statement=*arg;
+                bool store=foamTag(statement)==FOAM_Set;
+                bool localStore=store && foamTag(statement->foamSet.lhs)==FOAM_Loc;
+                bool effect=false;
+                bool safe=store?inlReadOnlyActual(statement->foamSet.lhs,code) &&
+                                inlReadOnlyOperands(statement->foamSet.rhs,code,effect):
+                        foamTag(statement)==FOAM_Return?
+                                inlReadOnlyOperands(statement->foamReturn.value,code,effect):
+                                inlReadOnlyOperands(statement,code,effect);
+                if(!safe)barrier=true;
+                if(inlContainsParam(statement,parameter)) {
+                        if(barrier)return false;
+                        seen=true;
+                }
+                if(effect || foamTag(statement)==FOAM_Return ||
+                   (store && !localStore))barrier=true;
+        });
+        return seen;
 }
 
 local bool
@@ -3203,10 +3414,12 @@ inlTransformExpr(Foam expr, Foam *paramArgv, Foam *localArgv)
                 if (otIsLocalVar(nexpr))
                         nexpr = foamCopy(nexpr);
                 break;
-          case FOAM_Loc:
-                nexpr->foamLoc.index =
-                        localArgv[expr->foamLoc.index]->foamLoc.index;
+          case FOAM_Loc: {
+                Foam mapped = localArgv[expr->foamLoc.index];
+                nexpr->foamLoc.index = mapped->foamLoc.index;
+                if (foamSyme(mapped)) foamSyme(nexpr) = foamSyme(mapped);
                 break;
+          }
           case FOAM_Lex:
                 nexpr = inlLex(nexpr);
                 break;
@@ -3350,6 +3563,27 @@ inlReturn(Foam ret)
         FoamTag  type;
         int      i;
         AInt     fmt = emptyFormatSlot;
+
+        // Return projection consumes Values structurally. Carry the grouping
+        // onto every producer before splitting it into caller temporaries;
+        // neither a scalar reference nor a call barrier is peeled here.
+        if (foamTag(rv) == FOAM_NonAssoc &&
+            foamTag(foamSkipNonAssoc(rv)) == FOAM_Values) {
+                Foam values = foamSkipNonAssoc(rv);
+                for (i = 0; i < foamArgc(values); ++i) {
+                        Foam protectedValue =
+                                foamNewNonAssoc(values->foamValues.argv[i]);
+                        foamPos(protectedValue) = foamPos(rv);
+                        foamSyme(protectedValue) = foamSyme(rv);
+                        values->foamValues.argv[i] = protectedValue;
+                }
+                while (foamTag(rv) == FOAM_NonAssoc) {
+                        Foam child = rv->foamNonAssoc.expr;
+                        foamFreeNode(rv);
+                        rv = child;
+                }
+                ret->foamReturn.value = rv;
+        }
 
         /* If there is only one return statement, return the expression. */
         if (inlInlinee->returnCount == 1)
@@ -3586,6 +3820,11 @@ inlAddLocalDecls(Foam locals, Foam *localArgv)
                 Foam decl = locals->foamDDecl.argv[i];
                 inlGetTypeFrDecl(decl, &type, &format);
                 var = inlAddTempLocal(type, format);
+                Syme syme = foamSyme(decl);
+                syme = syme ? inlSubstitutedSyme(syme) : NULL;
+                foamSyme(var) = syme;
+                foamSyme(fboxNth(inlProg->locals->fbox, var->foamLoc.index)) =
+                        syme;
                 localArgv[i] = var;
         }
 }
@@ -3807,10 +4046,10 @@ inlSubstitutedSyme(Syme syme)
         if (isyme == NULL)
                 return NULL;
 
-        if (!symeIsImport(isyme))
+        if (!symeIsImport(isyme) && !inlInlinee->sigma)
                 return syme;
 
-        if (symeIsExport(syme)) {
+        if (symeIsExport(syme) && symeIsImport(isyme)) {
                 syme = inlSymeSubstSelf(syme, symeExporter(isyme));
                 if (!syme)
                         return NULL;
@@ -3940,6 +4179,7 @@ inlPrintRejectCause(String call)
         case INL_REJ_DontInlineMe: str = "DontInlineMe"; break;
         case INL_REJ_RecursiveCall: str = "RecursiveCall"; break;
         case INL_REJ_LocalInConst0: str = "LocalCallInConst(0)"; break;
+        case INL_REJ_DataEntry: str = "UnprovedDataEntry"; break;
         default:
                 bugWarning("Unknown rejection cause...");
         }

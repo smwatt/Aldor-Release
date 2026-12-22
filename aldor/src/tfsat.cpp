@@ -232,6 +232,14 @@ tfSatBupMask(void)
         return TFS_Probe | TFS_UsualMask;
 }
 
+/* Probe applicability without either singleton courtesy conversion. Other
+ * conversions retain their usual rules; this mask does not commit a choice. */
+SatMask
+tfSatSingletonFreeMask(void)
+{
+        return tfSatBupMask() & ~(TFS_CrossToUnary | TFS_UnaryToCross);
+}
+
 SatMask
 tfSatTdnMask(void)
 {
@@ -341,8 +349,27 @@ tfSatEmbedType(TForm tf1, TForm tf2)
         tf1 = tfDefineeMaybeType(tf1);
         tf2 = tfDefineeMaybeType(tf2);
 
+        // Inferred constants can still carry a Define wrapper on either
+        // side. Use the actual product shape for both storing and unpacking.
+        auto product = [](TForm t) {
+                if (!tfIsDefine(t))
+                        return t;
+                TForm shape = tfDefineeType(t);
+                return tfIsCross(shape) ? shape : t;
+        };
+        tf1 = product(tf1);
+        tf2 = product(tf2);
         t1 = tfTag(tf1);
         t2 = tfTag(tf2);
+
+        /* Select one component before general tuple/product transport. The
+         * component can itself be a Tuple or Cross without being flattened. */
+        if (tfIsCross(tf1) && tfCrossArgc(tf1) == 1 &&
+            tfEqual(tfCrossArgN(tf1, int0), tf2))
+                return AB_Embed_CrossToUnary;
+        if (tfIsCross(tf2) && tfCrossArgc(tf2) == 1 &&
+            tfEqual(tf1, tfCrossArgN(tf2, int0)))
+                return AB_Embed_UnaryToCross;
 
         if (t1 == t2)                           return AB_Embed_Identity;
         else if (t1 == TF_Exit)                 return AB_Embed_Identity;
@@ -839,9 +866,20 @@ tfSat(SatMask mask, TForm S, TForm T)
         if (S == T)
                 result = tfSatTrue(mask);
 
+        /* The one component can itself be a mapping, tuple, product or type
+         * object. Recognize that exact component before target-specific rules;
+         * this does not strip more than one layer or use carrier equality. */
+        else if (tfIsCross(S) && tfCrossArgc(S) == 1 &&
+                 tfSatAllow(mask, TFS_CrossToUnary) &&
+                 tfEqual(tfCrossArgN(S, int0), T))
+                result = tfSatResult(mask, TFS_CrossToUnary);
+
         /*
          * tfType
          */
+        else if (tfIsDataType(T))
+                result = tfSatSucceed(tfSatCAT(mask, S))
+                       ? tfSatTrue(mask) : tfSatDOM(mask, S);
         else if (tfIsType(T) || tfIsTypeSyntax(T))
                 result = tfSatTYPE(mask, S);
 
@@ -1052,7 +1090,7 @@ tfSatDOM(SatMask mask, TForm S)
                  tfIsTrailingArray(nS))
                 return tfSatFalse(mask);
         /*!! This clause is really not quite right. */
-        else if (tfIsType(nS) || tfIsTypeSyntax(nS) || tfIsSyntax(nS))
+        else if (tfIsType(nS) || tfIsDataType(nS) || tfIsTypeSyntax(nS) || tfIsSyntax(nS))
                 return tfSatTrue(mask);
 
         else if (tfIsWith(nS) || tfIsWithSyntax(nS) || tfIsIf(nS) ||
@@ -1094,10 +1132,10 @@ tfSatTYPE(SatMask mask, TForm S)
 {
         if (tfIsAnyMap(S))
                 return tfSatFalse(mask);
-
+        else if (tfIsDataCategory(S))
+                return tfSatFalse(mask);
         else if (tfSatSucceed(tfSatDOM(mask, S)))
                 return tfSatTrue(mask);
-
         else if (tfSatSucceed(tfSatCAT(mask, S)))
                 return tfSatTrue(mask);
 
@@ -1214,55 +1252,43 @@ tfSatMap0(SatMask mask, TForm S, TForm T)
                 result = tfSatUsePending(mask, S, T);
 
         else if (tfIsDependentMap(S)) {
-                Stab    stab = tfGetStab(S);
-                AbSub   sigma = absNew(stab);
-                Length  i, argc = tfMapArgc(S);
+                Stab stab = tfGetStab(S);
+                if (!stab) stab = tfGetStab(T);
+                if (!stab) stab = stabFile();
+                AbSub sigma = absNew(stab);
+                Length i, argc = tfMapArgc(S);
 
                 tfSatPushMapConds(T);
                 result = tfSatTrue(mask0);
                 for (i = 0; tfSatSucceed(result) && i < argc; i += 1) {
-                        TForm   Sarg = tformSubst(sigma, tfMapArgN(S,i));
-                        TForm   Targ = tfMapArgN(T,i);
-                        Syme    Ssyme = tfDefineeSyme(Sarg);
-                        Syme    Tsyme = tfDefineeSyme(Targ);
+                        TForm Sarg = tformSubst(sigma, tfMapArgN(S,i));
+                        TForm Targ = tfMapArgN(T,i);
+                        /* Map domains are invariant. Inner satisfaction
+                         * permits no value embeddings in either direction. */
+                        result = tfSatEmbed(result) | tfSat(mask0, Sarg, Targ);
+                        if (tfSatSucceed(result))
+                                result = tfSatEmbed(result) |
+                                        tfSat(mask0, Targ, Sarg);
 
-                        result = tfSatEmbed(result) |
-                                tfSat(mask0, Targ, Sarg);
-
-                        /* Extend the sublist for dependent symes. */
-                        if (Ssyme && Tsyme && Ssyme != Tsyme &&
-                            (tfSymeInducesDependency(Ssyme, S) ||
-                             listMember<Syme>( tfSymes(S), Ssyme, symeEqual))) {
-                             /* listMemq<Syme>(tfSymes(S), Ssyme))) { */ /* Commented by C.O. for ALMA usage*/
-                                AbSyn   ab = abFrSyme(Tsyme);
-
-                                /** CODE INTRODUCED BY C.O. for ALMA usage**/
-                                int p; listFind<Syme>(tfSymes(S), Ssyme, symeEqual, &p);
-                                if(p>-1) {
-                                        Ssyme = listElt<Syme>(tfSymes(S), p);
-                                }
-                                /*****************************/
-
-                                tiBottomUp(absStab(sigma), ab, tfUnknown);
-                                tiTopDown (absStab(sigma), ab, Sarg);
-                                if (abState(ab) == AB_State_HasUnique) {
-                                        if (absFVars(sigma))
-                                                absSetFVars(sigma, FreeVar{});
-                                        sigma = absExtend(Ssyme, ab, sigma);
-                                }
-                                else {
-                                        result = tfSatResult(mask,
-                                                        TFS_BadArgType);
-                                }
+                        /* Bind the original declaration, not a substituted
+                         * copy. Alias/import dependency caches need not retain
+                         * every binder. abFrSyme already has its unique type;
+                         * equivalent declarations need no re-inference. */
+                        Syme Ssyme = tfDefineeSyme(tfMapArgN(S,i));
+                        Syme Tsyme = tfDefineeSyme(Targ);
+                        if (tfSatSucceed(result) && Ssyme && Tsyme &&
+                            Ssyme != Tsyme &&
+                            listMember<Syme>(tfSymes(S), Ssyme, symeEqual)) {
+                                if (absFVars(sigma))
+                                        absSetFVars(sigma, FreeVar{});
+                                sigma = absExtend(Ssyme, abFrSyme(Tsyme), sigma);
                         }
                 }
 
-
                 if (tfSatSucceed(result)) {
-                        TForm   Sret = tformSubst(sigma, tfMapRet(S));
-                        TForm   Tret = tfMapRet(T);
+                        TForm Sret = tformSubst(sigma, tfMapRet(S));
                         result = tfSatEmbed(result) |
-                                tfSat(mask0, Sret, Tret);
+                                tfSat(mask0, Sret, tfMapRet(T));
                 }
                 tfSatPopMapConds(T);
                 absFree(sigma);
@@ -1270,7 +1296,10 @@ tfSatMap0(SatMask mask, TForm S, TForm T)
 
         else {
                 tfSatPushMapConds(T);
-                result = tfSat(mask0, tfMapArg(T), tfMapArg(S));
+                result = tfSat(mask0, tfMapArg(S), tfMapArg(T));
+                if (tfSatSucceed(result))
+                        result = tfSatEmbed(result) |
+                                tfSat(mask0, tfMapArg(T), tfMapArg(S));
                 if (tfSatSucceed(result))
                         result = tfSatEmbed(result) |
                                 tfSat(mask0, tfMapRet(S), tfMapRet(T));
@@ -1678,7 +1707,8 @@ tfSatConditions(List<Syme> mods, Syme s, Syme t)
         List<Sefo>        Tconds = symeCondition(t);
 
         for (; Sconds; Sconds = cdr(Sconds)) {
-                Sefo    cond = car(Sconds);
+                // This structural Has test is a semantic view of the condition.
+                Sefo    cond = abSkipParens(car(Sconds));
                 if (sefoListMemberMod(mods, cond, Tconds))
                         continue;
                 if (sefoListMemberMod(mods, cond, tfSatConds()))

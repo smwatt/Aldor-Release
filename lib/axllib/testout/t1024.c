@@ -98,6 +98,7 @@ static FiClos *pG_9TG1R_namePartConcat;
 static FiClos *pG_CSVBL_domainAddNameFn_BANG_;
 static FiClos *pG_XS55O_domainAddHash_BANG_;
 static FiClos *pG_PA5R2_domainAddExports;
+static FiClos *pG_QMH1R_domainWithLayout;
 static FiClos *pG_6L1ZC_domainMake;
 static FiClos *pG_PV28S_rtCacheAdd;
 static FiClos *pG_LD0B5_domainHash_BANG_;
@@ -110,6 +111,11 @@ static FiClos *pG_822GM_rtAddStrings;
 static void
 CF0_t1024(FiEnv e1)
 {
+        FiSInt *volatile gcRootL0 = 0L;
+        FiWord *volatile gcRootL1 = 0L;
+        volatile PFmt7 gcRootL2 = 0L;
+        volatile PFmt7 gcRootL3 = 0L;
+        
         PFmt7 T2, T3;
         FiWord *T1;
         FiSInt *T0;
@@ -127,22 +133,29 @@ CF0_t1024(FiEnv e1)
         G_LYS3R_t1024__Foo__411232148 = fiClosMake(e0, C6_Foo);
         fiProgHashCode(((FiClos) G_LYS3R_t1024__Foo__411232148)->prog) = 
         	312755551L;
-        fiARRNEW_Word(T0, FiSInt*, 2L);
-        fiARRNEW_Word(T1, FiWord*, 2L);
-        T0[0L] = 318266229L;
-        T1[0L] = (FiWord) "rec";
-        T0[1L] = 314869119L;
-        T1[1L] = (FiWord) "foo";
-        T2 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
+        fiARRNEW_Word(T0, FiSInt*, (FiBits32) UINT64_C(2)), gcRootL0 = 
+        	T0;
+        fiARRNEW_Word(T1, FiWord*, (FiBits32) UINT64_C(2)), gcRootL1 = 
+        	T1;
+        T0[(FiBits32) UINT64_C(0)] = 318266229L;
+        T1[(FiBits32) UINT64_C(0)] = (FiWord) "rec";
+        T0[(FiBits32) UINT64_C(1)] = 314869119L;
+        T1[(FiBits32) UINT64_C(1)] = (FiWord) "foo";
+        gcRootL2 = T2 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
         T2->X0_size = 2L;
         T2->X1_nsize = 2L;
         T2->X2_values = (FiWord) T0;
-        T3 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
+        gcRootL3 = T3 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
         T3->X0_size = 2L;
         T3->X1_nsize = 2L;
         T3->X2_values = (FiWord) T1;
-        fiCall(void, (*pG_822GM_rtAddStrings), (FiWord) T2, (FiWord) T3);
+        fiCall(void, (*pG_822GM_rtAddStrings), (FiWord) T2, (FiWord) T3);{
+        (void ) gcRootL0;
+        (void ) gcRootL1;
+        (void ) gcRootL2;
+        (void ) gcRootL3;
         return ;
+}
 }
 
 static struct _FiProg  tmp0_t1024 = {
@@ -156,8 +169,11 @@ static struct _FiProg  tmp0_t1024 = {
 static FiWord
 CF1_NilRec(FiEnv e1, FiWord P0_T)
 {
+        FiWord *volatile gcRootL0 = 0L;
+        volatile PFmt5 gcRootL1 = 0L;
+        
+        FiWord *T0, T2, T3, T5;
         FiBool T4;
-        FiWord *T0, T2, T3;
         PFmt5 T1;
         PFmt10 l0;
         FiEnv e0;
@@ -166,22 +182,31 @@ CF1_NilRec(FiEnv e1, FiWord P0_T)
         e0 = fiEnvPush(l0, e1);
         l1 = (PFmt14) fiEnvLevel(e1);
         l0->X0_T = P0_T;
-        fiARRNEW_Word(T0, FiWord*, 1L);
-        T1 = fi0RecNew(struct Fmt5 , CENSUS_Rec);
+        fiARRNEW_Word(T0, FiWord*, (FiBits32) UINT64_C(1)), gcRootL0 = 
+        	T0;
+        gcRootL1 = T1 = fi0RecNew(struct Fmt5 , CENSUS_Rec);
         T1->X0_size = 1L;
         T1->X1_values = (FiWord*) T0;
         fiPTR_IS_NIL(T4, FiBool, (FiPtr) l1->X0);
-        if (!T4) goto L1;
+        if ((FiBool) ((FiBits1) ((~(uint64_t) (FiBits1) (((FiBits1) ((
+        	T4 != 0L) & (1L))) & (1L))) & (1L)) != 0L)) goto L1;
         l1->X0 = fiCall(FiWord, (*pG_KAC1B_rtCacheExplicitMake), 15L);
-L1:	T0[0L] = l0->X0_T;
+L1:	T0[(FiBits32) UINT64_C(0)] = l0->X0_T;
         fiCallSpecial0((*pG_759EG_rtCacheCheck), (FiWord) l1->X0, (FiWord) (
         	FiWord) T1, &T2, &T3);
         if (T3) goto L0;
-        T2 = fiCall(FiWord, (*pG_6L1ZC_domainMake), fiClosMake(e0, 
+        T5 = fiCall(FiWord, (*pG_6L1ZC_domainMake), fiClosMake(e0, 
         	C2_addLevel0));
+        T2 = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T5, 
+        	((FiWord)UINT64_C(1288)));
         T2 = fiCall(FiWord, (*pG_PV28S_rtCacheAdd), l1->X0, (FiWord) T1, 
         	T2);
-L0:	return T2;
+L0:	{
+                FiWord gcRootResult = T2;
+                (void ) gcRootL0;
+                (void ) gcRootL1;
+                return gcRootResult;
+        }
 }
 
 static struct _FiProg  tmp1_NilRec = {
@@ -216,31 +241,44 @@ static struct _FiProg  tmp2_addLevel0 = {
 static FiWord
 CF3_addNameFn(FiEnv e1)
 {
+        FiWord *volatile gcRootL1 = 0L;
+        volatile PFmt5 gcRootL2 = 0L;
+        FiWord *volatile gcRootL3 = 0L;
+        volatile PFmt5 gcRootL4 = 0L;
+        
         PFmt5 T2, T4;
         FiWord *T1, *T3;
-        FiSInt T0;
+        FiBits64 T0;
         PFmt10 l2;
         FiEnv e2;
         e2 = fiEnvNext(e1);
         l2 = (PFmt10) fiEnvLevel(e2);
-        T0 = ((PFmt5) l2->X0_T)->X0_size;
-        fiARRNEW_Word(T1, FiWord*, T0);
-        T2 = fi0RecNew(struct Fmt5 , CENSUS_Rec);
-        T2->X0_size = T0;
+        T0 = (FiBits64) (FiWord) ((PFmt5) l2->X0_T)->X0_size;
+        fiARRNEW_Word(T1, FiWord*, fiBitsToSInt(T0)), gcRootL1 = T1;
+        gcRootL2 = T2 = fi0RecNew(struct Fmt5 , CENSUS_Rec);
+        T2->X0_size = fiBitsToSInt(T0);
         T2->X1_values = (FiWord*) T1;
-L0:	T0 = T0 - 1L;
-        if (T0 < 0) goto L1;
+L0:	if ((FiBool) (foamc_Nat64_IsZero(T0) != 0L)) goto L1;
+        T0 = (FiBits64) ((uint64_t) T0 - (uint64_t) (FiBits64) 
+        	UINT64_C(1));
         T1[T0] = fiCall(FiWord, (*pG_GJ87F_domainName), ((PFmt5) l2->
         	X0_T)->X1_values[T0]);
         goto L0;
-L1:	fiARRNEW_Word(T3, FiWord*, 2L);
-        T3[0L] = fiCall(FiWord, (*pG_FZP76_namePartFrString), "NilRec");
-        T3[1L] = fiCall(FiWord, (*pG_9TG1R_namePartConcat), 1L, (FiWord) 
-        	T2);
-        T4 = fi0RecNew(struct Fmt5 , CENSUS_Rec);
+L1:	fiARRNEW_Word(T3, FiWord*, (FiBits32) UINT64_C(2)), gcRootL3 = T3;
+        T3[(FiBits32) UINT64_C(0)] = fiCall(FiWord, (*
+        	pG_FZP76_namePartFrString), "NilRec");
+        T3[(FiBits32) UINT64_C(1)] = fiCall(FiWord, (*
+        	pG_9TG1R_namePartConcat), 1L, (FiWord) T2);
+        gcRootL4 = T4 = fi0RecNew(struct Fmt5 , CENSUS_Rec);
         T4->X0_size = 2L;
-        T4->X1_values = (FiWord*) T3;
-        return fiCall(FiWord, (*pG_9TG1R_namePartConcat), 0L, T4);
+        T4->X1_values = (FiWord*) T3;{
+        FiWord gcRootResult = fiCall(FiWord, (*pG_9TG1R_namePartConcat), 0L, T4);
+        (void ) gcRootL1;
+        (void ) gcRootL2;
+        (void ) gcRootL3;
+        (void ) gcRootL4;
+        return gcRootResult;
+}
 }
 
 static struct _FiProg  tmp3_addNameFn = {
@@ -254,6 +292,14 @@ static struct _FiProg  tmp3_addNameFn = {
 static FiWord
 CF4_addLevel1(FiEnv e1, FiWord P0_domain, FiWord P1_hashcode)
 {
+        FiWord *volatile gcRootL0 = 0L;
+        FiSInt *volatile gcRootL1 = 0L;
+        FiSInt *volatile gcRootL2 = 0L;
+        volatile PFmt7 gcRootL3 = 0L;
+        volatile PFmt7 gcRootL4 = 0L;
+        volatile PFmt7 gcRootL5 = 0L;
+        
+        FiBits32 T7, T8, T9, T10, T11, T12, T13, T14, T15, T16, T17, T18;
         FiSInt *T1, *T2, T6;
         PFmt7 T3, T4, T5;
         FiWord *T0;
@@ -261,31 +307,55 @@ CF4_addLevel1(FiEnv e1, FiWord P0_domain, FiWord P1_hashcode)
         FiEnv e0;
         l0 = fi0New(struct Fmt9 , CENSUS_EnvLevel);
         e0 = fiEnvPush(l0, e1);
-        fiARRNEW_SInt(T0, FiWord*, 1L);
-        fiARRNEW_SInt(T1, FiSInt*, 1L);
-        fiARRNEW_Word(T2, FiSInt*, 1L);
+        fiARRNEW_Scalar(T0, FiWord*, FiSInt, (FiBits32) UINT64_C(1)), 
+        	gcRootL0 = T0;
+        fiARRNEW_Scalar(T1, FiSInt*, FiSInt, (FiBits32) UINT64_C(1)), 
+        	gcRootL1 = T1;
+        fiARRNEW_Word(T2, FiSInt*, (FiBits32) UINT64_C(1)), gcRootL2 = 
+        	T2;
         l0->X1 = (FiSInt) P1_hashcode;
         l0->X0_rec = fiClosMake(e0, C5_rec);
-        T6 = fiAldorHash32Combine((FiSInt) -1725213034L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) l0->X1, (FiSInt) 51489085L)));
-        T3 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
+        T7 = (FiBits32) UINT64_C(2569754262);
+        T8 = (FiBits32) UINT64_C(32236);
+        T9 = (FiBits32) (FiWord) l0->X1;
+        T10 = (FiBits32) UINT64_C(51489085);
+        T11 = (FiBits32) ((uint64_t) T9 ^ (uint64_t) T10);
+        T12 = (FiBits32) UINT64_C(16777619);
+        T13 = (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) T11 * (uint64_t) T12)));
+        T14 = (FiBits32) ((uint64_t) T8 ^ (uint64_t) T13);
+        T15 = (FiBits32) UINT64_C(16777619);
+        T16 = (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) T14 * (uint64_t) T15)));
+        T17 = (FiBits32) ((uint64_t) T7 ^ (uint64_t) T16);
+        T18 = (FiBits32) UINT64_C(16777619);
+        T6 = fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) T17 * (
+        	uint64_t) T18)));
+        gcRootL3 = T3 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
         T3->X0_size = 1L;
         T3->X1_nsize = 1L;
         T3->X2_values = (FiWord) T0;
-        T4 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
+        gcRootL4 = T4 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
         T4->X0_size = 1L;
         T4->X1_nsize = 1L;
         T4->X2_values = (FiWord) T1;
-        T5 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
+        gcRootL5 = T5 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
         T5->X0_size = 1L;
         T5->X1_nsize = 1L;
         T5->X2_values = (FiWord) T2;
         fiCall(void, (*pG_PA5R2_domainAddExports), P0_domain, T3, T4, T5);
-        ((FiSInt*) T0)[0L] = 318266229L;
-        T1[0L] = T6;
-        ((FiWord*) T2)[0L] = (FiWord) l0->X0_rec;
-        return P0_domain;
+        ((FiSInt*) T0)[(FiBits32) UINT64_C(0)] = 318266229L;
+        T1[(FiBits32) UINT64_C(0)] = T6;
+        ((FiWord*) T2)[(FiBits32) UINT64_C(0)] = (FiWord) l0->X0_rec;{
+        FiWord gcRootResult = P0_domain;
+        (void ) gcRootL0;
+        (void ) gcRootL1;
+        (void ) gcRootL2;
+        (void ) gcRootL3;
+        (void ) gcRootL4;
+        (void ) gcRootL5;
+        return gcRootResult;
+}
 }
 
 static struct _FiProg  tmp4_addLevel1 = {
@@ -313,8 +383,11 @@ static struct _FiProg  tmp5_rec = {
 static FiWord
 CF6_Foo(FiEnv e1, FiWord P0_T)
 {
+        FiWord *volatile gcRootL0 = 0L;
+        volatile PFmt5 gcRootL1 = 0L;
+        
+        FiWord *T0, T2, T3, T5;
         FiBool T4;
-        FiWord *T0, T2, T3;
         PFmt5 T1;
         PFmt12 l0;
         FiEnv e0;
@@ -323,22 +396,33 @@ CF6_Foo(FiEnv e1, FiWord P0_T)
         e0 = fiEnvPush(l0, e1);
         l1 = (PFmt14) fiEnvLevel(e1);
         l0->X0_T = P0_T;
-        fiARRNEW_Word(T0, FiWord*, 1L);
-        T1 = fi0RecNew(struct Fmt5 , CENSUS_Rec);
+        fiARRNEW_Word(T0, FiWord*, (FiBits32) UINT64_C(1)), gcRootL0 = 
+        	T0;
+        gcRootL1 = T1 = fi0RecNew(struct Fmt5 , CENSUS_Rec);
         T1->X0_size = 1L;
         T1->X1_values = (FiWord*) T0;
         fiPTR_IS_NIL(T4, FiBool, (FiPtr) l1->X1);
-        if (!T4) goto L1;
+        if ((FiBool) ((FiBits1) ((~(uint64_t) (FiBits1) (((FiBits1) ((
+        	T4 != 0L) & (1L))) & (1L))) & (1L)) != 0L)) goto L1;
         l1->X1 = fiCall(FiWord, (*pG_KAC1B_rtCacheExplicitMake), 15L);
-L1:	T0[0L] = l0->X0_T;
+L1:	T0[(FiBits32) UINT64_C(0)] = l0->X0_T;
         fiCallSpecial1((*pG_759EG_rtCacheCheck), (FiWord) l1->X1, (FiWord) (
         	FiWord) T1, &T2, &T3);
         if (T3) goto L0;
-        T2 = fiCall(FiWord, (*pG_6L1ZC_domainMake), fiClosMake(e0, 
+        fiCall(FiWord, (*pG_QMH1R_domainWithLayout), l0->X0_T, 
+        	((FiWord)UINT64_C(18446744073709550328)));
+        T5 = fiCall(FiWord, (*pG_6L1ZC_domainMake), fiClosMake(e0, 
         	C7_addLevel0));
+        T2 = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T5, 
+        	((FiWord)UINT64_C(1288)));
         T2 = fiCall(FiWord, (*pG_PV28S_rtCacheAdd), l1->X1, (FiWord) T1, 
         	T2);
-L0:	return T2;
+L0:	{
+                FiWord gcRootResult = T2;
+                (void ) gcRootL0;
+                (void ) gcRootL1;
+                return gcRootResult;
+        }
 }
 
 static struct _FiProg  tmp6_Foo = {
@@ -352,8 +436,11 @@ static struct _FiProg  tmp6_Foo = {
 static FiClos
 CF7_addLevel0(FiEnv e1, FiWord P0_domain)
 {
-        FiSInt T1;
-        FiWord T0;
+        FiBits32 T6, T7, T8, T9;
+        FiSInt T5;
+        FiWord T2, T3, T4;
+        struct _FiClos  T1;
+        FiClos T0;
         FiEnv e2, e0;
         PFmt12 l1;
         PFmt14 l2;
@@ -361,12 +448,22 @@ CF7_addLevel0(FiEnv e1, FiWord P0_domain)
         l1 = (PFmt12) fiEnvLevel(e1);
         e2 = fiEnvNext(e1);
         l2 = (PFmt14) fiEnvLevel(e2);
-        T0 = fiCall(FiWord, (*pG_8AMPD_rtSingleParamNameFn), "Foo", l1->
+        T0 = (*pG_CSVBL_domainAddNameFn_BANG_);
+        T1 = *T0;
+        T0 = &T1;
+        T2 = P0_domain;
+        T3 = fiCall(FiWord, (*pG_8AMPD_rtSingleParamNameFn), "Foo", l1->
         	X0_T);
-        fiCall(FiWord, (*pG_CSVBL_domainAddNameFn_BANG_), P0_domain, T0);
-        T1 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l1->X0_T);
+        T4 = T3;
+        fiCall(FiWord, T0, T2, T4);
+        T5 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l1->X0_T);
+        T6 = (FiBits32) (FiWord) T5;
+        T7 = (FiBits32) UINT64_C(312755551);
+        T8 = (FiBits32) ((uint64_t) T6 ^ (uint64_t) T7);
+        T9 = (FiBits32) UINT64_C(16777619);
         fiCall(FiWord, (*pG_XS55O_domainAddHash_BANG_), P0_domain, 
-        	fiAldorHash32Combine((FiSInt) T1, (FiSInt) 312755551L));
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) T8 * (
+        	uint64_t) T9))));
         return fiClosMake(e0, C8_addLevel1);
 }
 
@@ -381,7 +478,19 @@ static struct _FiProg  tmp7_addLevel0 = {
 static FiWord
 CF8_addLevel1(FiEnv e1, FiWord P0_domain, FiWord P1_hashcode)
 {
-        FiWord *T0, *T6, *T12, T14;
+        FiWord *volatile gcRootL0 = 0L;
+        FiSInt *volatile gcRootL1 = 0L;
+        FiSInt *volatile gcRootL2 = 0L;
+        volatile PFmt7 gcRootL3 = 0L;
+        volatile PFmt7 gcRootL4 = 0L;
+        volatile PFmt7 gcRootL5 = 0L;
+        FiWord *volatile gcRootL6 = 0L;
+        volatile PFmt5 gcRootL7 = 0L;
+        FiWord *volatile gcRootL12 = 0L;
+        volatile PFmt5 gcRootL13 = 0L;
+        
+        FiWord *T0, *T6, *T12, T26;
+        FiBits32 T14, T15, T16, T17, T18, T19, T20, T21, T22, T23, T24, T25;
         PFmt5 T7, T13;
         FiSInt *T1, *T2, T8, T9, T10, T11;
         PFmt7 T3, T4, T5;
@@ -395,54 +504,97 @@ CF8_addLevel1(FiEnv e1, FiWord P0_domain, FiWord P1_hashcode)
         l2 = (PFmt12) fiEnvLevel(e2);
         e3 = fiEnvNext(e2);
         l3 = (PFmt14) fiEnvLevel(e3);
-        fiARRNEW_SInt(T0, FiWord*, 1L);
-        fiARRNEW_SInt(T1, FiSInt*, 1L);
-        fiARRNEW_Word(T2, FiSInt*, 1L);
+        fiARRNEW_Scalar(T0, FiWord*, FiSInt, (FiBits32) UINT64_C(1)), 
+        	gcRootL0 = T0;
+        fiARRNEW_Scalar(T1, FiSInt*, FiSInt, (FiBits32) UINT64_C(1)), 
+        	gcRootL1 = T1;
+        fiARRNEW_Word(T2, FiSInt*, (FiBits32) UINT64_C(1)), gcRootL2 = 
+        	T2;
         l0->X1 = (FiSInt) P1_hashcode;
         l0->X0_foo = fiClosMake(e0, C9_foo);
         T11 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l2->X0_T);
         fiEnvEnsure(((FiClos) G_9USL7_t1024__NilRec__1730376)->env);
-        T10 = fiAldorHash32Combine((FiSInt) T11, (FiSInt) 346227379L);
-L1:	T8 = fiAldorHash32Combine((FiSInt) fiAldorHash32Combine((FiSInt) T11, (
-        	FiSInt) 296043733L), (FiSInt) fiAldorHash32Combine((FiSInt) 
-        	32236L, (FiSInt) fiAldorHash32Combine((FiSInt) T10, (FiSInt) 
-        	51489085L)));
-        T9 = fiAldorHash32Combine((FiSInt) T11, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) l0->X1, (FiSInt) 51489085L)));
-        T3 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
+        T10 = fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) (FiWord) T11 ^ (uint64_t) (
+        	FiBits32) UINT64_C(346227379)) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))));
+L1:	T8 = fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) (FiWord) fiBitsToSInt(
+        	foamc_Int32ToInt64((FiBits32) ((uint64_t) (FiBits32) ((
+        	uint64_t) (FiBits32) (FiWord) T11 ^ (uint64_t) (FiBits32) 
+        	UINT64_C(296043733)) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))) ^ (uint64_t) (FiBits32) (FiWord) 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(32236) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) (
+        	FiWord) T10 ^ (uint64_t) (FiBits32) UINT64_C(51489085)) * (
+        	uint64_t) (FiBits32) UINT64_C(16777619))))) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))));
+        T14 = (FiBits32) (FiWord) T11;
+        T15 = (FiBits32) UINT64_C(32236);
+        T16 = (FiBits32) (FiWord) l0->X1;
+        T17 = (FiBits32) UINT64_C(51489085);
+        T18 = (FiBits32) ((uint64_t) T16 ^ (uint64_t) T17);
+        T19 = (FiBits32) UINT64_C(16777619);
+        T20 = (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) T18 * (uint64_t) T19)));
+        T21 = (FiBits32) ((uint64_t) T15 ^ (uint64_t) T20);
+        T22 = (FiBits32) UINT64_C(16777619);
+        T23 = (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) T21 * (uint64_t) T22)));
+        T24 = (FiBits32) ((uint64_t) T14 ^ (uint64_t) T23);
+        T25 = (FiBits32) UINT64_C(16777619);
+        T9 = fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) T24 * (
+        	uint64_t) T25)));
+        gcRootL3 = T3 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
         T3->X0_size = 1L;
         T3->X1_nsize = 1L;
         T3->X2_values = (FiWord) T0;
-        T4 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
+        gcRootL4 = T4 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
         T4->X0_size = 1L;
         T4->X1_nsize = 1L;
         T4->X2_values = (FiWord) T1;
-        T5 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
+        gcRootL5 = T5 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
         T5->X0_size = 1L;
         T5->X1_nsize = 1L;
         T5->X2_values = (FiWord) T2;
         fiCall(void, (*pG_PA5R2_domainAddExports), P0_domain, T3, T4, T5);
-        fiARRNEW_Word(T6, FiWord*, 1L);
-        T7 = fi0RecNew(struct Fmt5 , CENSUS_Rec);
+        fiARRNEW_Word(T6, FiWord*, (FiBits32) UINT64_C(1)), gcRootL6 = 
+        	T6;
+        gcRootL7 = T7 = fi0RecNew(struct Fmt5 , CENSUS_Rec);
         T7->X0_size = 1L;
         T7->X1_values = (FiWord*) T6;
-        T6[0L] = l2->X0_T;
+        T6[(FiBits32) UINT64_C(0)] = l2->X0_T;
         l0->X3_dom = fiCall(FiWord, G_9USL7_t1024__NilRec__1730376, (
         	FiWord) T7);
         l0->X2_rec = CF10_lazyFnGetter(e3, (FiWord) fiCall(FiWord, (*
         	pG_QRAZA_rtDelayedGetExport), l0->X3_dom, 318266229L, T8));
-        ((FiSInt*) T0)[0L] = 314869119L;
-        T1[0L] = T9;
-        ((FiWord*) T2)[0L] = (FiWord) l0->X0_foo;
-        return P0_domain;
-L0:	fiARRNEW_Word(T12, FiWord*, 1L);
-        T13 = fi0RecNew(struct Fmt5 , CENSUS_Rec);
+        ((FiSInt*) T0)[(FiBits32) UINT64_C(0)] = 314869119L;
+        T1[(FiBits32) UINT64_C(0)] = T9;
+        ((FiWord*) T2)[(FiBits32) UINT64_C(0)] = (FiWord) l0->X0_foo;{
+        FiWord gcRootResult = P0_domain;
+        (void ) gcRootL0;
+        (void ) gcRootL1;
+        (void ) gcRootL2;
+        (void ) gcRootL3;
+        (void ) gcRootL4;
+        (void ) gcRootL5;
+        (void ) gcRootL6;
+        (void ) gcRootL7;
+        (void ) gcRootL12;
+        (void ) gcRootL13;
+        return gcRootResult;
+}
+L0:	fiARRNEW_Word(T12, FiWord*, (FiBits32) UINT64_C(1)), gcRootL12 = 
+        	T12;
+        gcRootL13 = T13 = fi0RecNew(struct Fmt5 , CENSUS_Rec);
         T13->X0_size = 1L;
         T13->X1_values = (FiWord*) T12;
-        T12[0L] = l2->X0_T;
-        T14 = fiCall(FiWord, G_9USL7_t1024__NilRec__1730376, (FiWord) T13);
-        T10 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T14);
+        T12[(FiBits32) UINT64_C(0)] = l2->X0_T;
+        T26 = fiCall(FiWord, G_9USL7_t1024__NilRec__1730376, (FiWord) T13);
+        T10 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T26);
         goto L1;
 }
 
@@ -457,13 +609,18 @@ static struct _FiProg  tmp8_addLevel1 = {
 static FiWord
 CF9_foo(FiEnv e1, FiWord P0_p)
 {
+        volatile PFmt8 gcRootL0 = 0L;
+        
         FiWord T1;
         PFmt8 T0;
         PFmt11 l1;
         l1 = (PFmt11) fiEnvLevel(e1);
-        T0 = (PFmt8) fiCall(FiWord, l1->X2_rec, P0_p);
-        T1 = T0->X0_rf0;
-        return T1;
+        gcRootL0 = T0 = (PFmt8) fiCall(FiWord, l1->X2_rec, P0_p);
+        T1 = T0->X0_rf0;{
+        FiWord gcRootResult = T1;
+        (void ) gcRootL0;
+        return gcRootResult;
+}
 }
 
 static struct _FiProg  tmp9_foo = {
@@ -593,6 +750,8 @@ INIT__0_t1024(void)
         	pG_XS55O_domainAddHash_BANG_);
         fiImportGlobal("G_PA5R2_domainAddExports_BANG_", 
         	pG_PA5R2_domainAddExports);
+        fiImportGlobal("G_QMH1R_domainWithLayout_BANG_", 
+        	pG_QMH1R_domainWithLayout);
         fiImportGlobal("G_6L1ZC_domainMake", pG_6L1ZC_domainMake);
         fiImportGlobal("G_PV28S_rtCacheAdd", pG_PV28S_rtCacheAdd);
         fiImportGlobal("G_LD0B5_domainHash_BANG_", pG_LD0B5_domainHash_BANG_);

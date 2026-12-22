@@ -15,7 +15,9 @@
 
 # include "axlgen.h"
 
-struct FileName::Rep { MutString partv[NARY]; };
+struct FileName::Rep {
+        MutString partv[NARY];
+};
 
 MutString *
 FileName::parts() const noexcept
@@ -42,11 +44,35 @@ FileName::templateName()
         return fn;
 }
 
-MutString FileName::dir() const noexcept { return rep_ ? rep_->partv[FNAME_DIR] : nullptr; }
-MutString FileName::name() const noexcept { return rep_ ? rep_->partv[FNAME_NAME] : nullptr; }
-MutString FileName::type() const noexcept { return rep_ ? rep_->partv[FNAME_TYPE] : nullptr; }
-void FileName::setName(String s) { if (rep_->partv[FNAME_NAME]) strFree(rep_->partv[FNAME_NAME]); rep_->partv[FNAME_NAME] = strCopy(s); }
-void FileName::setType(String s) { if (rep_->partv[FNAME_TYPE]) strFree(rep_->partv[FNAME_TYPE]); rep_->partv[FNAME_TYPE] = strCopy(s); }
+MutString
+FileName::dir() const noexcept
+{
+        return rep_ ? rep_->partv[FNAME_DIR] : nullptr;
+}
+MutString
+FileName::name() const noexcept
+{
+        return rep_ ? rep_->partv[FNAME_NAME] : nullptr;
+}
+MutString
+FileName::type() const noexcept
+{
+        return rep_ ? rep_->partv[FNAME_TYPE] : nullptr;
+}
+void
+FileName::setName(String s)
+{
+        if (rep_->partv[FNAME_NAME])
+                strFree(rep_->partv[FNAME_NAME]);
+        rep_->partv[FNAME_NAME] = strCopy(s);
+}
+void
+FileName::setType(String s)
+{
+        if (rep_->partv[FNAME_TYPE])
+                strFree(rep_->partv[FNAME_TYPE]);
+        rep_->partv[FNAME_TYPE] = strCopy(s);
+}
 
 FileName
 FileName::create(String dir, String name, String type)

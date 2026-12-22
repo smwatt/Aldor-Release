@@ -10,15 +10,17 @@
 
 #include "algebra"
 
-+++ `FiniteVariableType' is a category for multivariate polynomial variables
-+++ that belong to a finite set.
-+++ Author: Marc Moreno Maza
-+++ Date Created: 09/07/01
-+++ Date Last Update: 09/07/01
+-- Author: Marc Moreno Maza
+-- Date Created: 09/07/01
+-- Date Last Update: 09/07/01
 
+-- Historical documentation: FiniteVariableType: Marc Moreno Maza; 08/07/01; created.
++++: Finite ordered sets of multivariate polynomial variables. The variable and index
++++: operations give a bijection with a range of machine integers.
 define FiniteVariableType: Category == VariableType with {
+        +++: Returns variable $i$ when $i$ is in the index range of the type;
+        +++: otherwise raises an error or exception.
         variable: MachineInteger -> %;
-          ++ `variable(n)' returns the `n'-th variable of the type.
         index: % -> MachineInteger;
           ++ `index(x)' returns the index of the `x' in `t'.
         #:  MachineInteger;
@@ -34,38 +36,3 @@ define FiniteVariableType: Category == VariableType with {
           ++ `maxToMin' returns the list of the variables of the
           ++ type sorted in decreasing order.
 }
-
-
-#if ALDOC
-\thistype{FiniteVariableType}
-\History{Marc Moreno Maza}{08/07/01}{created}
-\Usage{\this: Category}
-\Descr{\this~is a category for multivariate polynomial variables that belong to a finite set.
-Hence, a domain of this category implements a finite set of ordered variables.
-The operations \alexp{variable} and \alexp{index} define a one-to-one map
-from \% onto a range of (machine) integers.}
-\begin{exports}
-\category{\astype{VariableType}} \\
-\alexp{variable}: & \astype{MachineInteger}  $\to$  \% &  Retuns the $n$-th variable of the type, if any \\
-\alexp{index}: &  \% $\to$ \astype{MachineInteger} &  Retuns the associated machine integer \\
-\alexp{\#}: & \astype{MachineInteger}  & The number of elements of the type \\
-\alexp{max}: & \% & The greatest element of the type \\
-\alexp{min}: &  \% & The smallest element of the type   \\
-\alexp{minToMax}: & \astype{List} \% & The elements of the type sorted in increasing order  \\
-\alexp{maxToMin}: &  \astype{List} \%   & The elements of the type sorted in decreasing order  \\
-\end{exports}
-#endif
-
-
-
-#if ALDOC
-\alpage{variable}
-\Usage{\name~i}
-\Signature{\altype{MachineInteger}}{\%}
-\Params{{\em i} & \altype{MachineInteger} & an index \\ }
-\Retval{Returns the $i$-th variable of the type if $i$ is the range
-of indices associated with the type. Otherwise, an error or an exception is
-raised.}
-#endif
-
-

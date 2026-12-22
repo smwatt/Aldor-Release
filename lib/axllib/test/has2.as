@@ -3,7 +3,7 @@
 
 #include "axllib.as";
 
-AA ==> BasicType -> BasicType;
+AA ==> Type -> Type;
 Int ==> SingleInteger;
 import from List Int;
 
@@ -12,7 +12,7 @@ foo() : with {
 }
 == add {
 	comp (r: AA, s: AA) : AA == {
-		loco (bt: BasicType) : BasicType == r s bt;
+		loco (bt: Type) : Type == r s bt;
 		loco;
 	}
 }
@@ -20,7 +20,7 @@ foo() : with {
 G == comp(List, List)$foo();
 HH == G(Int);
 
-if HH has with { list: Tuple List Int -> % } then {
+if HH has BasicType with { list: Tuple List Int -> % } then {
 	import from HH;
 	lll := list(list(1,2,3,4),list(8,9));
 	print << lll << newline;

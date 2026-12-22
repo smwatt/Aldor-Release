@@ -38,6 +38,29 @@ Machine: with {
 	Rec:        Type;
 	Ptr:        Type;
 	Word:       Type;
+	Bits1:      Type;
+	Bits2:      Type;
+	Bits4:      Type;
+	Bits8:      Type;
+	Bits16:     Type;
+	Bits32:     Type;
+	Bits64:     Type;
+	Bits128:    Type;
+	Box:        Type;
+	Pair:       Type;
+	Int16:      Type;
+	Int32:      Type;
+	Int64:      Type;
+	Int128:     Type;
+	Nat16:      Type;
+	Nat32:      Type;
+	Nat64:      Type;
+	Nat128:     Type;
+	Flo32:     Type;
+	Flo64:     Type;
+	Flo16:     Type;
+	Flo128:     Type;
+	Char32:    Type;
 
         -- Specific values
         true:       Bool;
@@ -318,8 +341,75 @@ Machine: with {
 	Ptr:   Type == add;
 
 	Word:  Type == add;
+	Bits1: Type == add;
+	Bits2: Type == add;
+	Bits4: Type == add;
+	Bits8: Type == add;
+	Bits16: Type == add;
+	Bits32: Type == add;
+	Bits64: Type == add;
+	Bits128: Type == add;
+	Box: Type == add;
+	-- A Pair value is represented by a Pair-coded managed Box reference.
+	Pair: Type == Box;
+	Int16: Type == add;
+	Int32: Type == add;
+	Int64: Type == add;
+	Int128: Type == add;
+	Nat16: Type == add;
+	Nat32: Type == add;
+	Nat64: Type == add;
+	Nat128: Type == add;
+	Flo32: Type == add;
+	Flo64: Type == add;
+	Flo16: Type == add;
+	Flo128: Type == add;
+	Char32: Type == add;
 
 	import {
+		BoxBits32:    (Bits32) ->              Box;
+		BoxInt32:     (Int32) ->               Box;
+		BoxFlo32:     (Flo32) ->               Box;
+		BoxBits128:   (Bits128) ->             Box;
+		BoxRec:       (Rec) ->                 Box;
+		UnboxBits32:  (Box) ->                 Bits32;
+		UnboxInt32:   (Box) ->                 Int32;
+		UnboxFlo32:   (Box) ->                 Flo32;
+		UnboxBits128: (Box) ->                 Bits128;
+		UnboxRec:     (Box) ->                 Rec;
+		IsBoxBits32:  (Box) ->                 Bool;
+		IsBoxInt32:   (Box) ->                 Bool;
+		IsBoxFlo32:   (Box) ->                 Bool;
+		IsBoxBits128: (Box) ->                 Bool;
+		IsBoxRec:     (Box) ->                 Bool;
+		BoxBits64:    (Bits64) ->              Box;
+		BoxInt64:     (Int64) ->               Box;
+		BoxNat64:     (Nat64) ->               Box;
+		BoxFlo64:     (Flo64) ->               Box;
+		UnboxBits64:  (Box) ->                 Bits64;
+		UnboxInt64:   (Box) ->                 Int64;
+		UnboxNat64:   (Box) ->                 Nat64;
+		UnboxFlo64:   (Box) ->                 Flo64;
+		IsBoxBits64:  (Box) ->                 Bool;
+		IsBoxInt64:   (Box) ->                 Bool;
+		IsBoxNat64:   (Box) ->                 Bool;
+		IsBoxFlo64:   (Box) ->                 Bool;
+		-- Bounded constructor extensions; bound is encoded by the BVal identity.
+		Box32Bits64:  (Bits64) ->              Box;
+		Box32Int64:   (Int64) ->               Box;
+		Box32Nat64:   (Nat64) ->               Box;
+		Box32Flo64:   (Flo64) ->               Box;
+		Box32Bits128: (Bits128) ->             Box;
+		Box64Bits128: (Bits128) ->             Box;
+		Pair__New:    (Box, Box) ->              Pair;
+		Pair__Car:    (Pair) ->                  Box;
+		Pair__Cdr:    (Pair) ->                  Box;
+		Pair__SetCar: (Pair, Box) ->             ();
+		Pair__SetCdr: (Pair, Box) ->             ();
+		BoxPair:     (Pair) ->                  Box;
+		UnboxPair:   (Box) ->                   Pair;
+		IsBoxPair:   (Box) ->                   Bool;
+
 		BoolFalse:     () ->                      Bool;
 		BoolTrue:      () ->                      Bool;
 		BoolNot:       (Bool) ->                  Bool;

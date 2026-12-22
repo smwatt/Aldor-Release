@@ -14,6 +14,7 @@
 // Copyright (C) 1990-2026 Stephen M. Watt.
 
 #include "ti_tdn.h"
+#include "ti_bup.h"
 #include "tinfer.h"
 #include "terror.h"
 #include "simpl.h"
@@ -157,6 +158,24 @@ local bool      titdnSequence0  (Stab, AbSyn, TForm);
  *
  ****************************************************************************/
 
+/* Category membership does not supply an ABI adapter. In particular, retaining
+ * a concrete intrinsic domain only as an ordinary category value would lose
+ * the layout needed for later calls through that value. */
+local bool
+titdnDataTypeContext(AbSyn ab, TForm target)
+{
+        if (target == tfDomain || abState(ab) != AB_State_HasUnique)
+                return true;
+        if (!tfIsDataCategory(abTUnique(ab)) || tfIsDataCategory(target) ||
+            !tfSatDom(target))
+                return true;
+        comsgError(
+                ab, ALDOR_E_ExplicitMsg,
+                "DataType category-value escape is not implemented; retain its DataType constraint");
+        abSetState(ab, AB_State_Error);
+        return false;
+}
+
 void
 tiTopDown(Stab stab, AbSyn absyn, TForm type)
 {
@@ -187,13 +206,45 @@ titdn(Stab stab, AbSyn absyn, TForm type)
         bool            s;
         TForm           stype;
 
+        if (!abIsLeaf(absyn) && abStab(absyn))
+                stab = abStab(absyn);
+
+        // A selected meaning is a commitment. In particular, retrying a
+        // binary fallback in an unknown context must not revive its unused
+        // n-ary alternative.
         if (abState(absyn) == AB_State_HasUnique)
+                return titdnDataTypeContext(absyn, type);
+
+        // Decide preference before the generic unique-result check. In an
+        // unknown context the preferred result set alone must be unique; a
+        // binary result of another type must not create a false ambiguity.
+        // With an expected type, lack of an applicable n-ary result permits
+        // the original syntactic binary associativity to be used instead.
+        AbSyn nary = abPreferred(absyn);
+        bool preferNary = false;
+        if (nary && abState(nary) != AB_State_Error) {
+                TPoss tp = abReferTPoss(nary);
+                preferNary = tpossHasSatisfier(tp, type);
+                tpossFree(tp);
+        }
+        if (preferNary) {
+                if (!titdn(stab, nary, type))
+                        return false;
+                abElaborate(absyn, nary);
+                if (abTForm(nary))
+                        abSetTForm(absyn, abTForm(nary));
                 return true;
+        }
+
+        tibupApplyPreference(stab, absyn, type);
 
         if (abState(absyn) == AB_State_Error) {
                 titdnError(stab, absyn, type);
                 return false;
         }
+
+        if (tfIsUnknown(tfFollowSubst(type)) || tfIsNone(tfFollowSubst(type)))
+                abResetTPoss(absyn, tiPreferredTPoss(absyn));
 
         assert(abState(absyn) == AB_State_HasPoss);
 #if AXL_EDIT_1_1_13_07
@@ -220,9 +271,6 @@ titdn(Stab stab, AbSyn absyn, TForm type)
                         type = tpossUnique(abtposs);
         }
 
-        if (!abIsLeaf(absyn) && abStab(absyn))
-                stab = abStab(absyn);
-
         serialNo += 1;
         depthNo  += 1;
         serialThis = serialNo;
@@ -235,6 +283,125 @@ titdn(Stab stab, AbSyn absyn, TForm type)
         });
 
         switch (abTag(absyn)) {
+        case AB_TypedPair: {
+                AbSyn apps = abElaboration(absyn), selected = NULL;
+                int   count = 0;
+                bool product = false;
+                for (int i = 0; i < abArgc(apps); ++i) {
+                        AbSyn app = abArgv(apps)[i];
+                        if (abState(app) == AB_State_Error)
+                                continue;
+                        TPoss tp = abReferTPoss(app);
+                        bool accepts = tpossHasSatisfier(tp, type);
+                        tpossFree(tp);
+                        if (!accepts)
+                                continue;
+                        if (abHasTag(app, AB_TypedPair)) {
+                                // The first entry projects the operand's
+                                // preferred n-ary meaning.
+                                selected = app;
+                                count = 1;
+                                break;
+                        }
+                        // A directly matching product takes priority over
+                        // a conversion through an in-scope pair operation.
+                        if (abHasTag(app, AB_RestrictTo)) {
+                                if (!product)
+                                        count = 0;
+                                product = true;
+                        }
+                        else if (product)
+                                continue;
+                        selected = app;
+                        ++count;
+                }
+                if (count != 1) {
+                        TPoss tp = abReferTPoss(abArgv(absyn)[1]);
+                        terrorNotUniqueType(ALDOR_E_TinExprMeans, absyn, type,
+                                            tp);
+                        tpossFree(tp);
+                        s = false;
+                }
+                else {
+                        if (abHasTag(selected, AB_RestrictTo)) {
+                                // Infer the ordinary constructor in its
+                                // concrete representation, retaining the
+                                // witness for dependent consumers.
+                                TForm witness = tpossUnique(abTPoss(selected));
+                                TForm carrier = tiGetTForm(
+                                        stab, selected->abRestrictTo.type);
+                                abResetTPoss(selected, tpossSingleton(carrier));
+                                s = titdn(stab, selected, carrier);
+                                if (s)
+                                        abTUnique(selected) = witness;
+                        }
+                        else
+                                s = titdn(stab, selected, type);
+                        if (s)
+                                abElaborate(absyn, selected);
+                }
+                break;
+        }
+        case AB_TypeOf: {
+                AbSyn         expr = abArgv(absyn)[0], selected = NULL;
+                TForm         operandType = NULL, valueType = NULL;
+                TPoss         choices = abReferTPoss(expr);
+                TPossIterator it;
+                int           count = 0;
+                for (tpossITER(it, choices); tpossMORE(it); tpossSTEP(it)) {
+                        TForm t = tpossELT(it);
+                        TForm value = tiOperandValueType(t);
+                        AbSyn domain = sefoCopy(tfExpr(value));
+                        tibup(stab, domain, tfUnknown);
+                        TPoss cats = abReferTPoss(domain);
+                        if (tpossHasSatisfier(cats, type)) {
+                                selected = domain;
+                                operandType = t;
+                                valueType = value;
+                                ++count;
+                        }
+                        tpossFree(cats);
+                }
+                if (count != 1) {
+                        terrorNotUniqueType(ALDOR_E_TinExprMeans, expr,
+                                            tfUnknown, choices);
+                        s = false;
+                }
+                else {
+                        s = titdn(stab, expr, operandType) &&
+                            titdn(stab, selected, type);
+                        if (s) {
+                                abElaborate(absyn, selected);
+                                abSetTForm(absyn, valueType);
+                        }
+                }
+                tpossFree(choices);
+                break;
+        }
+        case AB_Splice: {
+                AbSyn operand = abArgv(absyn)[0];
+                s = titdn(stab, operand, type);
+                if (s)
+                        abTUnique(absyn) = abTUnique(operand);
+                break;
+        }
+        case AB_Paren: {
+                AbSyn expr = absyn->abParen.expr;
+                s = titdn(stab, expr, type);
+                if (s) {
+                        abTUnique(absyn) = abTUnique(expr);
+                        // Context conversions belong to the grouped value.
+                        // Its child retains only conversions of a callee's
+                        // arguments; applying the value conversion twice can
+                        // reinterpret an already transported multiple result.
+                        abCopyValueContext(expr, absyn);
+                        if (abEmbedArg(expr) &
+                            (AB_Embed_RawToUnary | AB_Embed_UnaryToRaw))
+                                abSetImplicit(expr, NULL);
+                        abSetTContext(expr, abEmbedApply(expr));
+                }
+                break;
+        }
         case AB_Id:          s = titdnId         (stab, absyn, type); break;
         case AB_IdSy:        s = titdnIdSy       (stab, absyn, type); break;
         case AB_Blank:       s = titdnBlank      (stab, absyn, type); break;
@@ -331,6 +498,7 @@ titdn(Stab stab, AbSyn absyn, TForm type)
                         tfPrint(dbOut, type);
                 fnewline(dbOut);
         });
+        if (s) s = titdnDataTypeContext(absyn, type);
         depthNo -= 1;
         return s;
 }
@@ -456,7 +624,13 @@ titdn0ApplyFType(Stab stab, AbSyn absyn, TForm type, AbSyn op,
             tfSatisfies(tfMapRet(tpossUnique(opTypes)), tfCategory))
                 return titdn0ApplyJoin(stab, absyn, type, op, argc, argf);
 
-        opTypes  = abReferTPoss(op);    /* Original list of possible types */
+        /* A dependent argument can revisit an already inferred implicit op.
+         * Its type slot then holds a TForm, not a TPoss. */
+        opTypes = abReferTPoss(op);
+        TForm pendingFixed = nullptr;
+        TPoss selected = tiApplicationCandidates(stab, op, absyn, argc, argf, opTypes, &pendingFixed);
+        tpossFree(opTypes);
+        opTypes = selected;
         nopTypes = tpossEmpty();        /* Possible (non-pending) types */
         fopTypes = tpossEmpty();        /* Possible unconditional types */
         nopc = 0;                       /* Number of non-pending matches */
@@ -502,6 +676,11 @@ titdn0ApplyFType(Stab stab, AbSyn absyn, TForm type, AbSyn op,
                 result = false;
         }
 
+        if (result && pendingFixed &&
+            tfIsTuple(tfDefineeType(tfMapArg(opType)))) {
+                terrorApplyNotAnalyzed(absyn, op, pendingFixed);
+                result = false;
+        }
         tpossFree(opTypes);
         tpossFree(nopTypes);
 
@@ -637,8 +816,30 @@ titdnId(Stab stab, AbSyn absyn, TForm type)
                         TForm   tf = tpossUnique(abTPoss(absyn));
                         syme = symeNewLexVar(absyn->abId.sym, tf, car(stab));
                 }
-                else
-                        syme = tiGetMeaning(stab, absyn, type);
+                else {
+                        /* The selected language constructor is exact. Function
+                         * contravariance must not re-admit its generalized
+                         * DataType overload after application selected Type. */
+                        TForm sig = tfDefineeType(type);
+                        int constructorKind = tiMapConstructorKind(sig);
+                        if (abIsTheId(absyn, ssymArrow) && constructorKind) {
+                                for (List<Syme> sl = stabGetMeanings(stab, abCondKnown, ssymArrow);
+                                     sl; sl = cdr(sl)) {
+                                        // The dependent result category may be
+                                        // instantiated already. Keep the exact
+                                        // constructor family selected by apply.
+                                        if (tiMapConstructorKind(symeType(car(sl))) != constructorKind)
+                                                continue;
+                                        if (syme) {
+                                                syme = NULL;
+                                                break;
+                                        }
+                                        syme = car(sl);
+                                }
+                        }
+                        if (!syme)
+                                syme = tiGetMeaning(stab, absyn, type);
+                }
 
 
                 /*
@@ -697,7 +898,7 @@ titdnId(Stab stab, AbSyn absyn, TForm type)
 
         /* Give this leaf some meaning */
         stabSetSyme(stab, absyn, syme, abCondKnown);
-        abTUnique(absyn) = symeType(syme);
+        abTUnique(absyn) = tiIdType(absyn, syme);
 
 
         /* We return success even if an error was raised */
@@ -872,9 +1073,28 @@ titdnComma(Stab stab, AbSyn absyn, TForm type)
                         terrorNotUniqueType(ALDOR_E_TinExprMeans, absyn, type, tp);
                         return false;
                 }
+                // Recover the producer types behind the selected flat
+                // result. Distinct partitions with the same result are
+                // ambiguous, even if all their component types agree.
+                TForm inputs = rtype;
+                for (i = 0; i < argc; ++i) {
+                        if (!abHasTag(argv[i], AB_Splice))
+                                continue;
+                        TPoss choices = tiProductTPoss(absyn, false, rtype);
+                        if (!tpossIsUnique(choices)) {
+                                terrorNotUniqueType(ALDOR_E_TinExprMeans, absyn,
+                                                    type, choices);
+                                tpossFree(choices);
+                                return false;
+                        }
+                        inputs = tpossUnique(choices);
+                        tpossFree(choices);
+                        break;
+                }
                 for (i = 0; i < argc; i++) {
-                        TForm   rti = tfMultiArgN(rtype,i);
+                        TForm   rti = tfMultiArgN(inputs,i);
                         if (tfIsTypeTuple(type)) rti = tfType;
+                        if (tfIsDataTypeTuple(type)) rti = tfDataType;
                         titdn(stab, argv[i], rti);
                 }
                 embed = tfSatEmbedType(rtype, type);
@@ -959,6 +1179,21 @@ titdnDefine(Stab stab, AbSyn absyn, TForm type)
 
         titdn(stab, lhs, ltype);
         titdn(stab, rhs, rtype);
+
+        // A single inferred constant stores a product even when its
+        // initializer produces several results. Record the selected
+        // (possibly spliced) arity on the declaration, not the number of
+        // source expressions in the initializer.
+        if (abIsId(lhs) && tfIsMulti(rtype) && tfMultiArgc(rtype) > 1 &&
+            abState(lhs) == AB_State_HasUnique &&
+            abState(rhs) == AB_State_HasUnique) {
+                TForm def = abTUnique(lhs);
+                if (tfIsDefine(def) && tfIsDeclare(tfDefineDecl(def)) &&
+                    tfIsUnknown(tfDeclareType(tfDefineDecl(def)))) {
+                        tfArgv(tfDefineDecl(def))[0] = tfCrossFrMulti(rtype);
+                        abSetTContext(rhs, AB_Embed_MultiToCross);
+                }
+        }
 
         if (abTag(lhs) == AB_Declare) {
                 rtype = tpossSelectSatisfier(abTPoss(absyn), type);
@@ -1905,7 +2140,7 @@ titdnQualify(Stab stab, AbSyn absyn, TForm type)
                         osyme = symeListHasExtension(okSymes, syme);
                         if (osyme) continue;
                         if (tiMergeSyme(syme, okSymes))
-                            okSymes = listCons<Syme>(syme, okSymes);
+                                okSymes = listCons<Syme>(syme, okSymes);
                 }
         }
 
@@ -1970,7 +2205,14 @@ titdnRestrictTo(Stab stab, AbSyn absyn, TForm type)
                                     absyn, type, abTPoss(absyn));
                 return false;
         }
-        titdn(stab, absyn->abRestrictTo.expr, tf);
+        AbSyn expr = absyn->abRestrictTo.expr;
+        if (!titdn(stab, expr, tf)) return false;
+        // Restriction selects a meaning and may use the ordinary product
+        // embedding, just like a typed argument. Merely requesting the Cross
+        // type does not materialize a multi-result call as that value.
+        AbEmbed embed = tfSatEmbedType(abTUnique(expr), tf);
+        if (embed != AB_Embed_Identity && embed != AB_Embed_Fail)
+                abAddTContext(expr, embed);
         abTUnique(absyn) = tf;
         return true;
 }

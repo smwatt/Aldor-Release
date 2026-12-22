@@ -800,9 +800,9 @@ gen0ImplicitArgName(Length i)
         char    num[40];
 
 #if EDIT_1_0_n1_07
-        (void)sprintf(num, "%s%d", "x", (int) i);
+        (void)snprintf(num, sizeof num, "%s%d", "x", (int) i);
 #else
-        (void)sprintf(num, "%s%d", "x", i);
+        (void)snprintf(num, sizeof num, "%s%d", "x", i);
 #endif
         return Symbol::intern(num);
 }

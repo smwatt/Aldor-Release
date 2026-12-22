@@ -1,0 +1,33 @@
+; B41.6b: expressions computed before a definition are not available afterward.
+; The saved decrement remains live, so dead-value elimination cannot hide CSE.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init))
+ (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "decrement" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0) (Prog 0 4 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals (Decl SInt "a" -1 4) (Decl SInt "b" -1 4))
+   (DFluid) (DEnv 4)
+   (Seq
+    ; Select the normal saved-FOAM optimization pipeline; this pure marker
+    ; is unrelated to the historical arithmetic in the worker.
+    (BCall Bits1_Not (Bits1 0))
+    (Set (Loc 0) (OCall SInt (Const 1) (Env 0) (Bool 0) (SInt 10)))
+    (Set (Loc 1) (OCall SInt (Const 1) (Env 0) (Bool 1) (SInt 10)))
+    (If (BCall SIntEQ (Loc 0) (SInt 18)) 0)
+    (BCall Halt (SInt 81)) (Label 0)
+    (If (BCall SIntEQ (Loc 1) (SInt 17)) 1)
+    (BCall Halt (SInt 82)) (Label 1)
+    (Return (Values)))))
+  (Def (Const 1) (Prog 0 4 SInt 0 0 0 0 0
+   (DDecl Params (Decl Bool "take" -1 4) (Decl SInt "seed" -1 4))
+   (DDecl Locals (Decl SInt "j" -1 4) (Decl SInt "saved" -1 4))
+   (DFluid) (DEnv 4)
+   (Seq
+    (Set (Loc 0) (Par 1))
+    (Set (Loc 1) (BCall SIntPrev (Loc 0)))
+    (If (Par 0) 0) (Goto 1)
+    (Label 0) (Set (Loc 0) (BCall SIntPrev (Loc 0)))
+    (Label 1) (Set (Loc 0) (BCall SIntPrev (Loc 0)))
+    (Return (BCall SIntPlus (Loc 0) (Loc 1))))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))))

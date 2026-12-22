@@ -14,83 +14,63 @@ macro {
 	PTREE	== Partial TREE;
 }
 
-#if ALDOC
-\thistype{Maple}
-\History{Manuel Bronstein}{15/04/98}{created}
-\Usage{import from \this}
-\Descr{\this~provides utilities that allow its clients to batch \maple
-sessions and recover the output.}
-\begin{exports}
-\alexp{input}:
-& \% $\to$ \altype{TextWriter} & Input stream of the maple session\\
-\alexp{maple}: & () $\to$ \% & Create a maple session\\
-\alexp{run}:
-& \% $\to$ \altype{Partial} \altype{ExpressionTree} & Run a maple session\\
-\end{exports}
-#endif
 
+-- Historical documentation: Maple: Manuel Bronstein; 15/04/98; created.
++++: Maple provides utilities that allow its clients to batch Maple sessions and recover
++++: the output.
 Maple:with {
+	+++: Returns the input stream for the maple session.
+	+++:
+	+++: Use that stream to send sequences of valid maple commands, making sure that all the
+	+++: commands are terminated with `:` in order to avoid any printing from Maple. Do not
+	+++: use any of Maple's printing functions. Note that the system maple is not started
+	+++: until 'run' is called.
+	+++:
+	+++: $m$ denotes a maple session.
 	input: % -> TextWriter;
-#if ALDOC
-\alpage{input}
-\Usage{\name~m}
-\Signature{\%}{\altype{TextWriter}}
-\Params{m & \% & A maple session\\}
-\Retval{Returns the input stream for the maple session.}
-\Remarks{Use that stream to send sequences of valid maple commands, making
-sure that all the commands are terminated with `:` in order to avoid any
-printing from \maple. Do not use any of \maple's printing functions. Note
-that the system maple is not started until 'run' is called.}
-#endif
+	+++: Creates a maple session, by associating unique communications channels to and from
+	+++: that session.
+	+++:
+	+++: The maple input and output files used for communication are located in the /tmp
+	+++: directory and are deleted after the session is run, unless the call maple(true) is
+	+++: used, in which case they remain and can be inspected. Note that the system maple is
+	+++: not started until 'run' is called.
 	maple: (debug?:Boolean == false) -> %;
-#if ALDOC
-\alpage{maple}
-\Usage{\name()}
-\Signature{()}{\%}
-\Descr{Creates a maple session, by associating unique communications channels
-to and from that session.}
-\Remarks{The maple input and output files used for communication are located
-in the /tmp directory and are deleted after the session is run, unless
-the call {\tt maple(true)} is used, in which case they remain and can
-be inspected. Note that the system maple is not started until 'run' is called.}
-#endif
+	+++: Launches the system maple and executes all the commands that were sent to the input
+	+++: stream of the session. Returns the expression tree corresponding to the value
+	+++: returned by the last maple command executed.
+	+++:
+	+++: This example shows how to call Maple to compute the integral of the $\sth{5}$
+	+++: Legendre polynomial:
+	+++:
+	+++: ~~~aldor
+	+++: import from Integer, Maple, ExpressionTree, Partial ExpressionTree;
+	+++:
+	+++: n := 5;
+	+++: -- create a session (maple is not launched but a unique link is created)
+	+++: mapl := maple();
+	+++:
+	+++: -- send the maple code to compute the integral of the n-th legendre poly
+	+++: -- note that all the maple commands are terminated with ":"
+	+++: -- so that they do not generate any output
+	+++: -- here again, nothing happens, the commands are only stored
+	+++: input(mapl) << "with(orthopoly): p := P(" << n << ", x): int(p, x):";
+	+++:
+	+++: -- now launch maple and recover the result of the last command ("int")
+	+++: tree := run mapl;
+	+++:
+	+++: failed? tree => error "Unable to parse Maple's output";
+	+++: retract tree;
+	+++: ~~~
+	+++:
+	+++: Running the above code produces the following expression tree:
+	+++:
+	+++: ~~~aldor
+	+++: (+ (- (* (/ 21 16) (^ x 6)) (* (/ 35 16) (^ x 4))) (* (/ 15 16) (^ x 2)))
+	+++: ~~~
+	+++:
+	+++: Arguments: $m$: a maple session.
 	run: % -> PTREE;
-#if ALDOC
-\alpage{run}
-\Usage{\name~m}
-\Signature{\%}{\altype{Partial} \altype{ExpressionTree}}
-\Params{m & \% & A maple session\\}
-\Descr{Launches the system maple and executes all the commands that were
-sent to the input stream of the session. Returns the expression tree
-corresponding to the value returned by the last maple command executed.}
-\begin{alex}
-This examples shows how to call \maple to compute the integral
-of the $\sth{5}$ Legendre polynomial:
-\begin{ttyout}
-import from Integer, Maple, ExpressionTree, Partial ExpressionTree;
-
-n := 5;
--- create a session (maple is not launched but a unique link is created)
-mapl := maple();
-
--- send the maple code to compute the integral of the n-th legendre poly
--- note that all the maple commands are terminated with ":"
--- so that they do not generate any output
--- here again, nothing happens, the commands are only stored
-input(mapl) << "with(orthopoly): p := P(" << n << ", x): int(p, x):";
-
--- now launch maple and recover the result of the last command ("int")
-tree := run mapl;
-
-failed? tree => error "Unable to parse Maple's output";
-retract tree;
-\end{ttyout}
-Running the above code produces the following expression tree:
-\begin{ttyout}
-(+ (- (* (/ 21 16) (^ x 6)) (* (/ 35 16) (^ x 4))) (* (/ 15 16) (^ x 2)))
-\end{ttyout}
-\end{alex}
-#endif
 } == add {
 	Rep == Record(nam:String, inp:File, del?:Boolean);
 	import from Rep;

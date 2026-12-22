@@ -8,21 +8,97 @@
 class Buffer {
 public:
  Buffer() = default; constexpr Buffer(std::nullptr_t) noexcept:rep_(nullptr){}
- static Buffer create(); static Buffer capture(MutString,Length); static Buffer fromPointer(void * p) noexcept { return Buffer(reinterpret_cast<Rep *>(p)); } static const Buffer nil;
- bool isNull()const noexcept{return rep_==nullptr;} explicit operator bool()const noexcept{return !isNull();}
- void free(); MutString liberate(); MutString chars()const noexcept; UByte *bytes() const noexcept; Length size()const noexcept; Length position()const noexcept;
- void start()noexcept; void skip(Length)noexcept; void back()noexcept; UByte next()const noexcept; UByte get1()noexcept;
- Buffer need(Length); Buffer grow(Length); Buffer add1(int); int add1Char(int); Buffer addn(const char*,Length); MutString getn(Length); MutString gets();
- int putc(int); int putcTimes(int,int); int puts(String); int puti(int); int printf(const char*,...); int vprintf(const char*,va_list); int print(FILE*)const;
- UByte readUByte(); UShort readUShort(); ULong readULong(); int writeUByte(UByte); int writeUShort(UShort); int writeULong(ULong);
- SFloat readSFloat(); DFloat readDFloat(); int writeSFloat(SFloat); int writeDFloat(DFloat);
- MutString readChars(int); int writeChars(int,String); MutString readString(); int writeString(String); MutString getString(); Buffer readBuffer(); int writeBuffer(Buffer);
- friend bool operator==(Buffer a,Buffer b)noexcept{return a.rep_==b.rep_;} friend bool operator!=(Buffer a,Buffer b)noexcept{return !(a==b);}
- friend bool operator==(Buffer a,std::nullptr_t)noexcept{return a.isNull();} friend bool operator!=(Buffer a,std::nullptr_t)noexcept{return !a.isNull();}
+ static Buffer create();
+ static Buffer capture(MutString, Length);
+ static Buffer
+ fromPointer(void *p) noexcept
+ {
+         return Buffer(reinterpret_cast<Rep *>(p));
+ }
+ static const Buffer nil;
+ bool
+ isNull() const noexcept
+ {
+         return rep_ == nullptr;
+ }
+ explicit
+ operator bool() const noexcept
+ {
+         return !isNull();
+ }
+ void      free();
+ MutString liberate();
+ MutString chars() const noexcept;
+ UByte    *bytes() const noexcept;
+ Length    size() const noexcept;
+ Length    position() const noexcept;
+ void      start() noexcept;
+ void      skip(Length) noexcept;
+ void      back() noexcept;
+ UByte     next() const noexcept;
+ UByte     get1() noexcept;
+ Buffer    need(Length);
+ Buffer    grow(Length);
+ Buffer    add1(int);
+ int       add1Char(int);
+ Buffer    addn(const char *, Length);
+ MutString getn(Length);
+ MutString gets();
+ int       putc(int);
+ int       putcTimes(int, int);
+ int       puts(String);
+ int       puti(int);
+ int       printf(const char *, ...);
+ int       vprintf(const char *, va_list);
+ int       print(FILE *) const;
+ UByte     readUByte();
+ UShort    readUShort();
+ ULong     readULong();
+ int       writeUByte(UByte);
+ int       writeUShort(UShort);
+ int       writeULong(ULong);
+ SFloat    readSFloat();
+ DFloat    readDFloat();
+ int       writeSFloat(SFloat);
+ int       writeDFloat(DFloat);
+ MutString readChars(int);
+ int       writeChars(int, String);
+ MutString readString();
+ int       writeString(String);
+ MutString getString();
+ Buffer    readBuffer();
+ int       writeBuffer(Buffer);
+ friend bool
+ operator==(Buffer a, Buffer b) noexcept
+ {
+         return a.rep_ == b.rep_;
+ }
+ friend bool
+ operator!=(Buffer a, Buffer b) noexcept
+ {
+         return !(a == b);
+ }
+ friend bool
+ operator==(Buffer a, std::nullptr_t) noexcept
+ {
+         return a.isNull();
+ }
+ friend bool
+ operator!=(Buffer a, std::nullptr_t) noexcept
+ {
+         return !a.isNull();
+ }
  void setPosition(Length n) noexcept;
-private: struct Rep; explicit constexpr Buffer(Rep*r)noexcept:rep_(r){} Rep*rep_;
+
+ private:
+ struct Rep;
+ explicit constexpr Buffer(Rep *r) noexcept : rep_(r)
+ {
+ }
+ Rep *rep_;
 };
-static_assert(sizeof(Buffer)==sizeof(void*)); static_assert(std::is_trivially_copyable_v<Buffer>);
+static_assert(sizeof(Buffer)==sizeof(void*));
+static_assert(std::is_trivially_copyable_v<Buffer>);
 #define BUF_START(b) ((b).start())
 #define BUF_ADD1(b,c) ((b).add1Char(c))
 #define BUF_GET1(b) ((b).get1())
@@ -34,8 +110,14 @@ static_assert(sizeof(Buffer)==sizeof(void*)); static_assert(std::is_trivially_co
 #define BUF_PUT_HINT(b,h) ((b).add1Char(HBYTE0(h)),(b).add1Char(HBYTE1(h)))
 #define BUF_PUT_SINT(b,i) ((b).add1Char(BYTE0(i)),(b).add1Char(BYTE1(i)),(b).add1Char(BYTE2(i)),(b).add1Char(BYTE3(i)))
 #define BUF_GET_BYTE(b,i) ((i)=static_cast<decltype(i)>((b).get1()))
-#define BUF_GET_HINT(b,i) { MutString _s=(b).getn(HINT_BYTES); (i)=UNBYTE2(_s[0],_s[1]); }
-#define BUF_GET_SINT(b,i) { MutString _s=(b).getn(SINT_BYTES); (i)=UNBYTE4(_s[0],_s[1],_s[2],_s[3]); }
+#define BUF_GET_HINT(b,i) { \
+        MutString _s = (b).getn(HINT_BYTES); \
+        (i) = UNBYTE2(_s[0],_s[1]); \
+}
+#define BUF_GET_SINT(b,i) { \
+        MutString _s = (b).getn(SINT_BYTES); \
+        (i) = UNBYTE4(_s[0],_s[1],_s[2],_s[3]); \
+}
 #else
 typedef struct BufferStruct {
         Length          pos;            /* amount used == next position */

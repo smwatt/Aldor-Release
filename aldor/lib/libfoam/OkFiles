@@ -1,6 +1,9 @@
 build.sh 
 
-runtime.as foam_l.lsp
+foam_s_primitives.scm foam_s_legacy.scm
+runtime.as foam_l.lsp foam_l_primitives.lsp foam_l_fma_exact_finite.lsp
+foam_l_legacy_compiler.lsp foam_l_loader.lsp foam_l_records.lsp
+foam_s_loader.scm foam_s_records.scm runtime-no-gets.py
 
 sample-runtime.c hashax.boot
 

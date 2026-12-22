@@ -5,26 +5,17 @@
 --
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli Â©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{PackedPrimitiveArray}
-\History{Manuel Bronstein}{14/6/2001}{created}
-\Usage{import from \this~T}
-\Params{{\em T} & \altype{PackableType} & the type of the array entries\\}
-\Descr{\this~provides packed arrays of entries of type $T$,
-$0$-indexed and without bound checking (the debug version
-of \salli provides bound--checking for packed primitive arrays).}
-\begin{exports}
-\category{\astype{PrimitiveArrayType} T}\\
-\end{exports}
-#endif
 
+-- Historical documentation: PackedPrimitiveArray: Manuel Bronstein; 14/6/2001; created.
++++: Packed primitive arrays of $T$, $0$-indexed and without bounds checking in
++++: release builds. Debug builds check packed-array bounds.
 PackedPrimitiveArray(T:PackableType): PrimitiveArrayType T == add {
 	import from Machine;
 #if DEBUG

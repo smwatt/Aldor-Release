@@ -7,29 +7,14 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{PrimeFieldCategory0}
-\History{Manuel Bronstein}{16/6/95}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category for prime fields,\ie fields of the form
-$\ZZ / p \ZZ$ where $p \in \ZZ$ is a prime.}
-\begin{exports}
-\category{\altype{FiniteField}}\\
-\category{\altype{SerializableType}}\\
-\alexp{lift}: & \% $\to$ \altype{Integer} & Conversion to an integer\\
-\end{exports}
-#endif
 
+-- Historical documentation: PrimeFieldCategory0: Manuel Bronstein; 16/6/95; created.
++++: PrimeFieldCategory0 is the category for prime fields,i.e. fields of the form
++++: $ℤ / p ℤ$ where $p ∈ ℤ$ is a prime.
 define PrimeFieldCategory0:Category == Join(FiniteField,SerializableType) with {
+    +++: Return x seen as an integer.
     lift: % -> Integer;
 
-#if ALDOC
-\alpage{lift}
-\Usage{\name~x}
-\Signature{\%}{\altype{Integer}}
-\Params{ {\em x} & \% & an element of the field\\ }
-\Retval{Return x seen as an integer.}
-#endif
 		default {
 			degree:Integer		== 1;
 			pthPower(a:%):%		== a;

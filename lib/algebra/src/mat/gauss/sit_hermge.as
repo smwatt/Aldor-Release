@@ -1,7 +1,7 @@
 ---------------------------- sit_hermge.as ----------------------------------
 -- Copyright (c) Thom Mulders 1996
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1996
 -----------------------------------------------------------------------------
 
@@ -13,22 +13,11 @@ macro {
 	Sn == Permutation n;
 }
 
-#if ALDOC
-\thistype{HermiteGaussElimination}
-\History{Thom Mulders}{8 July 96}{created}
-\Usage{import from \this(R,M)}
-\Params{
-{\em R} & \astype{EuclideanDomain} & A coefficient ring\\
-{\em M} & \astype{MatrixCategory} R & A matrix type over R\\
-}
-\begin{exports}
-\category{\astype{LinearEliminationCategory}(R,M)}\\
-\end{exports}
-\Descr{
-This domain implements Hermite reduction on matrices.
-}
-#endif
 
+-- Historical documentation: HermiteGaussElimination: Thom Mulders; 8 July 96; created.
++++: This domain implements Hermite reduction on matrices.
++++:
++++: $R$ denotes a coefficient ring. $M$ denotes a matrix type over R.
 HermiteGaussElimination(R:EuclideanDomain, M:MatrixCategory R):
 	LinearEliminationCategory(R, M) == add {
 

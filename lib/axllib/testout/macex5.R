@@ -65,7 +65,7 @@
     [Defi: [Decl: * [Appl: -> [Comm: [Decl: a ComplexDoubleFloat] [Decl: b ComplexDoubleFloat]] ComplexDoubleFloat]] [Lamb: [Comm: [Decl: a ComplexDoubleFloat] [Decl: b ComplexDoubleFloat]] ComplexDoubleFloat [Labe: * [Appl: complex [Appl: - [Appl: * [Appl: real a] [Appl: real b]] [Appl: * [Appl: imag a] [Appl: imag b]]] [Appl: + [Appl: * [Appl: real a] [Appl: imag b]] [Appl: * [Appl: imag a] [Appl: real b]]]]]]]
     [Defi: [Decl: / [Appl: -> [Comm: [Decl: a ComplexDoubleFloat] [Decl: b ComplexDoubleFloat]] ComplexDoubleFloat]] [Lamb: [Comm: [Decl: a ComplexDoubleFloat] [Decl: b ComplexDoubleFloat]] ComplexDoubleFloat [Labe: / [Sequ: 
       [Defi: [Decl: d DoubleFloat] [Appl: + [Appl: * [Appl: real b] [Appl: real b]] [Appl: * [Appl: imag b] [Appl: imag b]]]]
-      [Appl: complex [Appl: / [Appl: + [Appl: * [Appl: real a] [Appl: real b]] [Appl: * [Appl: imag a] [Appl: imag b]]] d] [Appl: / [Appl: - [Appl: * [Appl: imag a] [Appl: real b]] [Appl: * [Appl: real a] [Appl: imag b]]] d]]
+      [Appl: complex [Appl: / [Pare: [Appl: + [Appl: * [Appl: real a] [Appl: real b]] [Appl: * [Appl: imag a] [Appl: imag b]]]] d] [Appl: / [Pare: [Appl: - [Appl: * [Appl: imag a] [Appl: real b]] [Appl: * [Appl: real a] [Appl: imag b]]]] d]]
       ]
       ]]]
     ]

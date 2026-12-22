@@ -15,6 +15,10 @@
 %{
 # include "axlphase.h"
 
+/* The grown semantic stack contains managed syntax references. */
+# define YYMALLOC(n) ((void *)stoAlloc(OB_Other, (n)))
+# define YYFREE(p)   stoFree(p)
+
 # define yyerror(s)     yyerrorfn(s)
 
 #ifdef NDEBUG
@@ -515,13 +519,13 @@ Jright(H)
 | Jleft(H) Jright(Atom)
         { $$ = parseMakeJuxtapose($1,$2); }
 | KW_Not Jright(Atom)
-        { $$ = abNewNot(TPOS($1),TEST($2)); }
+        { $$ = /* KW_Not or KW_Ampersand */ parsePrefixOperand($1,$2); }
 ;
 
 Jleft(H)
 : H
 | KW_Not BlockEnclosure
-        { $$ = abNewNot(TPOS($1),TEST($2)); }
+        { $$ = /* KW_Not or KW_Ampersand */ parsePrefixOperand($1,$2); }
 | Jleft(H) BlockEnclosure
         { $$ = parseMakeJuxtapose($1,$2); }
 | Jleft(H) KW_Dot BlockMolecule
@@ -538,6 +542,7 @@ Molecule
 
 Enclosure
 : Parened
+| TypedPairs
 | Bracketed
 | QuotedIds
 ;
@@ -573,18 +578,25 @@ Parened
         { $$ = abNewParen(TPOS($1), $2); abSetEnd($$, TEND($3)); }
 ;
 
+TypedPairs
+: KW_OCParen KW_CCParen
+        { $$ = parseMakeTypedPairs(TPOS($1), abNewComma0(TPOS($1))); abSetEnd($$, TEND($2)); }
+| KW_OCParen Expression KW_CCParen
+        { $$ = parseTypedItem(TPOS($1), $2); abSetEnd($$, TEND($3)); }
+;
+
 Bracketed
 : KW_OBrack KW_CBrack
         {
           $$ = abNewMatchfix(TPOS($1),
-                             abNewId(TPOS($1),ssymBracket),
+                             parseBracketOp($1, $2),
                              abNewComma0(TPOS($1)));
           abSetEnd($$, TEND($2));
         }
 | KW_OBrack Expression KW_CBrack
         {
           $$ = abNewMatchfix(TPOS($1),
-                             abNewId(TPOS($1),ssymBracket),
+                             parseBracketOp($1, $3),
                              $2);
           abSetEnd($$, TEND($3));
         }

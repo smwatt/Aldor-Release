@@ -48,6 +48,12 @@ String __stoFile = "--NONE--";
 #include "btree.h"
 #include "memclim.h"
 #include "util.h"
+#include <errno.h>
+#include <new>
+#if defined(OS_UNIX)
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 #if defined(OS_WINDOWS)
 #include <windows.h>
 #endif
@@ -76,3 +82,6 @@ ALDOR_C_END
 #if STO_USE == STO_USE_BOEHM
 #  include "sto_boehm.c0"
 #endif
+
+// Link capability, fixed by the collector selected for this runtime build.
+extern "C" int stoUsesBdw(void) {return STO_USE==STO_USE_BOEHM;}

@@ -13,50 +13,21 @@ macro {
 	GEN== Generator;
 }
 
-#if ALDOC
-\thistype{RationalRootRing}
-\History{Manuel Bronstein}{10/12/96}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of gcd domains that export an algorithm for
-finding the rational roots of univariate polynomials over themselves.}
-\begin{exports}
-\category{\astype{Ring}}\\
-\asexp{integerRoots}:
-& (P:POL \%) $\to$ P $\to$ \astype{Generator} FR \astype{Integer} &
-Integer roots\\
-\asexp{rationalRoots}:
-& (P:POL \%) $\to$ P $\to$ \astype{Generator} FR \astype{Integer}&
-Rational roots\\
-\end{exports}
-\begin{aswhere}
-FR &==& \astype{FractionalRoot}\\
-POL &==& \astype{UnivariatePolynomialAlgebra0}\\
-\end{aswhere}
-#endif
 
+-- Historical documentation: RationalRootRing: Manuel Bronstein; 10/12/96; created.
++++: Gcd domains that export an algorithm for finding the rational roots of univariate
++++: polynomials over themselves.
 define RationalRootRing: Category == Ring with {
 	integer: (P:UnivariatePolynomialAlgebra0 %) -> % -> Partial Z;
 	integer?: (P:UnivariatePolynomialAlgebra0 %) -> % -> Boolean;
 	rational: (P:UnivariatePolynomialAlgebra0 %) -> % ->Partial Cross(Z,Z);
 	rational?: (P:UnivariatePolynomialAlgebra0 %) -> % -> Boolean;
+	+++: Generates the integer roots $r_i$ of $p$, each with its multiplicity
+	+++: $e_i$.
 	integerRoots: (P:UnivariatePolynomialAlgebra0 %) -> P -> GEN RR;
+	+++: Generates the rational roots $r_i$ of $p$, each with its multiplicity
+	+++: $e_i$.
 	rationalRoots: (P:UnivariatePolynomialAlgebra0 %) -> P -> GEN RR;
-#if ALDOC
-\aspage{integerRoots,rationalRoots}
-\astarget{integerRoots}
-\astarget{rationalRoots}
-\Usage{ integerRoots(P)(p)\\ rationalRoots(P)(p) }
-\Signature{(P: POL \%)}{P $\to$ \astype{Generator} \astype{RationalRoot}}
-\begin{aswhere}
-POL &==& \astype{UnivariatePolynomialAlgebra0}\\
-\end{aswhere}
-\Params{
-{\em P} & \astype{UnivariatePolynomialAlgebra0} \% & A polynomial type\\
-{\em p} & P & A polynomial\\
-}
-\Retval{Return $[(r_1,e_1),\dots,(r_n,e_n)]$ where the $r_i$'s are
-the integer or rational roots of $p$ and have multiplicity $e_i$.}
-#endif
 	default {
 		integer?(P:UnivariatePolynomialAlgebra0 %):% -> Boolean == {
 			import from Boolean, Partial Z;

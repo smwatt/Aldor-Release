@@ -392,6 +392,7 @@ typedef enum ccodeTag {
         CCO_Continue,                   /* continue;      */
         CCO_Break,                      /* break;         */
         CCO_Return,                     /* return e;      */
+        CCO_MustTailReturn,             /* musttail return e; */
         CCO_If,                         /* if(b) t else e;*/
         CCO_Switch,                     /* switch(e) s    */
         CCO_While,                      /* while (b) s    */
@@ -459,6 +460,9 @@ typedef enum ccodeTag {
         /* Sytlized lexical items */
         CCO_CppLine,                    /* # define xyzzy */
         CCO_Comment,                    /* (* xyzzy *)    */
+        CCO_Asm,                        /* GNU extended asm: template, outputs, inputs, clobbers */
+        CCO_AsmGoto,                    /* GNU asm goto: same four parts, plus C labels */
+        CCO_AsmOperand,                 /* [name] constraint (expression) */
 
         /* Meta-nodes */
         CCO_Many,                       /* many args, determined by context */
@@ -609,32 +613,69 @@ union ccode;
 # include <type_traits>
 
 class CCode {
-public:
-        constexpr CCode() noexcept : rep_(nullptr) {}
-        constexpr CCode(std::nullptr_t) noexcept : rep_(nullptr) {}
-        static CCode fromPointer(void *p) noexcept { return CCode(p); }
-        void *asPointer() const noexcept { return rep_; }
+      public:
+        constexpr CCode() noexcept : rep_(nullptr)
+        {
+        }
+        constexpr CCode(std::nullptr_t) noexcept : rep_(nullptr)
+        {
+        }
+        static CCode
+        fromPointer(void *p) noexcept
+        {
+                return CCode(p);
+        }
+        void *
+        asPointer() const noexcept
+        {
+                return rep_;
+        }
 
-        ccode *operator->() const noexcept { return rep_; }
-        bool isNull() const noexcept { return rep_ == nullptr; }
+        ccode *
+        operator->() const noexcept
+        {
+                return rep_;
+        }
+        bool
+        isNull() const noexcept
+        {
+                return rep_ == nullptr;
+        }
         CCodeTag tag() const noexcept;
-        SrcPos &position() const noexcept;
-        UShort &argc() const noexcept;
-        CCode *argv() const noexcept;
-        explicit operator bool() const noexcept { return !isNull(); }
+        SrcPos  &position() const noexcept;
+        Length  &argc() const noexcept;
+        CCode   *argv() const noexcept;
+        explicit
+        operator bool() const noexcept
+        {
+                return !isNull();
+        }
 
-        friend bool operator==(CCode a, CCode b) noexcept
-                { return a.rep_ == b.rep_; }
-        friend bool operator!=(CCode a, CCode b) noexcept
-                { return !(a == b); }
-        friend bool operator==(CCode a, std::nullptr_t) noexcept
-                { return a.isNull(); }
-        friend bool operator!=(CCode a, std::nullptr_t) noexcept
-                { return !a.isNull(); }
+        friend bool
+        operator==(CCode a, CCode b) noexcept
+        {
+                return a.rep_ == b.rep_;
+        }
+        friend bool
+        operator!=(CCode a, CCode b) noexcept
+        {
+                return !(a == b);
+        }
+        friend bool
+        operator==(CCode a, std::nullptr_t) noexcept
+        {
+                return a.isNull();
+        }
+        friend bool
+        operator!=(CCode a, std::nullptr_t) noexcept
+        {
+                return !a.isNull();
+        }
 
-private:
-        explicit CCode(void *p) noexcept
-                : rep_(reinterpret_cast<ccode *>(p)) {}
+      private:
+        explicit CCode(void *p) noexcept : rep_(reinterpret_cast<ccode *>(p))
+        {
+        }
         ccode *rep_;
 };
 
@@ -654,7 +695,8 @@ struct ccoHdr {
 
 struct ccoNode {
         struct ccoHdr   hdr;
-        UShort          argc;
+        /* Generated statement lists can exceed the old 16-bit arity. */
+        Length          argc;
         CCode           argv[NARY];
 };
 
@@ -671,14 +713,26 @@ union ccode {
 };
 
 #ifdef __cplusplus
-inline CCodeTag CCode::tag() const noexcept
-        { return static_cast<CCodeTag>(rep_->ccoHdr.tag); }
-inline SrcPos &CCode::position() const noexcept
-        { return rep_->ccoHdr.pos; }
-inline UShort &CCode::argc() const noexcept
-        { return rep_->ccoNode.argc; }
-inline CCode *CCode::argv() const noexcept
-        { return rep_->ccoNode.argv; }
+inline CCodeTag
+CCode::tag() const noexcept
+{
+        return static_cast<CCodeTag>(rep_->ccoHdr.tag);
+}
+inline SrcPos &
+CCode::position() const noexcept
+{
+        return rep_->ccoHdr.pos;
+}
+inline Length &
+CCode::argc() const noexcept
+{
+        return rep_->ccoNode.argc;
+}
+inline CCode *
+CCode::argv() const noexcept
+{
+        return rep_->ccoNode.argv;
+}
 #endif
 
 /******************************************************************************

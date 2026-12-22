@@ -18,15 +18,15 @@
 /* glibc provides these useful extensions, but they need not be declared when
  * feature-test macros were fixed before <fenv.h> was included. */
 #if defined(CC_FENV_GLIBC_TRAPS)
-# ifdef __cplusplus
+#ifdef __cplusplus
 extern "C" {
-# endif
+#endif
 extern int fegetexcept(void);
 extern int feenableexcept(int);
 extern int fedisableexcept(int);
-# ifdef __cplusplus
+#ifdef __cplusplus
 }
-# endif
+#endif
 
 static inline int
 cportFenvGetEnabledExcepts(void)
@@ -38,8 +38,10 @@ static inline int
 cportFenvSetEnabledExcepts(int excepts)
 {
         int old = fegetexcept();
-        if (old & ~excepts) fedisableexcept(old & ~excepts);
-        if (excepts & ~old) feenableexcept(excepts & ~old);
+        if (old & ~excepts)
+                fedisableexcept(old & ~excepts);
+        if (excepts & ~old)
+                feenableexcept(excepts & ~old);
         return old;
 }
 
@@ -49,28 +51,28 @@ static inline unsigned short
 cportFenvGetX87ControlWord(void)
 {
         unsigned short control;
-        __asm__ volatile ("fnstcw %0" : "=m" (control));
+        __asm__ volatile("fnstcw %0" : "=m"(control));
         return control;
 }
 
 static inline void
 cportFenvSetX87ControlWord(unsigned short control)
 {
-        __asm__ volatile ("fldcw %0" : : "m" (control));
+        __asm__ volatile("fldcw %0" : : "m"(control));
 }
 
 static inline unsigned int
 cportFenvGetMxcsr(void)
 {
         unsigned int mxcsr;
-        __asm__ volatile ("stmxcsr %0" : "=m" (mxcsr));
+        __asm__ volatile("stmxcsr %0" : "=m"(mxcsr));
         return mxcsr;
 }
 
 static inline void
 cportFenvSetMxcsr(unsigned int mxcsr)
 {
-        __asm__ volatile ("ldmxcsr %0" : : "m" (mxcsr));
+        __asm__ volatile("ldmxcsr %0" : : "m"(mxcsr));
 }
 
 static inline int
@@ -85,10 +87,10 @@ cportFenvGetEnabledExcepts(void)
 static inline int
 cportFenvSetEnabledExcepts(int excepts)
 {
-        int old = cportFenvGetEnabledExcepts();
-        unsigned int mask = FE_ALL_EXCEPT;
+        int            old = cportFenvGetEnabledExcepts();
+        unsigned int   mask = FE_ALL_EXCEPT;
         unsigned short x87 = cportFenvGetX87ControlWord();
-        unsigned int mxcsr = cportFenvGetMxcsr();
+        unsigned int   mxcsr = cportFenvGetMxcsr();
 
         x87 = (unsigned short) ((x87 & ~mask) | (mask & ~excepts));
         mxcsr = (mxcsr & ~(mask << 7)) | ((mask & ~excepts) << 7);
@@ -103,14 +105,14 @@ static inline unsigned long
 cportFenvGetFpcr(void)
 {
         unsigned long fpcr;
-        __asm__ volatile ("mrs %0, fpcr" : "=r" (fpcr));
+        __asm__ volatile("mrs %0, fpcr" : "=r"(fpcr));
         return fpcr;
 }
 
 static inline void
 cportFenvSetFpcr(unsigned long fpcr)
 {
-        __asm__ volatile ("msr fpcr, %0" : : "r" (fpcr));
+        __asm__ volatile("msr fpcr, %0" : : "r"(fpcr));
 }
 
 static inline int
@@ -122,7 +124,7 @@ cportFenvGetEnabledExcepts(void)
 static inline int
 cportFenvSetEnabledExcepts(int excepts)
 {
-        int old = cportFenvGetEnabledExcepts();
+        int           old = cportFenvGetEnabledExcepts();
         unsigned long fpcr = cportFenvGetFpcr();
         unsigned long mask = ((unsigned long) FE_ALL_EXCEPT) << 8;
         fpcr = (fpcr & ~mask) | (((unsigned long) excepts) << 8);

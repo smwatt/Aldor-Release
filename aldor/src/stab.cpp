@@ -1371,7 +1371,7 @@ stabDefForeign(Stab stab, Symbol id, TForm tform, ForeignOrigin forg)
 }
 
 Syme
-stabDefBuiltin(Stab stab, Symbol id, TForm tform, FoamBValTag builtin)
+stabDefBuiltin(Stab stab, Symbol id, TForm tform, AInt builtin)
 {
         Syme    syme = symeNewBuiltin(id, tform, car(stab), builtin);
 

@@ -4,7 +4,7 @@
 \stdmath{} is a general-purpose computer algebra library designed to
 provide reusable and efficient algorithms for manipulating the standard
 objects of algebra, namely polynomials, series and matrices.
-Built as an extension of the \salli library, it provides \aldor
+Built as an extension of the \salli library, it provides \aldorlang
 programmers with an extensible computer algebra layer with a rich
 data type hierarchy.
 
@@ -57,7 +57,7 @@ should be appended to your INCPATH environment variable;
 \item {\tt \$ALGEBRAROOT/lib}
 should be appended to your LIBPATH environment variable;
 \end{itemize}
-In your \aldor programs, use {\tt \#include "algebra"} instead of
+In your \aldorlang programs, use {\tt \#include "algebra"} instead of
 {\tt \#include "aldor"}.
 When building your final executable, add the options
 \begin{center}
@@ -80,7 +80,7 @@ type the line
 immediately after {\tt \#include "algebra"},
 which will import various things for interactive use and make the interpreter
 loop print values automatically.
-As with any \aldor program, do not forget
+As with any \aldorlang program, do not forget
 the {\tt -q} option in order to optimize your programs, specially
 if performance is an issue.
 

@@ -7,6 +7,7 @@ doBuild() {
     # Set up directory variables
     #
     local AldorSrc=`( cd ../../src ; pwd )`
+    local RuntimeSrc="$PWD"
     
     #
     # Install include files
@@ -19,11 +20,27 @@ doBuild() {
     cpCmd "$AldorSrc/cconfig.h"  "$ALDORROOT/include"
     cpCmd "$AldorSrc/platform.h" "$ALDORROOT/include"
 
+    # Public dependency closure; compiler-only dispatch/bridge headers stay private.
+    local header
+    for header in machineops.h foamc_types.h foamc_core.h foamc_int.h foamc_bits.h foamc_float.h foamc_boxflo.h foamc_float16.h foamc_float128.h foamc_float128_arith.h foamc_char.h foamc_conv.h foamc_adapter.h foam_box.h; do
+        cpCmd "$AldorSrc/$header" "$ALDORROOT/include"
+    done
+
 
     #
     # Install run time for lisp
     #
     cpCmd foam_l.lsp "$ALDORROOT/lib"
+    cpCmd foam_s.scm "$ALDORROOT/lib"
+    cpCmd foam_s_primitives.scm "$ALDORROOT/lib"
+    cpCmd foam_s_legacy.scm "$ALDORROOT/lib"
+    cpCmd foam_l_primitives.lsp "$ALDORROOT/lib"
+    cpCmd foam_l_records.lsp "$ALDORROOT/lib"
+    cpCmd foam_s_records.scm "$ALDORROOT/lib"
+    cpCmd foam_l_loader.lsp "$ALDORROOT/lib"
+    cpCmd foam_l_legacy_compiler.lsp "$ALDORROOT/lib"
+    cpCmd foam_s_loader.scm "$ALDORROOT/lib"
+    cpCmd foam_l_fma_exact_finite.lsp "$ALDORROOT/lib"
 
     
     #
@@ -39,9 +56,11 @@ doBuild() {
     # contain spaces (for example, "Aldor Spin" on macOS).  Pass the include
     # directory as a separately quoted argument below.
     export CFLAGS="-DFOAM_RTS -O -DNDEBUG"
+    if [ "${FOAM_BOX_GC_DIAGNOSTICS:-0}" = 1 ]; then
+        export CFLAGS="$CFLAGS -DFOAM_BOX_GC_DIAGNOSTICS"
+    fi
 
-    local CSrcFiles="
-    "
+    local CSrcFiles="foamc_core.c"
     local CppSrcFiles="
         cport.cpp opsys.cpp store.cpp sto_debug.cpp memclim.cpp
         foam_c.cpp foam_cfp.cpp foam_i.cpp
@@ -74,15 +93,27 @@ doBuild() {
 
     # Prepend with UNICL=-Wv=1 to see exact compile command executed.
     # Prepend with UNICL=-Wv=3 to also unicl command line.
-    compileAldorIntoLib runtime libfoam -Fao -Fo -Flsp -Fc \
-    	-Q3 -Qinline-all -Qno-cc -Csmax=0 -Cargs=-g \
-    	-W runtime -W check -M no-ALDOR_W_OverRideLibraryFile
+    # B41.6c: optimize the C implementation as well as FOAM. -Qno-cc remains
+    # available for diagnostic compilation; it is not the runtime build policy.
+    compileAldorIntoLib runtime libfoam -Fao -Fo -Flsp -Fc -Ffm \
+        -Q3 -Qinline-all -Qcc -Csmax=0 -Cargs=-g \
+        -W runtime -W check -M no-ALDOR_W_OverRideLibraryFile || return $?
 
-    # Check there are no "gets".
-    grep 'fiFileInitializer(' "$LIBPATH/runtime.c" | \
-      sed -e 's/^[^"]*"\([^"]*\).*$$/*** Error: gets not allowed from \1./' | \
-      grep -v rtexns || true
-    rmCmd "$LIBPATH/runtime.c"
+    # A debug-runtime program needs the same generated bootstrap as release.
+    # Reuse its C99 object; allocator instrumentation lives in the debug substrate.
+    (
+        cd "$LIBPATH"
+        doar x "libfoam.$ALDOR_LIBEXT" "runtime.$ALDOR_OBJEXT"
+        arReplaceCmd "libfoam-debug.$ALDOR_LIBEXT" "runtime.$ALDOR_OBJEXT"
+        rmCmd "runtime.$ALDOR_OBJEXT"
+        ranlibCmd "libfoam-debug.$ALDOR_LIBEXT"
+    ) || return $?
+
+    # B41.6a: bootstrap lookup dependencies are a build failure, not a grep
+    # diagnostic. Check both IR imports and backend-generated initializers.
+    python3 "$RuntimeSrc/runtime-no-gets.py" "$LIBPATH/runtime.fm" \
+        "$LIBPATH/runtime.c" || return $?
+    rmCmd "$LIBPATH/runtime.c" "$LIBPATH/runtime.fm"
     
     ( cd "$LIBPATH" ; ranlibCmd libfoam.$ALDOR_LIBEXT )
 }

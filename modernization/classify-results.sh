@@ -68,4 +68,11 @@ fi
 if [ -f "$ROOT/testout/lib/algebra/BLOCKED" ]; then
   printf 'algebra\tblocked\tall\truntime\tNOT-RUN\tBLOCKED\n' >> "$out"
 fi
+if [ -f "$ROOT/testout/lib/aldorstd/BLOCKED" ]; then
+  printf 'aldorstd\tblocked\tall\truntime\tNOT-RUN\tBLOCKED\n' >> "$out"
+fi
+if [ -f "$ROOT/testout/lib/aldormath/BLOCKED" ]; then
+  printf 'aldormath\tblocked\tall\truntime\tNOT-RUN\tBLOCKED\n' >> "$out"
+fi
+
 cat "$out"

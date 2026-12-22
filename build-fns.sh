@@ -320,6 +320,92 @@ aldor_macos_select_sdk()
     return 1
 }
 
+# Compose build-wide Aldor options after the platform layer has initialized
+# ALDORARGS.  ALDORARGS is consumed by Aldor's response-option parser, which
+# understands quoted arguments; keep this value as data and never eval it.
+aldor_apply_build_compiler_profile()
+{
+    local profile=${ALDOR_CALLING_CONVENTION:-default}
+    local extra=${ALDOR_EXTRA_ALDOR_ARGS:-}
+    local profile_args= compiler=${ALDOR_CC:-${HOST_CC:-${CC:-cc}}}
+    local probe diagnostics
+
+    case "$profile" in
+        default) ;;
+        legacy) profile_args=-Qno-musttail ;;
+        n3v2)
+            # Probe the required operation, not a compiler family/version. GCC
+            # 15 and Clang accept this GNU statement spelling in strict C99.
+            probe='#ifndef __has_attribute
+#error C musttail capability cannot be established
+#elif !__has_attribute(musttail)
+#error C musttail attribute is unavailable
+#endif
+typedef unsigned long W;
+W f(W,W,W);
+W direct(W a,W b,W c) { __attribute__((musttail)) return f(a,b,c); }
+W indirect(W a,W b,W c) { W (*p)(W,W,W)=f; __attribute__((musttail)) return p(a,b,c); }'
+            if ! diagnostics=$(printf '%s\n' "$probe" | "$compiler" \
+                    -std=c99 -pedantic-errors -Werror -O2 -x c -c -o /dev/null - 2>&1); then
+                echo "N3V2 requires working direct and indirect C musttail calls: $compiler" >&2
+                printf '%s\n' "$diagnostics" >&2
+                return 2
+            fi
+            profile_args=-Qmusttail
+            ;;
+        *)
+            echo "Unknown ALDOR_CALLING_CONVENTION='$profile' (use default, legacy, or n3v2)." >&2
+            return 2
+            ;;
+    esac
+
+    if [[ $extra == *$'\n'* || $extra == *$'\r'* ]]; then
+        echo "ALDOR_EXTRA_ALDOR_ARGS must be one response-option line." >&2
+        return 2
+    fi
+    if [[ $extra == *-Qmusttail* || $extra == *-Qno-musttail* ]]; then
+        echo "Select musttail behavior with ALDOR_CALLING_CONVENTION, not ALDOR_EXTRA_ALDOR_ARGS." >&2
+        return 2
+    fi
+
+    ALDOR_CALLING_CONVENTION=$profile
+    export ALDOR_CALLING_CONVENTION
+    [ -z "$profile_args" ] || ALDORARGS="${ALDORARGS:+$ALDORARGS }$profile_args"
+    [ -z "$extra" ] || ALDORARGS="${ALDORARGS:+$ALDORARGS }$extra"
+    export ALDORARGS
+}
+
+# Build 42: do not resume or test a world with another build profile. This is
+# build provenance, not a new AO format or an operation-mode ABI distinction.
+# Intentional mixed-profile clients retain the existing Box/N3V2 link guards.
+aldor_require_build_profile()
+{
+    case "${1:-build}" in reset|junk|walk|none) return 0 ;; esac
+    local stamp="$ALDORROOT/.aldor-build-profile" expected
+    expected=$(printf '%s\n' 'format=1; compiler-default=modern' \
+        "cc=${ALDOR_CC:-${CC:-cc}}" "cxx=${ALDOR_CXX:-${CXX:-c++}}" \
+        "boxing=${ALDOR_BOX_REP_ID:-1}" \
+        "calling=${ALDOR_CALLING_CONVENTION:-default}" \
+        "ALDORARGS=${ALDORARGS:-}")
+    if [ "${ALDOR_BOX_REP_ID:-1}" = 2 ]; then
+        expected="$expected
+nanbox-pointer=unsigned48"
+    fi
+    if [ -f "$stamp" ]; then
+        if [ "$(cat "$stamp")" != "$expected" ]; then
+            echo "Build profile mismatch in ALDORROOT: $ALDORROOT" >&2
+            echo "Use a separate build root or an explicit reset; profiles cannot share cached artifacts." >&2
+            return 2
+        fi
+    elif [ -e "$ALDORROOT/bin/aldor" ] || [ -e "$ALDORROOT/lib/libfoam.a" ]; then
+        echo "Existing ALDORROOT has no build-profile stamp: $ALDORROOT" >&2
+        echo "Use a fresh build root or an explicit reset before building/testing this profile." >&2
+        return 2
+    else
+        printf '%s\n' "$expected" > "$stamp" || return $?
+    fi
+}
+
 if [ "${ALDOR_BUILD_FNS_PLATFORM_ONLY:-0}" = 1 ]; then
     return 0
 fi
@@ -482,6 +568,8 @@ export ALDOR_AR_FLAGS ALDOR_RANLIB_FLAGS
 
 export GLOBAL_CFLAGS="-std=c99"
 export GLOBAL_CXXFLAGS="-std=c++20"
+# Search paths and linker options must never reach compile-only commands.
+export GLOBAL_LDFLAGS=""
 ALDOR_MACOS_SDK_ARG=""
 ALDOR_MACOS_CXX_COMPAT_FLAG="${ALDOR_MACOS_CXX_COMPAT_FLAG:-}"
 if [ "$ALDOR_HOST_SYSTEM" = Darwin ] && \
@@ -504,7 +592,9 @@ if [ "$ALDOR_HOST_SYSTEM" = Darwin ] && \
             exit 2
             ;;
     esac
-    ALDOR_MACOS_SDK_ARG="-isysroot=$ALDOR_MACOS_SDK"
+    # GCC treats the '=' in -isysroot=PATH as part of the pathname. The
+    # joined spelling without '=' is one argument accepted by GCC and Clang.
+    ALDOR_MACOS_SDK_ARG="-isysroot$ALDOR_MACOS_SDK"
     export SDKROOT="$ALDOR_MACOS_SDK"
     export GLOBAL_CFLAGS="$GLOBAL_CFLAGS $ALDOR_MACOS_SDK_ARG"
     export GLOBAL_CXXFLAGS="$GLOBAL_CXXFLAGS $ALDOR_MACOS_SDK_ARG"
@@ -571,19 +661,43 @@ requireGmp() {
     [ -z "$ALDOR_GMP_INCLUDE_DIR" ] || inc+=("-I$ALDOR_GMP_INCLUDE_DIR")
     [ -z "$ALDOR_GMP_LIB_DIR" ]     || lib+=("-L$ALDOR_GMP_LIB_DIR")
 
-    d=$(mktemp -d "${TMPDIR:-/tmp}/aldor-gmp-probe.XXXXXX") || return 2
+    mkdir -p "$ALDORROOT/diagnostics" || return 2
+    d=$(mktemp -d "$ALDORROOT/diagnostics/gmp-probe.XXXXXX") || return 2
     src="$d/gmp-probe.c"
     exe="$d/gmp-probe"
     cat >"$src" <<'EOF_GMP_PROBE'
 #include <gmp.h>
-int main(void) { mpz_t z; mpz_init(z); mpz_clear(z); return 0; }
+#include <stdio.h>
+#include <string.h>
+int main(void) {
+    mpz_t z;
+    char header[64];
+    snprintf(header, sizeof header, "%d.%d.%d", __GNU_MP_VERSION,
+             __GNU_MP_VERSION_MINOR, __GNU_MP_VERSION_PATCHLEVEL);
+    printf("header=%s runtime=%s limb=%zu bits=%d runtime-bits=%d\n", header, gmp_version,
+           sizeof(mp_limb_t), GMP_LIMB_BITS, mp_bits_per_limb);
+    if (strcmp(header, gmp_version) || sizeof(mp_limb_t)*8 != GMP_LIMB_BITS ||
+        mp_bits_per_limb != GMP_NUMB_BITS)
+        return 3;
+    mpz_init_set_ui(z, 42);
+    if (mpz_get_ui(z) != 42) { mpz_clear(z); return 4; }
+    mpz_clear(z);
+    return 0;
+}
 EOF_GMP_PROBE
-    "$HOST_CC" $GLOBAL_CFLAGS "${inc[@]}" "$src" "${lib[@]}" -lgmp -o "$exe" \
-        >/dev/null 2>&1
+    local -a command=("$HOST_CC" "${inc[@]}" $GLOBAL_CFLAGS "$src"
+                      "${lib[@]}" $GLOBAL_LDFLAGS -lgmp -o "$exe")
+    printf '%q ' "${command[@]}" >"$d/command.txt"
+    printf '\n' >>"$d/command.txt"
+    "${command[@]}" >"$d/compile.out" 2>"$d/compile.err"
     status=$?
-    rm -rf "$d"
+    if [ $status -eq 0 ]; then
+        "$exe" >"$d/execute.out" 2>"$d/execute.err"
+        status=$?
+    fi
+    printf '%s\n' "$status" >"$d/status"
     if [ $status -ne 0 ]; then
-        echo "Cannot compile and link the required GMP C interface." >&2
+        echo "Cannot compile, link and verify the required GMP C interface. Diagnostics: $d" >&2
         if [ "$ALDOR_HOST_SYSTEM" = Darwin ]; then
             echo "Install GMP (for Homebrew: brew install gmp), or set ALDOR_GMP_PREFIX." >&2
         else
@@ -599,29 +713,16 @@ EOF_GMP_PROBE
 # environment, as the historical build did.  Toolchain/platform-specific
 # generated-C options may be appended below after this reset.
 export ALDORARGS=""
+# Child shell regressions invoke unicl directly as well as through Aldor.
+# Bind their native compile/link driver to this build, and discard inherited
+# no-execute/configuration options from another installation.
+export UNICL=""
+export ALDOR_UNICL_CC="$HOST_CC"
+export ALDOR_UNICL_LINK="$HOST_CC"
 
-# Keep the few compatibility diagnostics required by generated C local to
-# generated C.  Do not apply them to the host C/C++ compiler/runtime sources.
-case "$ALDOR_TOOLCHAIN" in
-    clang|clang++)
-        # Probe generated-C warning controls independently.  Older Clang
-        # releases (for example Clang 14 on Debian/RISC-V) understand
-        # -Wno-unused-value but predate -Wno-deprecated-non-prototype.
-        # One unsupported newer option must not prevent us from using an
-        # older supported option.
-        if printf 'int f(); int main(void) { return 0; }\n' | \
-           "$HOST_CC" -x c -std=c99 -Werror \
-           -Wno-deprecated-non-prototype -c -o /dev/null - \
-           >/dev/null 2>&1; then
-            export ALDORARGS="$ALDORARGS -Cargs=-Wno-deprecated-non-prototype"
-        fi
-        if printf 'int main(void) { 1; return 0; }\n' | \
-           "$HOST_CC" -x c -std=c99 -Werror -Wno-unused-value \
-           -c -o /dev/null - >/dev/null 2>&1; then
-            export ALDORARGS="$ALDORARGS -Cargs=-Wno-unused-value"
-        fi
-        ;;
-esac
+
+# Supported builds retain compiler diagnostics. Repair generated code rather
+# than hiding prototype, conversion, discarded-result or header diagnostics.
 
 # MACHINE is a legacy build-tool selector.  Establish a host default only
 # for platforms whose spelling we know, and never override an explicit
@@ -662,61 +763,16 @@ aldor_configure_macos_build_flags()
     }
     [ -z "$ALDOR_MACOS_SDK_ARG" ] || macAddAldorCArg "$ALDOR_MACOS_SDK_ARG"
 
-    macCompilerAccepts()
-    {
-        local compiler="$1" language="$2" standard="$3" probe="$4"
-        local source baseline output
-
-        # Test the exact option that will be used.  GCC deliberately stays
-        # silent for an unknown -Wno-* option when there are no other
-        # diagnostics, so a clean successful compile is not sufficient.
-        # Generate one harmless baseline diagnostic: an unsupported negative
-        # warning option then forces GCC to reveal itself with an additional
-        # note.  A language-inappropriate option similarly adds a diagnostic.
-        # The option is usable iff the compiler succeeds and the diagnostic
-        # stream is otherwise unchanged.
-        source='#warning ALDOR_WARNING_OPTION_PROBE
-int main(void) { return 0; }'
-        baseline=$(printf '%s\n' "$source" | \
-            "$compiler" -x "$language" "$standard" \
-            $ALDOR_MACOS_SDK_ARG $ALDOR_MACOS_DEPLOYMENT_ARG \
-            -c -o /dev/null - 2>&1) || return 1
-        output=$(printf '%s\n' "$source" | \
-            "$compiler" -x "$language" "$standard" \
-            $ALDOR_MACOS_SDK_ARG $ALDOR_MACOS_DEPLOYMENT_ARG "$probe" \
-            -c -o /dev/null - 2>&1) || return 1
-        [ "$output" = "$baseline" ]
-    }
-
-    # Warning namespaces are language-specific.  Probe C and C++ separately:
-    # GNU GCC, for example, accepts -Wno-int-conversion for C but warns if the
-    # same option is passed to C++.  Generated Aldor code receives only the C
-    # controls.
-    for w in \
-        -Wno-int-conversion \
-        -Wno-unused-command-line-argument \
-        -Wno-deprecated-declarations \
-        -Wno-builtin-requires-header \
-        -Wno-incompatible-library-redeclaration
-    do
-        if macCompilerAccepts "$HOST_CC" c -std=c99 "$w" ; then
-            macCArgs="$macCArgs $w"
-            macAddAldorCArg "$w"
-        fi
-        if macCompilerAccepts "$HOST_CXX" c++ -std=c++20 "$w" ; then
-            macCxxArgs="$macCxxArgs $w"
-        fi
-    done
-
     if [ -d /opt/local/include ] ; then
         macCArgs="$macCArgs -I/opt/local/include"
         macCxxArgs="$macCxxArgs -I/opt/local/include"
-        macAddAldorCArg "-I/opt/local/include"
+        ALDORARGS="$ALDORARGS -I/opt/local/include"
     fi
     if [ -d /opt/local/lib ] ; then
-        macCArgs="$macCArgs -L/opt/local/lib"
-        macCxxArgs="$macCxxArgs -L/opt/local/lib"
-        macAddAldorCArg "-L/opt/local/lib"
+        GLOBAL_LDFLAGS="-L/opt/local/lib"
+        # -Y is Aldor's existing library-search option; unlike -Cargs=-L,
+        # its native -L lowering is confined to the link command.
+        ALDORARGS="$ALDORARGS -Y/opt/local/lib"
     fi
 
     export GLOBAL_CFLAGS="-std=c99 $macCArgs"
@@ -744,19 +800,47 @@ aldor_configure_platform_build_flags()
 
 aldor_configure_platform_build_flags
 
-# When GMP lives outside the platform linker's default search path (notably a
-# Homebrew keg), generated C links that request -Clib=gmp need the same native
-# library directory used by the early GMP probe.
-if [ -n "${ALDOR_GMP_LIB_DIR:-}" ]; then
-    ALDORARGS="$ALDORARGS -Cargs=-L$ALDOR_GMP_LIB_DIR"
-    export ALDORARGS
+# D072B1: the compiler and native runtime must use the same physical Box
+# encoding.  Generated C references representation-suffixed operation symbols
+# so mismatched installations also fail at link time.
+case "${ALDOR_BOX_REP:-LoBox}" in
+    LoBox|1) ALDOR_BOX_REP_ID=1 ;;
+    NanBox|2) ALDOR_BOX_REP_ID=2 ;;
+    *) echo "ALDOR_BOX_REP must be LoBox or NanBox" >&2; exit 2 ;;
+esac
+GLOBAL_CFLAGS="$GLOBAL_CFLAGS -DFOAM_BOX_REP=$ALDOR_BOX_REP_ID"
+GLOBAL_CXXFLAGS="$GLOBAL_CXXFLAGS -DFOAM_BOX_REP=$ALDOR_BOX_REP_ID"
+export GLOBAL_CFLAGS GLOBAL_CXXFLAGS
+
+# Paths remain separate argv elements, including when a selected prefix has
+# spaces. ALDORARGS uses Aldor's quoted response syntax, never shell eval.
+aldor_response_arg() {
+    local value=$1
+    value=${value//\\/\\\\}
+    value=${value//\"/\\\"}
+    printf '"%s"' "$value"
+}
+GLOBAL_GMP_INCLUDE_ARGS=()
+GLOBAL_GMP_LIB_ARGS=()
+if [ -n "${ALDOR_GMP_INCLUDE_DIR:-}" ]; then
+    GLOBAL_GMP_INCLUDE_ARGS=("-I$ALDOR_GMP_INCLUDE_DIR")
+    ALDORARGS="$(aldor_response_arg "-I$ALDOR_GMP_INCLUDE_DIR") $ALDORARGS"
 fi
+if [ -n "${ALDOR_GMP_LIB_DIR:-}" ]; then
+    GLOBAL_GMP_LIB_ARGS=("-L$ALDOR_GMP_LIB_DIR")
+    ALDORARGS="$(aldor_response_arg "-Y$ALDOR_GMP_LIB_DIR") $ALDORARGS"
+fi
+export GLOBAL_CFLAGS GLOBAL_CXXFLAGS GLOBAL_LDFLAGS ALDORARGS UNICL
+
+aldor_apply_build_compiler_profile || exit $?
 
 showAldorToolchain()
 {
     echo "Toolchain:     $ALDOR_TOOLCHAIN"
     echo "C compiler:    $HOST_CC"
     echo "C++ compiler:  $HOST_CXX"
+    echo "Calling convention: ${ALDOR_CALLING_CONVENTION:-default}"
+    echo "ALDORARGS:     $ALDORARGS"
     if [ "$ALDOR_HOST_SYSTEM" = Darwin ] && \
        [ "$ALDOR_TOOLCHAIN" = gcc ]; then
         if [ -n "${ALDOR_MACOS_SDK:-}" ]; then
@@ -979,10 +1063,15 @@ if ! declare -F doJunk >/dev/null ; then
 
         local dd
         for dd in * ; do
-            if [ -d "$dd" -a -f "$dd/build.sh" ] ; then
+            if [ -d "$dd" ] && {
+                [ -f "$dd/build.sh" ] || [ -f "$dd/OkFiles" ] ||
+                    [ -f "$dd/OkFiles.sh" ]
+            }; then
                 # Junk checking needs only the source-tree structure and each
                 # directory's OkFiles list.  Recurse in-process so it never
                 # depends on an installed $ALDORROOT/toolbin/build-fns.sh.
+                # Fixture-only directories can have an explicit inventory
+                # without introducing a build entry point.
                 ( cd "$dd" ; doJunk )
             fi
         done
@@ -1081,7 +1170,7 @@ installc () {
     announce "$targetbase$ALDOR_EXEEXT"
     if [ ! -d "$ALDORROOT/$dir" ] ; then mkdir -p "$ALDORROOT/$dir" ; fi
 
-    "$HOST_CC" $GLOBAL_CFLAGS "$targetsrc.c" "$@" -o "$target" || return $?
+    "$HOST_CC" "${GLOBAL_GMP_INCLUDE_ARGS[@]}" $GLOBAL_CFLAGS "$targetsrc.c" "$@" "${GLOBAL_GMP_LIB_ARGS[@]}" $GLOBAL_LDFLAGS -o "$target" || return $?
     ensureExecutable  "$target"
 }
 installcpp () {
@@ -1094,7 +1183,7 @@ installcpp () {
     announce "$targetbase$ALDOR_EXEEXT"
     if [ ! -d "$ALDORROOT/$dir" ] ; then mkdir -p "$ALDORROOT/$dir" ; fi
 
-    "$HOST_CXX" $GLOBAL_CXXFLAGS "$targetsrc.cpp" "$@" -o "$target" || return $?
+    "$HOST_CXX" "${GLOBAL_GMP_INCLUDE_ARGS[@]}" $GLOBAL_CXXFLAGS "$targetsrc.cpp" "$@" "${GLOBAL_GMP_LIB_ARGS[@]}" $GLOBAL_LDFLAGS -o "$target" || return $?
     ensureExecutable  "$target"
 }
 
@@ -1123,7 +1212,7 @@ compileAldorIntoLib() { (
 compileCIntoLib() { (
     export SrcSuffix=c
     local CompileCmd=(
-        "$HOST_CC" $GLOBAL_CFLAGS $CFLAGS
+        "$HOST_CC" "${GLOBAL_GMP_INCLUDE_ARGS[@]}" $GLOBAL_CFLAGS $CFLAGS
         "-I$ALDORROOT/include" "-I`pwd`" -c
     )
     compileIntoLib "$@"
@@ -1135,7 +1224,7 @@ compileCIntoLib() { (
 compileCppIntoLib() { (
     export SrcSuffix=cpp
     local CompileCmd=(
-        "$HOST_CXX" $GLOBAL_CXXFLAGS $CFLAGS
+        "$HOST_CXX" "${GLOBAL_GMP_INCLUDE_ARGS[@]}" $GLOBAL_CXXFLAGS $CFLAGS
         "-I$ALDORROOT/include" "-I`pwd`" -c
     )
     compileIntoLib "$@"
@@ -1148,7 +1237,7 @@ compileCppIntoLib() { (
 compileCAsCppIntoLib() { (
     export SrcSuffix=c
     local CompileCmd=(
-        "$HOST_CXX" $GLOBAL_CXXFLAGS $CFLAGS -x c++
+        "$HOST_CXX" "${GLOBAL_GMP_INCLUDE_ARGS[@]}" $GLOBAL_CXXFLAGS $CFLAGS -x c++
         "-I$ALDORROOT/include" "-I`pwd`" -c
     )
     compileIntoLib "$@"
@@ -1184,7 +1273,7 @@ compileIntoLib() { (
 
     # Compile in the library directory.
     echo "* Compiling $SrcBase.$SrcSuffix"
-    cd "$LIBPATH"
+    cd "$LIBPATH" || return $?
     "${CompileCmd[@]}" "$@" "$SrcFile" || return $?
 
     # Add to appropriate libraries.
@@ -1194,8 +1283,8 @@ compileIntoLib() { (
         if [ "$carg" = -Fo ]  ; then oNeeded=yes  ; fi
     done
     if [ -f "$SrcBase.ao" ] ; then
-        arDataCmd "$LibBase.al" "$SrcBase.ao"
-        rmCmd "$SrcBase.ao"
+        arDataCmd "$LibBase.al" "$SrcBase.ao" || return $?
+        rmCmd "$SrcBase.ao" || return $?
     elif [ $aoNeeded = yes ] ; then
         echo "Error: compileIntoLib needed .ao file, but none was generated." >&2
         return 1
@@ -1204,7 +1293,7 @@ compileIntoLib() { (
     local nativeLib="$LibBase.$ALDOR_LIBEXT"
     if [ -f "$objFile" ] ; then
         arReplaceCmd "$nativeLib" "$objFile" || return $?
-        rmCmd "$objFile"
+        rmCmd "$objFile" || return $?
     elif [ $oNeeded = yes ] ; then
         echo "Error: compileIntoLib needed .$ALDOR_OBJEXT file, but none was generated." >&2
         return 1
@@ -1246,8 +1335,8 @@ doBuildObjectLib() {
 
 # Wrap the testaldor commands so they know about the correct directories.
 doTestAldor() { (
-    if [ -z "$TestOut" ] ; then echo "ERROR: TestOut is not set" ; return ; fi
-    if [ -z "$TestDir" ] ; then echo "ERROR: TestDir is not set" ; return ; fi
+    if [ -z "$TestOut" ] ; then echo "ERROR: TestOut is not set" ; return 2 ; fi
+    if [ -z "$TestDir" ] ; then echo "ERROR: TestDir is not set" ; return 2 ; fi
 
     local debug=no
     local testOpts=()
@@ -1332,8 +1421,23 @@ cpCmd() {
 }
 
 rmCmd()   { rm    -f "$@"    ; }
-ccCmd()   { "$HOST_CC"  $GLOBAL_CFLAGS   "$@" ; }
-cxxCmd()  { "$HOST_CXX" $GLOBAL_CXXFLAGS "$@" ; }
+# These helpers serve both compile and link callers. Match the compiler's
+# explicit non-link modes rather than forwarding link paths to every command.
+aldor_native_command() {
+    local compiler=$1 flags=$2 arg link=yes
+    shift 2
+    for arg in "$@"; do
+        case "$arg" in -c|-S|-E|-fsyntax-only) link=no ;; esac
+    done
+    if [ "$link" = yes ]; then
+        "$compiler" "${GLOBAL_GMP_INCLUDE_ARGS[@]}" $flags "$@" \
+            "${GLOBAL_GMP_LIB_ARGS[@]}" $GLOBAL_LDFLAGS
+    else
+        "$compiler" "${GLOBAL_GMP_INCLUDE_ARGS[@]}" $flags "$@"
+    fi
+}
+ccCmd()  { aldor_native_command "$HOST_CC" "$GLOBAL_CFLAGS" "$@" ; }
+cxxCmd() { aldor_native_command "$HOST_CXX" "$GLOBAL_CXXFLAGS" "$@" ; }
 createEmptyArchive() {
     rm -f "$1"
     case "$1" in

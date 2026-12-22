@@ -158,13 +158,15 @@ strPrintf(const char *fmt, ...)
         int     cc;
 
         va_start(argp, fmt);
-        cc = vxprintf((XPutFun) 0, fmt, argp);
+        cc = vsnprintf(NULL, 0, fmt, argp);
         va_end(argp);
 
+        if (cc < 0) bug("Cannot measure formatted string");
         s = strAlloc(cc);
         va_start(argp, fmt);
-        vsprintf(s, fmt, argp);
+        int written = vsnprintf(s, (size_t)cc + 1, fmt, argp);
         va_end(argp);
+        if (written != cc) bug("Formatted string length changed");
 
         return s;
 }

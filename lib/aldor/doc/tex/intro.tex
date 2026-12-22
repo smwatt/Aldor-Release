@@ -2,8 +2,8 @@
 
 \subsection*{What is \salli?}
 \salli (the standard aldor library) is a compact, general-purpose
-library for \aldor programs.
-It provides a low-level interface between \aldor programmers and the
+library for \aldorlang programs.
+It provides a low-level interface between \aldorlang programmers and the
 abstract machine, allowing its users to start programming with a minimal
 set of basic types and data structures already built into the language.
 
@@ -17,7 +17,7 @@ from {\tt salli@sophia.inria.fr} or by
 
 \subsection*{How do I use \salli in my programs?}
 To use \salli, just add the line {\tt \#include "aldor"}
-in your \aldor sources (if you were previously an axllib user,
+in your \aldorlang sources (if you were previously an axllib user,
 do {\em not} include {\tt "axllib"} anymore).
 When building an executable, add the option
 \begin{center}
@@ -40,7 +40,7 @@ which will import various things for interactive use and make the interpreter
 loop print values automatically.
 Note that \altype{GMPInteger} and
 \altype{GMPFloat} are not available in the interactive loop.
-As with any \aldor program, do not forget
+As with any \aldorlang program, do not forget
 the {\tt -q} option in order to optimize your programs, specially
 if performance is an issue.
 

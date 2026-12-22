@@ -1,7 +1,7 @@
 ---------------------------   sit_OPsubsc.as   ------------------------------
 -- Copyright (c) Manuel Bronstein 1999
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"
@@ -13,16 +13,10 @@ macro {
 	SI   == MachineInteger;
 }
 
-#if ALDOC
-\thistype{ExpressionTreeSubscript}
-\History{Manuel Bronstein}{5 November 99}{created}
-\Usage{import from \this}
-\Descr{\this~is the subscript operator for expression trees.}
-\begin{exports}
-\category{\astype{ExpressionTreeOperator}}\\
-\end{exports}
-#endif
    
+-- Historical documentation: ExpressionTreeSubscript: Manuel Bronstein; 5 November 99;
+-- created.
++++: ExpressionTreeSubscript is the subscript operator for expression trees.
 ExpressionTreeSubscript: ExpressionTreeOperator == add
 {
 	import from String, TREE;

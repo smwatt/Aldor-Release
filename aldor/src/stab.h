@@ -178,7 +178,7 @@ extern Syme             stabDefArchive          (Stab, Symbol, TForm, Archive);
 extern Syme             stabDefForeign          (Stab, Symbol, TForm,
                                                  ForeignOrigin);
 extern Syme             stabDefBuiltin          (Stab, Symbol, TForm,
-                                                 FoamBValTag);
+                                                AInt);
 
 extern void             stabUseMeaningShadow    (AbSyn);
 extern void             stabUseMeaningUnshadow  (void);

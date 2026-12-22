@@ -16,6 +16,9 @@ doBuild() {
         compileCppIntoLib "$AldDir/$f" libfoam-gmp "${opts[@]}" || return $?
     done
 
+    # Modern scalar lowerings use the same C99 numerical kernel as libfoam.
+    compileCIntoLib "$AldDir/foamc_core" libfoam-gmp "${opts[@]}" || return $?
+
     local gmpCArgs=("${opts[@]}")
     [ -z "${ALDOR_GMP_INCLUDE_DIR:-}" ] || gmpCArgs+=("-I$ALDOR_GMP_INCLUDE_DIR")
     compileCIntoLib "$SrcDir/fm_gmp" libfoam-gmp "${gmpCArgs[@]}" || return $?

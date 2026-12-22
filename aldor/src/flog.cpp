@@ -602,9 +602,6 @@ flogConsStats(FlowGraph flog, BBlock bb, List<Foam> stats)
         if (bb->mark) return stats;
         bb->mark = true;
 
-        fc = foamArgc(bb->code);
-        fv = bb->code->foamSeq.argv;
-
         /* If the previous statement just comes here, free it. */
         while (stats &&
                foamTag(car(stats)) == FOAM_Goto &&
@@ -615,6 +612,9 @@ flogConsStats(FlowGraph flog, BBlock bb, List<Foam> stats)
         }
 
         flogPeepholeExits(bb);
+        // Specialization may retain operand evaluation by growing the sequence.
+        fc = foamArgc(bb->code);
+        fv = bb->code->foamSeq.argv;
 
         /* Label needed if: more than one entry OR any conditional entry.  */
         if (bb->refc > 1 || bb->lrefc > 0) {
@@ -875,7 +875,7 @@ bbNew(Foam foam, BlockLabel in)
         bb = (BBlock) stoAlloc(OB_Other, sizeof(*bb));
         bb->code    = foam;
         tag =  foamTag(bbLastStat(bb));
-        if (tag == FOAM_BCall)
+        if (tag == FOAM_BCall && foamIsBCallOf(bbLastStat(bb), FOAM_BVal_Halt))
                 tag = FOAM_Throw;
         bb->kind    = tag;
         bb->mark    = false;
@@ -1063,8 +1063,30 @@ bbSpecializeExit(BBlock bb, int exitno)
         olast = code->foamSeq.argv[foamArgc(code)-1];
         nlast = foamNewGoto(bbExit(bb,exitno)->label);
         foamPos(nlast) = foamPos(olast);
-        code->foamSeq.argv[foamArgc(code)-1] = nlast;
-        foamFree(olast);
+        Foam operand =
+                bb->kind == FOAM_If ? olast->foamIf.test : olast->foamSelect.op;
+        // A chosen edge does not authorize discarding the condition's effects
+        // or traps. Only concrete literals and atomic value reads are trivial.
+        int  tag = foamTag(operand);
+        bool trivial = foamIsScalarLiteralTag(tag) || tag == FOAM_Nil ||
+                       tag == FOAM_Loc || tag == FOAM_Par || tag == FOAM_Glo ||
+                       tag == FOAM_Lex || tag == FOAM_Const;
+        if (trivial) {
+                code->foamSeq.argv[foamArgc(code)-1] = nlast;
+                foamFree(olast);
+        }
+        else {
+                int  count = foamArgc(code);
+                Foam kept = foamNewEmpty(FOAM_Seq, count + 1);
+                foamPos(kept) = foamPos(code);
+                for (int i = 0; i < count - 1; ++i)
+                        kept->foamSeq.argv[i] = code->foamSeq.argv[i];
+                kept->foamSeq.argv[count - 1] = operand;
+                kept->foamSeq.argv[count] = nlast;
+                foamFreeNode(olast);
+                foamFreeNode(code);
+                bb->code = kept;
+        }
 
         /* Keep only the one exit. */
         bbSetExit (bb, int0, bbExit(bb, exitno));

@@ -41,6 +41,7 @@ extern Symbol   ssymArr,
 
 extern Symbol   ssymBoolean,
                 ssymCategory,
+                ssymDataType,
                 ssymCross,
                 ssymDelayed,
                 ssymEnum,

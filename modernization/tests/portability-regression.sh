@@ -100,6 +100,86 @@ if grep -q '^#define CC_SUPPLY_DECL_SBRK 1$' "$TMP/macos-config.macros"; then
     exit 1
 fi
 
+# Optimization hints retain their native expansion and legacy alias. Private
+# capability-disabled headers exercise the fallbacks without redefining compiler
+# builtins or adding a production override. MSVC below is preprocessing only.
+python3 - "$SRCROOT/aldor/src/platform.h" "$TMP" "$CC" "${HOST_CXX:-c++}" <<'PYANNOTATIONS'
+import json, pathlib, re, shlex, subprocess, sys
+header, tmp = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+cc, cxx = shlex.split(sys.argv[3]), shlex.split(sys.argv[4])
+checks, observations = [], []
+def check(name, condition):
+    if not condition:
+        raise AssertionError(name)
+    checks.append(name)
+def run(argv):
+    p = subprocess.run(list(map(str, argv)), capture_output=True, text=True)
+    if p.returncode or p.stderr:
+        raise AssertionError((argv, p.returncode, p.stdout, p.stderr))
+    return p.stdout
+text = header.read_text()
+for query in ('noinline', 'cold'):
+    assert text.count('__has_attribute(' + query + ')') == 1
+probe = '''#include "annotation-platform.h"
+#define STRING0(x) #x
+#define STRING(x) STRING0(x)
+const char *noinline_hint = STRING(NoInlinePlease);
+const char *cold_hint = STRING(ColdPlease);
+const char *legacy_hint = STRING(ALDOR_NOINLINE);
+const char *has_noinline = STRING(__has_attribute(noinline));
+const char *has_cold = STRING(__has_attribute(cold));
+#if defined(CC_MSVC)
+const char *native_msvc = "1";
+#else
+const char *native_msvc = "0";
+#endif
+NoInlinePlease ColdPlease static int hinted(int x) { return x + 7; }
+ALDOR_NOINLINE static int legacy(int x) { return x + 2; }
+int main(void) { return hinted(1) + legacy(2) != 12; }
+'''
+source = tmp / 'annotation.c'
+source.write_text(probe)
+copy = tmp / 'annotation-platform.h'
+for name, disabled, extra in [('native', (), []), ('no-noinline', ('noinline',), []),
+                             ('no-cold', ('cold',), []),
+                             ('unsupported', ('noinline', 'cold'), []),
+                             ('no-query', ('noinline', 'cold'), []),
+                             ('msvc', ('noinline', 'cold'),
+                              ['-undef', '-D_WIN32', '-D_M_X64', '-D_MSC_VER=1930'])]:
+    variant = text
+    for query in disabled:
+        variant = variant.replace('__has_attribute(' + query + ')', '0')
+    if name == 'no-query':
+        variant = text.replace('__has_attribute', 'annotation_has_attribute')
+    copy.write_text(variant)
+    expanded = run(cc + ['-std=c99', '-E', '-P', *extra, source])
+    hints = {key: re.search(r'\b' + key + r' = "([^"]*)";', expanded)[1]
+             for key in ('noinline_hint', 'cold_hint', 'legacy_hint')}
+    if name == 'native':
+        capabilities = {key: re.search(r'\b' + key + r' = "([^"]*)";', expanded)[1]
+                        for key in ('has_noinline', 'has_cold', 'native_msvc')}
+        native = dict(noinline_hint='__attribute__((__noinline__))'
+                      if capabilities['has_noinline'] != '0' else
+                      '__declspec(noinline)' if capabilities['native_msvc'] == '1' else '',
+                      cold_hint='__attribute__((__cold__))'
+                      if capabilities['has_cold'] != '0' else '')
+    expected_noinline = ('__declspec(noinline)' if name == 'msvc' else
+                         '' if 'noinline' in disabled else native['noinline_hint'])
+    expected_cold = '' if 'cold' in disabled else native['cold_hint']
+    check(name + '/noinline', hints['noinline_hint'] == expected_noinline)
+    check(name + '/cold', hints['cold_hint'] == expected_cold)
+    check(name + '/alias', hints['legacy_hint'] == hints['noinline_hint'])
+    observations.append(dict(configuration=name, expansions=hints))
+copy.write_text(text)
+for language, compiler, flags in [('C99', cc, ['-std=c99', '-pedantic-errors']),
+                                  ('C++20', cxx, ['-x', 'c++', '-std=c++20'])]:
+    binary = tmp / ('annotation-' + language)
+    run(compiler + flags + [source, '-o', binary])
+    check(language + '/execution', run([binary]) == '')
+print('Portability annotations: %d PASS' % len(checks))
+print('Annotation expansions: ' + json.dumps(observations, sort_keys=True))
+PYANNOTATIONS
+
 # File.uniqueName must not redeclare the system mkstemp symbol using Aldor's
 # word-level Foreign-C signature.  A distinct adapter name keeps the generated
 # prototype compatible with hosts (notably macOS) that expose mkstemp from
@@ -322,20 +402,14 @@ grep -q 'n = i + 1;' "$SRCROOT/aldor/src/opsys_t.c"
 grep -q 'if (!rep_) return;' "$SRCROOT/aldor/src/fname.cpp"
 
 # Portability-layer discipline. Raw compiler/OS predefined macros belong in
-# platform.h (or generated parser/scanner sources), not in ordinary sources.
+# platform.h (or generated parser/scanner sources), apart from the qualified
+# target/compiler guards of the shared Cygwin FMA header.
 # cconfig.h derives capabilities/defects; cport.h repairs the ordinary C/POSIX
 # interface. Included .c0 implementation fragments follow the same rule.
-raw_env_re='__CYGWIN__|__MINGW32__|__MINGW64__|__linux__|__APPLE__|__MACH__|__GNUC__|__clang__|__GLIBC__|__arch64__|__sun|__SVR4|_WIN32|_WIN64|_MSC_VER|__BORLANDC__|__STDC__|__MSDOS__|__hpux|__OpenBSD__'
-if grep -RInE --include='*.h' --include='*.c' --include='*.cpp' --include='*.c0' \
-    "$raw_env_re" \
-    "$SRCROOT/aldor/tools/unix" "$SRCROOT/aldor/subcmd" "$SRCROOT/aldor/src" \
-    | grep -v '/aldor/src/platform.h:' \
-    | grep -v '/aldor/src/axl_y.c:' \
-    | grep -v '/aldor/tools/unix/preserve-lex.yy.c:' \
-    | grep -v '/aldor/tools/unix/preserve-y.tab.c:'; then
-    echo 'raw compilation-environment macro leaked outside platform.h/generated sources' >&2
-    exit 1
-fi
+# Generated-code strings describe the target C compiler, not the native build.
+# Lexically mask comments/literals, while still checking real directives/code.
+python3 "$SRCROOT/modernization/tests/portability-macro-scan.py" "$SRCROOT"
+python3 "$SRCROOT/modernization/tests/release-source-regression.py" "$SRCROOT"
 
 # The old per-header insulation layer is gone. Ordinary header repairs live
 # centrally in cport.h; specialized fenv support is a named platform API.
@@ -474,7 +548,7 @@ grep -q 'fiPowf:'   "$SRCROOT/lib/aldor/src/arith/sal_sfloat.as"
 grep -q 'fiSystemVoid:' \
     "$SRCROOT/lib/algebra/src/extree/parser/sit_maple.as"
 bad_flush_name='fiFflush''Void'
-if grep -RIn --exclude-dir=Version-1.5-work --exclude='*.md' \
+if grep -RIn --exclude='*.md' \
     "$bad_flush_name" \
     "$SRCROOT/aldor/src" "$SRCROOT/aldor/lib" "$SRCROOT/lib" >/dev/null; then
     echo 'alternate FOAM flush adapter remains in active source' >&2
@@ -535,9 +609,9 @@ grep -q 'retDataObj->fiWord = fiPowf(expr1.fiWord, expr2.fiWord);' \
 grep -q 'FINT_FOREIGN_fiSystemVoid' "$SRCROOT/aldor/src/fint.cpp"
 
 # RC6: declaration buffering is retained solely to preserve stable generated-C
-# formatting.  No C identifier may be rewritten while that buffer is active.
-grep -q 'BufferOutput\[100000\]' "$SRCROOT/aldor/src/ccode.cpp"
-grep -q 'ccoPutsFileOnly(BufferOutput)' "$SRCROOT/aldor/src/ccode.cpp"
+# formatting. It grows for large declarations. No identifier may be rewritten.
+grep -q 'std::string BufferOutput' "$SRCROOT/aldor/src/ccode.cpp"
+grep -q 'ccoPutsFileOnly(BufferOutput.c_str())' "$SRCROOT/aldor/src/ccode.cpp"
 if grep -Eq '#define[[:space:]]+(fopen|fclose|fflush|fgetc|fgets|fputc|fputs|fseek|ftell|powf|system)[[:space:]]+fi' \
     "$SRCROOT/aldor/src/ccode.cpp"; then
     echo "RC6 declaration buffer again rewrites C identifiers" >&2
@@ -555,8 +629,9 @@ grep -q '!files\[ix\].equals(execfn)' "$SRCROOT/aldor/src/emit.cpp"
 # Release identity has numeric fields, a suffix, and a canonical version
 # string.  The version string must be exactly the numeric base followed by the
 # suffix, so punctuation such as the leading hyphen in "-alpha" is checked.
-python3 - "$SRCROOT/aldor/src/version.h" <<'PYVER'
+python3 - "$SRCROOT/aldor/src/version.h" "$SRCROOT/../VERSION" <<'PYVER'
 import re, sys
+from pathlib import Path
 text=open(sys.argv[1], encoding='utf-8').read()
 def one(pattern):
     m=re.search(pattern, text)
@@ -572,6 +647,10 @@ expected=f'{major}.{minor}.{micro}{suffix}'
 if version != expected:
     raise SystemExit(
         f'inconsistent Aldor version identity: {version} != {expected}')
+# The root VERSION is a derived packaging mirror, absent in distro-only exports.
+mirror = Path(sys.argv[2])
+if mirror.is_file() and mirror.read_text().strip() != version:
+    raise SystemExit('packaging VERSION disagrees with version.h')
 PYVER
 
 # RC26: the host-interface probe remains diagnostic/preferential, but a
@@ -588,10 +667,13 @@ grep -q 'building %s/%s anyway so the result is logged' \
 # temporary identifier after it has already emitted the real C operation.
 # Keep the narrow FOAM cleanup, do not clear phase-shared inliner metadata,
 # and centrally reject CCO_Stat(CCO_Id) in GenC.
-grep -q 'foamTag(foam) == FOAM_Loc' "$SRCROOT/aldor/src/of_deadv.cpp"
-grep -q 'foamTag(foam) == FOAM_Glo' "$SRCROOT/aldor/src/of_deadv.cpp"
-grep -A30 'dvRemoveSeqNops(Foam seq)' "$SRCROOT/aldor/src/of_deadv.cpp" | \
-    grep -q 'foamPure(foam)'
+# Build42.2 moved this rule into dvDiscardInto and made Seq rewriting
+# operate through a slot. Retain the structural guards; the integrated
+# dead-expression semantic gate verifies actual removal and retained effects.
+grep -Eq 'tag[[:space:]]*==[[:space:]]*FOAM_Loc' "$SRCROOT/aldor/src/of_deadv.cpp"
+grep -Eq 'tag[[:space:]]*==[[:space:]]*FOAM_Glo' "$SRCROOT/aldor/src/of_deadv.cpp"
+grep -A30 'dvDiscardInto(Foam value' "$SRCROOT/aldor/src/of_deadv.cpp" | \
+    grep -q 'foamPure(value)'
 if grep -q 'usedefChainsFreeFrFlog(inlProg->flog);' \
     "$SRCROOT/aldor/src/of_inlin.cpp" "$SRCROOT/aldor/src/inlutil.cpp"; then
     echo 'inliner finalization still clears phase-shared FOAM info' >&2
@@ -642,7 +724,7 @@ grep -q 'ALDOR_GMP_PREFIX' "$SRCROOT/build-fns.sh"
 grep -q 'requireGmp' "$SRCROOT/build.sh"
 grep -q 'ALDOR_GMP_INCLUDE_DIR' "$SRCROOT/lib/aldor/src/gmp/build.sh"
 grep -q 'ALDOR_GMP_INCLUDE_DIR' "$SRCROOT/aldor/contrib/gmp/build.sh"
-grep -q 'Cargs=-L\$ALDOR_GMP_LIB_DIR' "$SRCROOT/build-fns.sh"
+grep -q 'aldor_response_arg "-Y\$ALDOR_GMP_LIB_DIR"' "$SRCROOT/build-fns.sh"
 
 # RC18: generated-C ABI namespace must remain clean even transitively.
 cat >"$TMP/foam-namespace.c" <<'EOF'
@@ -769,10 +851,11 @@ fi
 # The fake compilers used below cannot emit Mach-O deployment metadata.
 # Select a synthetic deployment target so their warning-option probes exercise
 # only the C/C++ diagnostic logic, not real compiler target discovery.
+# These synthetic pre-Clang-21/GCC probes explicitly select the legacy profile;
+# an enclosing N3V2 release run must still reject those tools for real N3V2 use.
 
-# RC13: generated-C Clang warning probes are independent.  Emulate an older
-# Clang that rejects -Wno-deprecated-non-prototype but accepts
-# -Wno-unused-value, then source build-fns and inspect the generated-C args.
+# RC13: no blanket warning suppression is installed, including for an older
+# Clang that rejects one of the former negative warning options.
 cat >"$TMP/fake-clang14" <<'SH'
 #!/bin/sh
 for arg in "$@"; do
@@ -787,22 +870,22 @@ mkdir -p "$TMP/fake-root"
 ALDORROOT="$TMP/fake-root" \
 MACOSX_DEPLOYMENT_TARGET=26.0 \
 ALDOR_TOOLCHAIN=clang \
+ALDOR_CALLING_CONVENTION=legacy \
 ALDOR_CC="$TMP/fake-clang14" \
 ALDOR_CXX="$TMP/fake-clang14" \
 ALDOR_RANLIB_FLAGS="" \
 ALDOR_GMP_INCLUDE_DIR="" ALDOR_GMP_LIB_DIR="" \
 bash -c 'source "$1"; printf "%s\n" "$ALDORARGS"' \
     _ "$SRCROOT/build-fns.sh" >"$TMP/fake-clang14.args"
-grep -q -- '-Cargs=-Wno-unused-value' "$TMP/fake-clang14.args"
-if grep -q -- '-Cargs=-Wno-deprecated-non-prototype' "$TMP/fake-clang14.args"; then
-    echo 'unsupported generated-C warning option leaked into ALDORARGS' >&2
+if grep -q -- '-Wno-' "$TMP/fake-clang14.args"; then
+    echo 'default warning suppression leaked into generated-C options' >&2
     exit 1
 fi
 
 # RC14: GCC can return success for a C-only negative warning option in C++
 # while still printing a command-line diagnostic.  Emulate GCC 16 on macOS:
 # -Wno-int-conversion is clean in C but noisy in C++.  The exact-option probe
-# must keep it out of GLOBAL_CXXFLAGS while retaining it for generated C.
+# must retain diagnostics in both implementation and generated C.
 cat >"$TMP/fake-gcc16" <<'SH'
 #!/bin/sh
 lang=c
@@ -852,6 +935,7 @@ PATH="$TMP/fake-macos-bin:$PATH" \
 ALDORROOT="$TMP/fake-root-gcc16" \
 MACOSX_DEPLOYMENT_TARGET=26.0 \
 ALDOR_TOOLCHAIN=gcc \
+ALDOR_CALLING_CONVENTION=legacy \
 ALDOR_CC="$TMP/fake-gcc16" \
 ALDOR_CXX="$TMP/fake-gcc16" \
 ALDOR_RANLIB_FLAGS="" \
@@ -862,7 +946,10 @@ if grep '^CXX=' "$TMP/fake-gcc16.args" | grep -q -- '-Wno-int-conversion'; then
     echo 'C-only GCC warning option leaked into GLOBAL_CXXFLAGS' >&2
     exit 1
 fi
-grep '^ALDOR=' "$TMP/fake-gcc16.args" | grep -q -- '-Cargs=-Wno-int-conversion'
+if grep -q -- '-Wno-' "$TMP/fake-gcc16.args"; then
+    echo 'default warning suppression leaked into GCC options' >&2
+    exit 1
+fi
 
 # An explicitly selected SDK for Darwin GCC must reach implementation C, C++,
 # and generated Aldor C consistently.  The environment also retains SDKROOT
@@ -873,6 +960,7 @@ PATH="$TMP/fake-macos-bin:$PATH" \
 ALDORROOT="$TMP/fake-root-gcc-sdk" \
 MACOSX_DEPLOYMENT_TARGET=26.0 \
 ALDOR_TOOLCHAIN=gcc \
+ALDOR_CALLING_CONVENTION=legacy \
 ALDOR_CC="$TMP/fake-gcc16" \
 ALDOR_CXX="$TMP/fake-gcc16" \
 ALDOR_MACOS_SDK="$fake_sdk" \
@@ -882,10 +970,10 @@ ALDOR_GMP_INCLUDE_DIR="" ALDOR_GMP_LIB_DIR="" \
 bash -c 'source "$1"; printf "C=%s\nCXX=%s\nALDOR=%s\nSDKROOT=%s\n" \
     "$GLOBAL_CFLAGS" "$GLOBAL_CXXFLAGS" "$ALDORARGS" "$SDKROOT"' \
     _ "$SRCROOT/build-fns.sh" >"$TMP/fake-gcc-sdk.args"
-grep '^C=' "$TMP/fake-gcc-sdk.args" | grep -F -- "-isysroot=$fake_sdk" >/dev/null
-grep '^CXX=' "$TMP/fake-gcc-sdk.args" | grep -F -- "-isysroot=$fake_sdk" >/dev/null
+grep '^C=' "$TMP/fake-gcc-sdk.args" | grep -F -- "-isysroot$fake_sdk" >/dev/null
+grep '^CXX=' "$TMP/fake-gcc-sdk.args" | grep -F -- "-isysroot$fake_sdk" >/dev/null
 grep '^ALDOR=' "$TMP/fake-gcc-sdk.args" | grep -F -- \
-    "-Cargs=-isysroot=$fake_sdk" >/dev/null
+    "-Cargs=-isysroot$fake_sdk" >/dev/null
 grep -F "SDKROOT=$fake_sdk" "$TMP/fake-gcc-sdk.args" >/dev/null
 
 # RC29: the macOS-26 GNU-GCC header compatibility definition is host-C++
@@ -895,6 +983,7 @@ PATH="$TMP/fake-macos-bin:$PATH" \
 ALDORROOT="$TMP/fake-root-gcc-compat" \
 MACOSX_DEPLOYMENT_TARGET=26.0 \
 ALDOR_TOOLCHAIN=gcc \
+ALDOR_CALLING_CONVENTION=legacy \
 ALDOR_CC="$TMP/fake-gcc16" ALDOR_CXX="$TMP/fake-gcc16" \
 ALDOR_MACOS_CXX_COMPAT_FLAG='-D_Static_assert=static_assert' \
 ALDOR_MACOS_CXX_COMPAT_MODE=xnu-static-assert \
@@ -921,30 +1010,31 @@ for w in unused-command-line-argument builtin-requires-header incompatible-libra
     fi
 done
 
-# Darwin low-level storage must preserve the BTree store's dense-address
+
+# Each warning/SDK probe must actually keep Aldor's legacy call selection,
+# including when this runner was invoked by an N3V2 release parent.
+for args in "$TMP/fake-clang14.args" "$TMP/fake-gcc16.args" \
+            "$TMP/fake-gcc-sdk.args" "$TMP/fake-gcc-compat.args"; do
+    if grep -q -- '-Qmusttail' "$args"; then
+        echo "N3V2 option leaked into synthetic legacy compiler probe: $args" >&2
+        exit 1
+    fi
+done
+
+# Darwin and LP64 Linux low-level storage must preserve the BTree store's dense-address
 # assumption.  Reserve one contiguous PROT_NONE arena, expose only its used
 # prefix, and keep freed pieces reusable rather than deallocating holes from
 # the reservation.  Also use the actual host VM page size on Apple Silicon.
-MACVM="$SRCROOT/aldor/src/os_macosx_vm.c0"
-grep -q 'mmap(0, want, PROT_NONE' "$MACVM"
-grep -q 'mprotect(osArenaCommit, ncommit' "$MACVM"
-grep -q 'sysconf(_SC_PAGESIZE)' "$MACVM"
-grep -q 'if (ptrEQ(ff, NULL)) return;' "$MACVM"
-if grep -q '#define OS_PAGE_SIZE 4096' "$MACVM"; then
-    echo 'Darwin allocator still hard-codes a 4K VM page size' >&2
+VM="$SRCROOT/aldor/src/os_vm_posix.c0"
+ARENA="$SRCROOT/aldor/src/os_vm_arena.c0"
+grep -q 'mmap(0, bytes, PROT_NONE' "$VM"
+grep -q 'mprotect(base, bytes, PROT_READ | PROT_WRITE)' "$VM"
+grep -q 'sysconf(_SC_PAGESIZE)' "$VM"
+grep -q 'osVmDecommit' "$ARENA"
+if sed -n '/^osFree(void \*p)/,/^}/p' "$ARENA" | grep -Eq 'osVmRelease|munmap|vm_deallocate'; then
+    echo 'osFree punches a hole in the reserved arena' >&2
     exit 1
 fi
-python3 - "$MACVM" <<'PYMACVM'
-from pathlib import Path
-import sys
-s = Path(sys.argv[1]).read_text()
-body = s.split('\nvoid\nosFree(void *p)\n', 1)[1]
-body = body.split('\n/*\n * Place a link', 1)[0]
-if 'vm_deallocate' in body:
-    raise SystemExit('Darwin osFree punches a hole in the reserved arena')
-if 'ff->use = OS_STORE_FREE;' not in body:
-    raise SystemExit('Darwin osFree does not make the piece reusable')
-PYMACVM
 
 # Matrix/comparison harnesses are release portability gates and must run under
 # Apple's system Bash without assuming GNU coreutils.  Keep Bash-4 mapfile

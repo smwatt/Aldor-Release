@@ -14,6 +14,7 @@
 ---- Copyright (C) 1990-2026 Stephen M. Watt.
 
 #include "foamlib.as"
+#include "foamcount.as"
 
 macro SI == SingleInteger;
 
@@ -54,13 +55,18 @@ PrimitiveArray(S: Type): with {
 	new(size: SI): % ==
 		per array(S)(0$SI pretend S, size::BSInt);
 	apply(a: %, i: SI): S ==
-		get(S)(rep a, (i-1)::BSInt);
+		get(S)(rep a, rtCountMachine(rtCountPrev(rtCount(i))));
 	set! (a: %, i: SI, val: S): S ==
-		set!(S)(rep a, (i-1)::BSInt, val);
+		set!(S)(rep a, rtCountMachine(rtCountPrev(rtCount(i))), val);
 
         new(size:SI, val:S):% == {
                 a := new size;
-                for i in 1..size repeat a.i := val;
+                i: RtCount := rtCountZero;
+                stop: RtCount := rtCount(if size > 0 then size else 0);
+                while rtCountLess(i,stop) repeat {
+                        i := rtCountNext(i);
+                        a(rtCountInteger(i)) := val;
+                }
                 a
         }
 
@@ -70,7 +76,13 @@ PrimitiveArray(S: Type): with {
         resize!(a: %, osz: SI, nsz: SI): % == {
                 nsz <= osz => a;
                 r := new nsz;
-                for i in 1..osz repeat r.i := a.i;
+                i: RtCount := rtCountZero;
+                stop: RtCount := rtCount(if osz > 0 then osz else 0);
+                while rtCountLess(i,stop) repeat {
+                        i := rtCountNext(i);
+                        j := rtCountInteger(i);
+                        r.j := a.j;
+                }
 		dispose! rep a;
                 r
         }

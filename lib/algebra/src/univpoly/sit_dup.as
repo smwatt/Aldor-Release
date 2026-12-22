@@ -14,23 +14,14 @@ macro {
 	ARR == PrimitiveArray;
 }
 
-#if ALDOC
-\thistype{DenseUnivariatePolynomial}
-\History{Manuel Bronstein}{5/8/94}{created}
-\History{Thom Mulders}{27/5/97}{added partial add!}
-\Usage{ import from \this~R\\ import from \this(R, x) }
-\Params{
-{\em R} & \altype{ExpressionType} & The coefficient domain\\
-        & \altype{ArithmeticType} &\\
-{\em x} & \altype{Symbol} & The variable name (optional)\\
-}
-\Descr{\this(R, x) implements dense univariate polynomials with coefficients
-in R.}
-\begin{exports}
-\category{\altype{UnivariatePolynomialAlgebra} R}\\
-\end{exports}
-#endif
 
+-- Historical documentation: DenseUnivariatePolynomial: Manuel Bronstein; 5/8/94; created.
+-- Historical documentation: DenseUnivariatePolynomial: Thom Mulders; 27/5/97; added
+-- partial add!.
++++: DenseUnivariatePolynomial(R, x) implements dense univariate polynomials with
++++: coefficients in R.
++++:
++++: $R$ denotes the coefficient domain. $x$ denotes the variable name (optional).
 DenseUnivariatePolynomial(R:Join(ArithmeticType, ExpressionType),
 	avar:Symbol == new()): UnivariatePolynomialAlgebra R == add {
 	macro Coeffs == ARR R;     -- sorted, lowest first

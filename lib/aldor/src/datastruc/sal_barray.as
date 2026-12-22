@@ -5,54 +5,26 @@
 --
 -- Copyright (c) Manuel Bronstein 2000
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli Â©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{PrimitiveMemoryBlock}
-\History{Manuel Bronstein}{24/5/2000}{created}
-\Usage{import from \this}
-\Descr{\this~provides packed arrays of bytes,
-$0$-indexed and without bound checking (the debug version
-of \salli provides bound--checking for primitive memory blocks).}
-\begin{exports}
-\category{\astype{PrimitiveArrayType} \astype{Byte}}\\
-\asexp{coerce}:
-& \% $\to$ \astype{BinaryReader} & conversion to a binary input stream\\
-\asexp{coerce}:
-& \% $\to$ \astype{BinaryWriter} & conversion to a binary output stream\\
-\end{exports}
-#endif
 
+-- Historical documentation: PrimitiveMemoryBlock: Manuel Bronstein; 24/5/2000; created.
++++: Packed byte arrays, $0$-indexed and without bounds checking in release builds.
++++: Debug builds check primitive-memory-block bounds.
 PrimitiveMemoryBlock: PrimitiveArrayType Byte with {
+	+++: Creates a binary reader with a fresh cursor at the beginning of the block. To read
+	+++: successive values, retain and reuse the reader rather than coercing the block for
+	+++: every read.
 	coerce: % -> BinaryReader;
+	+++: Creates a binary writer with a fresh cursor at the beginning of the block. Writes
+	+++: modify the underlying bytes. The block does not grow: provide enough space for all
+	+++: output, since writing does not protect against overwriting.
 	coerce: % -> BinaryWriter;
-#if ALDOC
-\aspage{coerce}
-\Usage{a::BinaryReader\\ a::BinaryWriter}
-\Signatures{
-\name: & \% $\to$ \astype{BinaryReader}\\
-\name: & \% $\to$ \astype{BinaryWriter}\\
-}
-\Params{ {\em a} & \% & a primitive memory block\\ }
-\Descr{a::T where T is an I/O stream type
-converts the block s to a binary reader or writer, allowing
-one to read data or write data to it.}
-\Remarks{When writing to a memory block, you must ensure that the block is
-large enough for all the data that will be written to it, since the
-block will not be extended and this function does not protect you against
-overwriting. When reading from or writing to a memory block, each coercion
-to a reader or writer resets the stream to the beginning of the block,
-and the block is not side--affected by the subsequent read or write operations,
-while the stream is side--affected.
-Thus, when reading several values from the same block, you must assign
-the reader to a variable and read the values from that variable.}
-\alseealso{\asfunc{String}{coerce}}.
-#endif
 } == PackedPrimitiveArray Byte add {
 	coerce(s:%):BinaryReader	== binaryReader getb! s;
 	coerce(s:%):BinaryWriter	== binaryWriter putb! s;

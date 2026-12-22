@@ -9,66 +9,30 @@
 
 macro SI == MachineInteger;
 
-#if ALDOC
-\thistype{ChineseRemaindering}
-\History{Laurent Bernardin}{17/8/95}{created}
-\History{Manuel Bronstein}{19/4/96}{
-Curried up combine function for caching the modular inversion.
-Added special signature for bigint/machine-int moduli pairs.}
-\Usage{import from \this R}
-\Params{
-{\em R} & \altype{EuclideanDomain} & an Euclidean Domain.\\
-}
-\Descr{\this~provides Garner's Chinese Remaindering Algorithm implemented
-over an arbitrary \altype{EuclideanDomain}.}
-\begin{exports}
-\alexp{combine}: & (R,R) $\to$ (R,R) $\to$ R &
-combine interpolated result with new modulus.\\
-\alexp{interpolate}: & (\altype{List} R,\altype{List} R) $\to$ R &
-interpolate given residues and moduli.\\
-\end{exports}
-\begin{exports}[if R has \altype{IntegerType} then]
-\alexp{combine}:
-& (R,\altype{MachineInteger}) $\to$ (R,\altype{MachineInteger}) $\to$ R &
-combine with new modulus.\\
-\end{exports}
-#endif
 
+-- Historical documentation: ChineseRemaindering: Laurent Bernardin; 17/8/95; created.
+-- Historical documentation: ChineseRemaindering: Manuel Bronstein; 19/4/96; Curried up
+-- combine function for caching the modular inversion. Added special signature for
+-- bigint/machine-int moduli pairs..
++++: ChineseRemaindering provides Garner's Chinese Remaindering Algorithm implemented
++++: over an arbitrary EuclideanDomain.
++++:
++++: $R$ denotes an Euclidean Domain.
 ChineseRemaindering(R:EuclideanDomain): with {
+	+++: For a product of primes $M$ and a new modulus $m$, returns the map taking
+	+++: residues $A,a$ to the unique $X∈ R/(mM)$ with $X=A\pmod M$ and
+	+++: $X=a\pmod m$.
 	combine:	(R,R) -> (R,R) -> R;
 	if R has IntegerType then {
+		+++: For a product of primes $M$ and machine-integer modulus $m$, returns the map
+		+++: taking residues $A,a$ to the unique $X∈ R/(mM)$ with $X=A\pmod M$ and
+		+++: $X=a\pmod m$.
 		combine: (R, SI) -> (R, SI) -> R;
 	}
-#if ALDOC
-\alpage{combine}
-\Usage{\name(M,m)\\ \name(M,m)(A,a)}
-\Signatures{
-\name: & (R,R) $\to$ (R,R) $\to$ R\\
-\name: & (R,\altype{MachineInteger}) $\to$ (R,\altype{MachineInteger}) $\to$ R\\
-}
-\Params{
-{\em M} & R & A product of primes.\\
-{\em m} & R & A new modulus.\\
-        & \altype{MachineInteger} & \\
-{\em A} & R & The interpolated value modulo {\em M}.\\
-{\em a} & R & The residue modulo {\em m}.\\
-        & \altype{MachineInteger} & \\
-}
-\Retval{
-Returns the unique $X$ in $R/(mM)$ such that
-$X = A \pmod M$ and $X = a \pmod m$.
-}
-#endif
+	+++: Returns the interpolated value from the residues and the corresponding moduli.
+	+++:
+	+++: $p$ denotes a list of residues. $m$ denotes a list of moduli.
 	interpolate:	(List R,List R)	->	R;
-#if ALDOC
-\alpage{interpolate}
-\Usage{\name(p,m)}
-\Signature{(\altype{List} R,\altype{List} R)}{R}
-\Params{ {\em p} & \altype{List} R & A list of residues.\\
-	 {\em m} & \altype{List} R & A list of moduli.}
-\Retval{Returns the interpolated value from the residues and the
-corresponding moduli.}
-#endif
 } == add {
 	local mustBalance?:Boolean	== R has IntegerType;
 	local maxhalf:SI		== shift(1, prev(4 * bytes$SI));

@@ -1,0 +1,25 @@
+{
+  "UnicodeData.txt": {
+    "url": "https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt",
+    "bytes": 2175362,
+    "sha256": "ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f",
+    "gzip_sha256": "daeb4dbe494e9b5be98d4ec4912680a6f1773eefbd4b44f1ab74a8160e567c7e"
+  },
+  "CompositionExclusions.txt": {
+    "url": "https://www.unicode.org/Public/16.0.0/ucd/CompositionExclusions.txt",
+    "bytes": 9007,
+    "sha256": "89e83cf9cc8bef6c1f8bf77e42cf6f0341dfa42e66261f4dbe9b492e7a23c8ee",
+    "gzip_sha256": "9236f24918f1e3051864494d25eb9df35f5c81c407bc73201c0c55d5fb3fa31d"
+  },
+  "NormalizationTest.txt": {
+    "url": "https://www.unicode.org/Public/16.0.0/ucd/NormalizationTest.txt",
+    "bytes": 2798671,
+    "sha256": "d811971453e7075e1ad56fb1b301eece5aa80757b81f6156e74a1bfb3ae5ceb1",
+    "gzip_sha256": "1fc776ff3a16e983efbc7d4ad8e87c378b953d9fe9d2bc8c6329981bb560ada3"
+  },
+  "LICENSE.txt": {
+    "url": "https://www.unicode.org/license.txt",
+    "bytes": 1995,
+    "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96"
+  }
+}

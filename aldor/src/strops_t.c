@@ -38,6 +38,36 @@ testString(void)
         String s, s1, s2, s3;
         int     n;
 
+        /* C99 measurement must use the same formatter as emission. The old
+         * vxprintf estimate allocated only the "too wide" marker, then let
+         * vsprintf overwrite it with thousands of actual digits. */
+        s0 = strPrintf("%.2000f", 1.25);
+        if (strlen(s0) != 2002 || strncmp(s0, "1.25", 4))
+                bug("large precision string formatting");
+        for (n = 4; n < 2002; ++n)
+                if (s0[n] != '0')
+                        bug("large precision digits");
+        strFree(s0);
+        s0 = strPrintf("%100001d", 42);
+        if (strlen(s0) != 100001 || strcmp(s0 + 99999, "42"))
+                bug("large width string formatting");
+        strFree(s0);
+
+        {
+                char expected[512];
+                int  length = snprintf(expected, sizeof expected, "%f", 1e300);
+                s0 = testStrVPrintf("%f", 1e300);
+                if (length < 256 || strlen(s0) != (size_t) length ||
+                    strcmp(s0, expected))
+                        bug("large float buffered formatting");
+                strFree(s0);
+        }
+
+        s0 = testStrVPrintf("100%% complete");
+        if (strcmp(s0, "100% complete"))
+                bug("literal percent buffered formatting");
+        strFree(s0);
+
         s1 = "Pre";  s2 = "Prefix";  s3 = "Postfix";
         printf("strIsPrefix:\n");
         s = strIsPrefix(s1, s2);

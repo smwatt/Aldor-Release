@@ -34,6 +34,158 @@
  */
 
 # include "axlobs.h"
+# include "foamop.h"
+# include "optfoam.h"
+# include "foamscalarsem.h"
+# define FOAM_BOX_NO_LEGACY_TYPE_ALIAS 1
+# include "foam_box.h"
+# undef FOAM_BOX_NO_LEGACY_TYPE_ALIAS
+
+bool
+foamRepresentationParameter(unsigned op, const aldor::scalar::Target &target,
+                            AInt &out)
+{
+        FoamBoxParameters parameters;
+        if (!foamRepresentationQuery(op) ||
+            target.wordWidth != FOAM_BOX_CARRIER_BITS ||
+            target.sintWidth != target.wordWidth ||
+            !foamBoxParameters(target.boxWidth, target.boxRepresentation,
+                               &parameters))
+                return false;
+        out = op == FOAM_BVal_SFixBits ? parameters.sfixBits
+                                       : parameters.sfloBits;
+        return true;
+}
+
+bool
+foamBoxProfileSupported(unsigned profile, const aldor::scalar::Target &target)
+{
+        if (!profile)
+                return true;
+        AInt ignored;
+        return profile == target.boxRepresentation &&
+               foamRepresentationParameter(FOAM_BVal_SFixBits, target, ignored);
+}
+
+unsigned
+foamNativeBoxProfile()
+{
+        return FOAM_BOX_REP;
+}
+
+static unsigned
+foamMergeBoxProfile(unsigned a, unsigned b)
+{
+        if (a && b && a != b)
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "conflicting FOAM Box representation profiles");
+        return a ? a : b;
+}
+
+unsigned
+foamBoxProfile(Foam foam)
+{
+        if (!foam)
+                return 0;
+        unsigned profile =
+                foamTag(foam) == FOAM_Prog ? foamProgBoxProfile(foam) : 0;
+        foamIter(foam, arg, {
+                profile = foamMergeBoxProfile(profile, foamBoxProfile(*arg));
+        });
+        return profile;
+}
+
+static unsigned
+foamQueryBoxProfile(Foam foam, const aldor::scalar::Target &target)
+{
+        if (!foam)
+                return 0;
+        AInt ignored;
+        if (foamTag(foam) == FOAM_BCall &&
+            foamRepresentationParameter(foam->foamBCall.op, target, ignored))
+                return target.boxRepresentation;
+        if (foamTag(foam) == FOAM_BVal &&
+            foamRepresentationParameter(foam->foamBVal.builtinTag, target,
+                                        ignored))
+                return target.boxRepresentation;
+        unsigned profile = 0;
+        foamIter(foam, arg, {
+                profile = foamMergeBoxProfile(
+                        profile, foamQueryBoxProfile(*arg, target));
+        });
+        return profile;
+}
+
+static void
+foamStampBoxProfile(Foam foam, unsigned profile)
+{
+        if (!foam || !profile)
+                return;
+        if (foamTag(foam) == FOAM_Prog)
+                foam->foamProg.infoBits |= profile << IB_BOX_PROFILE_SHIFT;
+        foamIter(foam, arg, { foamStampBoxProfile(*arg, profile); });
+}
+
+unsigned
+foamRequireBoxProfile(Foam foam, unsigned inherited)
+{
+        auto     target = optScalarTarget();
+        unsigned profile = foamMergeBoxProfile(inherited, foamBoxProfile(foam));
+        profile =
+                foamMergeBoxProfile(profile, foamQueryBoxProfile(foam, target));
+        if (!foamBoxProfileSupported(profile, target))
+                comsgFatal(
+                        NULL, ALDOR_E_ExplicitMsg,
+                        "FOAM Box representation profile does not match selected target");
+        // Mark the whole unit before folding or moving constants. Each surviving
+        // procedure retains the requirement even if its original query vanishes.
+        foamStampBoxProfile(foam, profile);
+        return profile;
+}
+
+#include <vector>
+
+Foam
+foamDataEntryCapture(Foam prog)
+{
+        Foam body = prog->foamProg.body;
+        if (foamTag(body) != FOAM_Seq || !foamArgc(body))
+                return NULL;
+        Foam first = body->foamSeq.argv[0];
+        if (foamTag(first) != FOAM_Set ||
+            foamTag(first->foamSet.lhs) != FOAM_Loc ||
+            !foamIsBCallOf(first->foamSet.rhs, FOAM_BVal_DataBufferCapture))
+                return NULL;
+        Foam mode = first->foamSet.rhs->foamBCall.argv[0];
+        if (foamTag(mode) != FOAM_Par || mode->foamPar.index != 0)
+                return NULL;
+        return first;
+}
+
+bool
+foamBuiltinForTarget(const std::string &name, FoamOp &out)
+{
+        if (foamBuiltinOpFromName(name, out))
+                return true;
+        auto        target = optScalarTarget();
+        std::string spelling = name;
+        for (const char *alias : {"IntW", "NatW", "FloW"}) {
+                auto pos = spelling.find(alias);
+                if (pos == std::string::npos)
+                        continue;
+                unsigned width =
+                        alias[0] == 'F' ? target.floatWidth : target.wordWidth;
+                if (!width)
+                        return false;
+                do {
+                        spelling.replace(pos, 4,
+                                         std::string(alias, 3) +
+                                                 std::to_string(width));
+                        pos = spelling.find(alias, pos + 3);
+                } while (pos != std::string::npos);
+        }
+        return spelling != name && foamBuiltinOpFromName(spelling, out);
+}
 
 #define  FOAM_NARY      (-1)    /* Identifies tags with N-ary data argument. */
 
@@ -55,6 +207,276 @@ bool    foamSposDebug           = false;
  *
  ****************************************************************************/
 
+// Scalar selectors never enter the shared legacy builtin symbol namespace.
+#include "foamop.h"
+
+static void
+foamValidateNonAssoc(Foam foam)
+{
+        if (foamTag(foam) == FOAM_NonAssoc &&
+            (foamArgc(foam) != 1 || !foamArgv(foam)[0].code))
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "NonAssoc requires exactly one expression operand");
+}
+Foam
+foamSkipNonAssoc(Foam foam)
+{
+        while (foamTag(foam) == FOAM_NonAssoc) {
+                foamValidateNonAssoc(foam);
+                foam = foam->foamNonAssoc.expr;
+        }
+        return foam;
+}
+bool
+foamHasNonAssoc(Foam foam)
+{
+        if (foamTag(foam) == FOAM_NonAssoc) {
+                foamValidateNonAssoc(foam);
+                return true;
+        }
+        bool found=false;
+        foamIter(foam, arg, if (!found) found = foamHasNonAssoc(*arg));
+        return found;
+}
+
+bool
+foamIsNewBuiltin(Foam foam)
+{
+        return foamTag(foam) == FOAM_BCall &&
+               (foamArgc(foam) < 1 || foam->foamBCall.op < FOAM_BVAL_START ||
+                foam->foamBCall.op >= FOAM_BVAL_LIMIT);
+}
+static void foamValidateHistoricalScalar(Foam);
+// Old tags are wire/input compatibility only. Resolve BitsOp after its
+// enclosing declarations are available, including separately loaded bodies.
+Foam
+foamNormalizeBuiltins(Foam foam, Foam formats, Foam prog)
+{
+        if (foamTag(foam) == FOAM_Unit)
+                formats = foamUnitFormats(foam);
+        if (foamTag(foam) == FOAM_Prog)
+                prog = foam;
+        foamIter(foam, arg, *arg = foamNormalizeBuiltins(*arg, formats, prog));
+        // Validate the physical tuple before an optimizer can replace the call
+        // with Values. Backend-only validation is too late after constant folding.
+        if (foamTag(foam) == FOAM_MFmt && formats) {
+                Foam call = foamSkipNonAssoc(foam->foamMFmt.value);
+                if (foamIsNewBuiltin(call)) {
+                        foamBuiltinValidate(call);
+                        FoamOpInfo info{};
+                        foamOpInfo(unsigned(call->foamBCall.op), info);
+                        int format = foam->foamMFmt.format;
+                        if (info.resultCount() < 2 || format <= 0 ||
+                            format >= foamArgc(formats))
+                                comsgFatal(
+                                        NULL, ALDOR_E_ExplicitMsg,
+                                        "scalar operation result format mismatch");
+                        Foam decls = formats->foamDFmt.argv[format];
+                        if (foamDDeclArgc(decls) != int(info.resultCount()))
+                                comsgFatal(
+                                        NULL, ALDOR_E_ExplicitMsg,
+                                        "scalar operation result format mismatch");
+                        for (unsigned i = 0; i < info.resultCount(); ++i)
+                                if (decls->foamDDecl.argv[i]->foamDecl.type !=
+                                    info.result(i).type)
+                                        comsgFatal(
+                                                NULL, ALDOR_E_ExplicitMsg,
+                                                "scalar operation result format mismatch");
+                }
+        }
+        if (foamTag(foam) == FOAM_ScalarOp) {
+                foamValidateHistoricalScalar(foam);
+                foam->hdr.tag = FOAM_BCall;
+        }
+        if (foamTag(foam) != FOAM_BitsOp)
+                return foam;
+        int argc = foamArgc(foam);
+        if (argc < 3)
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "unsupported BitsOp signature");
+        AInt    op = foamArgv(foam)[1].data;
+        FoamTag result = FoamTag(foamArgv(foam)[0].data);
+        Foam    a = foamArgv(foam)[2].code;
+        auto    operandType = [&](Foam arg) {
+                int tag = foamTag(foamSkipNonAssoc(arg));
+                if ((!prog &&
+                     (tag == FOAM_Loc || tag == FOAM_Par || tag == FOAM_Lex)) ||
+                    (!formats &&
+                     (tag == FOAM_Glo || tag == FOAM_Lex || tag == FOAM_Const)))
+                        comsgFatal(
+                                NULL, ALDOR_E_ExplicitMsg,
+                                "BitsOp normalization requires declaration context");
+                return foamExprType(arg, prog, formats, NULL, NULL, NULL);
+        };
+        FoamTag  input = operandType(a);
+        unsigned sw = foamFixedBitWidth(input), dw = foamFixedBitWidth(result);
+        bool binary=op<=FOAM_BITS_XOR || op==FOAM_BITS_EQ;
+        if (!sw || !dw || op < 0 || op > FOAM_BITS_ZEXT ||
+            argc != (binary ? 4 : 3) || (op == FOAM_BITS_EQ && dw != 1) ||
+            (op <= FOAM_BITS_NOT && sw != dw))
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "unsupported BitsOp signature");
+        unsigned sl = 0, dl = 0;
+        while ((1u << sl) != sw)
+                ++sl;
+        while ((1u << dl) != dw)
+                ++dl;
+        FoamTag bitsIn = FoamTag(FOAM_Bits1 + sl),
+                bitsOut = FoamTag(FOAM_Bits1 + dl);
+        if (input != bitsIn)
+                a = foamNewCast(bitsIn, a);
+        Foam resultExpr;
+        if (op >= FOAM_BITS_SEXT && sw >= dw) {
+                // Extension followed by truncation is low-bit transport;
+                // equal-width extension preserves the exact source bits.
+                resultExpr = sw == dw ? a : foamNewCast(bitsOut, a);
+        }
+        else {
+                FoamOp   selector;
+                unsigned operationNumber;
+                if (op >= FOAM_BITS_SEXT)
+                        operationNumber = (op == FOAM_BITS_SEXT ? 2 : 10) + sl;
+                else
+                        operationNumber = op == FOAM_BITS_NOT ? 0
+                                          : op == FOAM_BITS_EQ
+                                                  ? 17
+                                                  : unsigned(op) + 1;
+                foamOpEncode(op >= FOAM_BITS_SEXT ? 8 : 1,
+                             op >= FOAM_BITS_SEXT ? dl : sl, 0, operationNumber,
+                             selector);
+                FoamOpInfo info{};
+                if (!foamOpInfo(selector, info))
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "unsupported BitsOp selector");
+                resultExpr = foamNewEmpty(FOAM_BCall, binary ? 3 : 2);
+                resultExpr->foamBCall.op = selector;
+                resultExpr->foamBCall.argv[0] = a;
+                if (binary) {
+                        Foam    b = foamArgv(foam)[3].code;
+                        FoamTag bt = operandType(b);
+                        if (foamFixedBitWidth(bt) != int(sw))
+                                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                           "unsupported BitsOp operand widths");
+                        resultExpr->foamBCall.argv[1] =
+                                bt == bitsIn ? b : foamNewCast(bitsIn, b);
+                }
+        }
+        if (result != bitsOut)
+                resultExpr = foamNewCast(result, resultExpr);
+        foamPos(resultExpr) = foamPos(foam);
+        foamSyme(resultExpr) = foamSyme(foam);
+        resultExpr->hdr.defnId = foam->hdr.defnId;
+        // Children were transferred; release only the compatibility node.
+        foamFreeNode(foam);
+        return resultExpr;
+}
+static void
+foamValidateHistoricalScalar(Foam foam)
+{
+        FoamOpInfo info{};
+        if (foamArgc(foam) < 1 || foamArgv(foam)[0].data < 2048 ||
+            foamArgv(foam)[0].data > 65535 ||
+            !foamOpInfo(unsigned(foamArgv(foam)[0].data), info) ||
+            foamArgc(foam) != int(info.argumentCount() + 1))
+                comsgFatal(
+                        NULL, ALDOR_E_ExplicitMsg,
+                        "invalid or unregistered scalar operation/signature");
+}
+void
+foamBuiltinValidate(Foam foam)
+{
+        if (foamIsNewBuiltin(foam)) {
+                foamValidateHistoricalScalar(foam);
+                FoamOpInfo info{};
+                foamOpInfo(foam->foamBCall.op, info);
+                if (info.orthogonal && info.orthogonal->chain.identified &&
+                    foamTag(foam->foamBCall.argv[info.argumentCount() - 2]) !=
+                            FOAM_Bits32)
+                        comsgFatal(
+                                NULL, ALDOR_E_ExplicitMsg,
+                                "chain identity must be a nonnegative Bits32 literal");
+        }
+}
+// Optimizers must not infer purity/totality or a scalar result from NOp.
+// These queries validate identity/arity and use the existing signature registry.
+bool
+foamBuiltinMustEvaluate(Foam foam)
+{
+        foamValidateNonAssoc(foam);
+        foamBuiltinValidate(foam);
+        FoamOpInfo info{};
+        if (!foamIsNewBuiltin(foam) ||
+            !foamOpInfo(unsigned(foamArgv(foam)[0].data), info))
+                return true;
+        if (info.hasSideEffects() ||
+            info.exceptions() != FoamOpException::CannotRaise)
+                return true;
+        for (auto b : {FoamOpBackend::C99, FoamOpBackend::Interpreter,
+                       FoamOpBackend::CommonLisp, FoamOpBackend::Scheme})
+                if (!foamOpExecutable(info.support(b)))
+                        return true;
+        return false;
+}
+FoamTag
+foamBuiltinResultType(Foam foam)
+{
+        foamValidateNonAssoc(foam);
+        foamBuiltinValidate(foam);
+        FoamOpInfo info{};
+        if (foamTag(foam) != FOAM_BCall ||
+            !foamOpInfo(unsigned(foamArgv(foam)[0].data), info))
+                return FOAM_NOp;
+        return info.resultCount() == 1 ? info.result(0).type : FOAM_NOp;
+}
+bool
+foamHasNewBuiltins(Foam foam)
+{
+        if (foamIsNewBuiltin(foam))
+                return true;
+        bool found=false;
+        foamIter(foam, arg, if (!found) found = foamHasNewBuiltins(*arg));
+        return found;
+}
+// Internal SSA merge nodes have no runtime operation contract.
+void
+foamRejectInternalExecution(Foam foam)
+{
+        if (foamTag(foam) == FOAM_BCall &&
+            foam->foamBCall.op == FOAM_BVal_ssaPhi)
+                comsgFatal(
+                        NULL, ALDOR_E_ExplicitMsg,
+                        "optimizer-only builtin ssaPhi reached execution backend");
+        foamIter(foam, arg, foamRejectInternalExecution(*arg));
+}
+
+void
+foamRejectBuiltinExecution(Foam foam, const char *backend)
+{
+        if (foamIsNewBuiltin(foam)) {
+                foamBuiltinValidate(foam);
+                FoamOpInfo info{};
+                foamOpInfo(unsigned(foamArgv(foam)[0].data), info);
+                FoamOpBackend target = std::string(backend) == "CommonLisp"
+                                               ? FoamOpBackend::CommonLisp
+                                       : std::string(backend) == "Scheme"
+                                               ? FoamOpBackend::Scheme
+                                       : std::string(backend) == "interpreter"
+                                               ? FoamOpBackend::Interpreter
+                                               : FoamOpBackend::C99;
+                if ((std::string(backend) != "C99" &&
+                     std::string(backend) != "CommonLisp" &&
+                     std::string(backend) != "Scheme" &&
+                     std::string(backend) != "interpreter") ||
+                    !foamOpExecutable(info.support(target)))
+                        comsgFatal(
+                                NULL, ALDOR_E_ExplicitMsg,
+                                strPrintf(
+                                        "unsupported scalar operation %s in %s backend",
+                                        info.name(), backend));
+        }
+        foamIter(foam, arg, foamRejectBuiltinExecution(*arg, backend));
+}
+
 SrcPos          foamDefaultPosition;
 static bool     foamIsInit = false;
 
@@ -62,6 +484,32 @@ static bool     foamIsInit = false;
  * Note: This implementation shares the foamTagVal field of symCoInfo so foam
  * instructions, builtins and protocols must not have overlapping names.
  */
+/* Builtin values and historical-only metadata retain family-zero guards. */
+static void
+foamRequireLegacyOp(AInt op)
+{
+        if (op < FOAM_BVAL_START || op >= FOAM_BVAL_LIMIT)
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           strPrintf("unsupported FOAM operation selector %ld",
+                                     (long) op));
+}
+
+static void
+foamRequireDDeclUsage(AInt usage)
+{
+        if (usage < 0 || usage >= FOAM_DDECL_LIMIT)
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           strPrintf("invalid FOAM declaration usage %ld",
+                                     (long) usage));
+}
+
+struct foamBVal_info &
+foamLegacyBuiltinInfo(AInt selector)
+{
+        foamRequireLegacyOp(selector);
+        return foamBValInfoTable[selector - FOAM_BVAL_START];
+}
+
 void
 foamInit(void)
 {
@@ -70,7 +518,8 @@ foamInit(void)
 
         foamDefaultPosition = SrcPos::none;
 
-        for (i = FOAM_START; i < FOAM_LIMIT; i++) {
+        for (i = FOAM_START; i < FOAM_TAG_LIMIT; i++) {
+                if (i == FOAM_LIMIT) continue; /* reserved unset sentinel, not a public operator */
                 sym = Symbol::internConst(foamInfo(i).str);
 #if EDIT_1_0_n2_07
                 if (symCoInfo(sym) == NULL) symCoInfoInit(sym);
@@ -79,7 +528,7 @@ foamInit(void)
 #endif
 
                 foamInfo(i).sxsym          = sxiFrSymbol(sym);
-                symCoInfo(sym)->foamTagVal = (FoamTag) i;
+                symCoInfo(sym)->foamTagVal = i;
         }
         for (i = FOAM_BVAL_START; i < FOAM_BVAL_LIMIT; i++) {
                 sym = Symbol::internConst(foamBValInfo(i).str);
@@ -90,7 +539,7 @@ foamInit(void)
 #endif
 
                 foamBValInfo(i).sxsym      = sxiFrSymbol(sym);
-                symCoInfo(sym)->foamTagVal = (FoamTag) i;
+                symCoInfo(sym)->foamTagVal = i;
         }
         for (i = FOAM_PROTO_START; i < FOAM_PROTO_LIMIT; i++) {
                 sym = Symbol::internConst(foamProtoInfo(i).str);
@@ -101,7 +550,7 @@ foamInit(void)
 #endif
 
                 foamProtoInfo(i).sxsym      = sxiFrSymbol(sym);
-                symCoInfo(sym)->foamTagVal = (FoamTag) i;
+                symCoInfo(sym)->foamTagVal = i;
         }
         for (i = 0; i < FOAM_DDECL_LIMIT; i++) {
                 sym = Symbol::internConst(foamDDeclInfo(i).str);
@@ -112,9 +561,29 @@ foamInit(void)
 #endif
 
                 foamDDeclInfo(i).sxsym  = sxiFrSymbol(sym);
-                symCoInfo(sym)->foamTagVal = (FoamTag) i;
+                symCoInfo(sym)->foamTagVal = i;
         }
         foamIsInit = true;
+}
+
+bool
+foamNeedsScalarAwarePasses(Foam foam)
+{
+        if (foamIsFixedBitType(foamTag(foam)) || foamTag(foam) == FOAM_Box)
+                return true;
+        String af = foamInfo(foamTag(foam)).argf;
+        for (int i = 0, fi = 0; i < foamArgc(foam); ++i, ++fi) {
+                if (af[fi] == '*')
+                        --fi;
+                if (af[fi] == 't' &&
+                    (foamIsFixedBitType(foamArgv(foam)[i].data) ||
+                     foamArgv(foam)[i].data == FOAM_Box))
+                        return true;
+                if (af[fi] == 'C' &&
+                    foamNeedsScalarAwarePasses(foamArgv(foam)[i].code))
+                        return true;
+        }
+        return false;
 }
 
 Foam
@@ -132,6 +601,9 @@ foamNewAlloc(FoamTag tag, Length argsize)
         foam->foamGen.hdr.argc          = 0;
         foam->foamGen.hdr.mark          = FOAM_UNMARKED;
         foam->foamGen.hdr.dvMark        = 0;
+        foamPure(foam)                  = false;
+        foamFixed(foam)                 = false;
+        foamLazy(foam)                  = false;
         foam->foamGen.hdr.pos           = SrcPos::none;
         foam->foamGen.hdr.syme          = NULL;
         foam->foamGen.hdr.defnId        = -1;
@@ -222,6 +694,9 @@ foamCopyNode(Foam foam)
 
         foamPos(newFoam)  = foamPos(foam);
         foamSyme(newFoam) = foamSyme(foam);
+        foamPure(newFoam) = foamPure(foam);
+        foamFixed(newFoam) = foamFixed(foam);
+        foamLazy(newFoam) = foamLazy(foam);
 
         /* if (!otIsVar(foam)) */
         if (foamTag(foam) != FOAM_Loc &&
@@ -470,6 +945,87 @@ foamDefPrintDb(Foam foam, int defNo)
         return foamPrintDb(defs->foamDDef.argv[defNo]);
 }
 
+static void
+foamValidateProgLabelBody(Foam foam, int nLabels,
+                          std::vector<unsigned char> &defined,
+                          std::vector<unsigned char> &referenced)
+{
+        if (foamTag(foam) == FOAM_Prog) {
+                (void) foamValidateProgLabels(foam);
+                return;
+        }
+
+        AInt label = -1;
+        bool isDefinition = false;
+        bool hasLabel = false;
+        if (foamTag(foam) == FOAM_Label) {
+                label = foam->foamLabel.label;
+                isDefinition = true;
+                hasLabel = true;
+        }
+        else if (foamTag(foam) == FOAM_If) {
+                label = foam->foamIf.label;
+                hasLabel = true;
+        }
+        else if (foamTag(foam) == FOAM_Goto) {
+                label = foam->foamGoto.label;
+                hasLabel = true;
+        }
+
+        if (hasLabel) {
+                if (label < 0 || label >= nLabels)
+                        comsgFatal(
+                                NULL, ALDOR_E_ExplicitMsg,
+                                strPrintf(
+                                        "invalid FOAM label %d: declared label range is [0, %d)",
+                                        (int) label, nLabels));
+                if (isDefinition)
+                        defined[(size_t) label] = 1;
+                else
+                        referenced[(size_t) label] = 1;
+        }
+
+        foamIter(foam, arg,
+                 foamValidateProgLabelBody(*arg, nLabels, defined, referenced));
+}
+
+static void
+foamValidateProgLabelTree(Foam foam)
+{
+        if (foamTag(foam) == FOAM_Prog) {
+                int nLabels = (int) foam->foamProg.nLabels;
+                if (nLabels < 0)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   strPrintf("invalid FOAM Prog label count %d",
+                                             nLabels));
+
+                std::vector<unsigned char> defined((size_t) nLabels, 0);
+                std::vector<unsigned char> referenced((size_t) nLabels, 0);
+                foamValidateProgLabelBody(foam->foamProg.body, nLabels, defined,
+                                          referenced);
+                for (int label = 0; label < nLabels; ++label)
+                        if (referenced[(size_t) label] &&
+                            !defined[(size_t) label])
+                                comsgFatal(
+                                        NULL, ALDOR_E_ExplicitMsg,
+                                        strPrintf(
+                                                "FOAM label reference %d has no definition (declared label range is [0, %d))",
+                                                label, nLabels));
+                return;
+        }
+
+        foamIter(foam, arg, foamValidateProgLabelTree(*arg));
+}
+
+bool
+foamValidateProgLabels(Foam foam)
+{
+        if (!foam)
+                return true;
+        foamValidateProgLabelTree(foam);
+        return true;
+}
+
 /* Foam Auditing */
 
 local bool      foamAuditExpr           (Foam foam);
@@ -567,6 +1123,8 @@ foamAudit(Foam foam)
 {
         foamAuditTypeChecking = false;
 
+        (void) foamValidateProgLabels(foam);
+
         return foamAudit0(foam);
 }
 
@@ -600,7 +1158,7 @@ foamAuditExpr(Foam foam)
         bool    result = true;
 
         assert(foam);
-        assert(foamTag(foam) <= FOAM_LIMIT);
+        assert(foamTag(foam) < FOAM_TAG_LIMIT);
         if (foamMark(foam) == FOAM_MARKED)
                 foamAuditBadSharing(foam);
         foamMark(foam) = FOAM_MARKED;
@@ -626,7 +1184,32 @@ foamAuditExpr(Foam foam)
                 break;
         }
 
+        if (foamTag(foam) == FOAM_BVal ||
+            (foamTag(foam) == FOAM_BCall && !foamIsNewBuiltin(foam))) {
+                AInt op = foamArgv(foam)[0].data;
+                foamRequireLegacyOp(op);
+        }
+        foamValidateNonAssoc(foam);
+        foamBuiltinValidate(foam);
         foamIter(foam, arg, foamAuditExpr(*arg));
+        if (foamIsNewBuiltin(foam)) {
+                FoamOpInfo info{};
+                foamOpInfo(unsigned(foamArgv(foam)[0].data), info);
+                for (unsigned i = 0; i < info.argumentCount(); ++i) {
+                        AInt    fmt;
+                        FoamTag actual =
+                                foamExprType(foamArgv(foam)[i + 1].code, faProg,
+                                             faFormats, NULL, NULL, &fmt);
+                        if (actual != info.argument(i).type)
+                                comsgFatal(
+                                        NULL, ALDOR_E_ExplicitMsg,
+                                        strPrintf(
+                                                "scalar operation %s operand %u: expected %s",
+                                                info.name(), i,
+                                                foamStr(info.argument(i)
+                                                                .type)));
+                }
+        }
 
         switch (foamTag(foam)) {
           case FOAM_Loc:
@@ -735,7 +1318,7 @@ foamAuditTypeCheck(Foam foam)
                 AInt    typeLhs, typeRhs, fmtLhs, fmtRhs;
 
                 lhs = foam->foamSet.lhs;
-                rhs = foam->foamSet.rhs;
+                rhs = foamSkipNonAssoc(foam->foamSet.rhs);
 
                 if (!foamIsRef(lhs) && foamTag(lhs) != FOAM_Values) {
                         faTypeCheckingFailure(foam, "lhs is not an l-value");
@@ -799,14 +1382,14 @@ foamAuditTypeCheck(Foam foam)
 
                 if (faProg->foamProg.retType == FOAM_NOp) {
 
-                        if (foamTag(foam->foamReturn.value) != FOAM_Values) {
+                        if (foamTag(foamSkipNonAssoc(foam->foamReturn.value)) != FOAM_Values) {
                                 faTypeCheckingFailure(foam,
                                         "Prog should return Values expr and a return without Values has been found");
                         return false;
                         }
 
                         return faTypeCheckingValues(foam,
-                                                    foam->foamReturn.value,
+                                                    foamSkipNonAssoc(foam->foamReturn.value),
                                                     faProg->foamProg.format);
                 }
 
@@ -956,17 +1539,21 @@ faTypeCheckingBCall(Foam foam)
 
         assert(foamTag(foam) == FOAM_BCall);
 
-        if (!foamAuditBCall) return true;
+        if (!foamAuditBCall || foamIsNewBuiltin(foam)) return true;
 
         op = (FoamBValTag) foam->foamBCall.op;
-        nargs = foamBValInfo(op).argCount;
+        if(op==FOAM_BVal_ssaPhi) return true;
+        FoamOpInfo info{};
+        if(!foamOpInfo(unsigned(foam->foamBCall.op),info)) return false;
+        nargs = info.argumentCount();
+        if(foamArgc(foam)!=nargs+1) return false;
 
         for (i = 0; i < nargs; i++) {
 
                 argType = foamExprType(foam->foamBCall.argv[i],
                                        faProg, faFormats, NULL, NULL, &fmt);
 
-                parType = foamBValInfo(op).argTypes[i];
+                parType = info.argument(i).type;
 
                 if (argType != parType) {
                         faTypeCheckingFailure(foam,
@@ -1073,6 +1660,7 @@ foamIsRef(Foam foam)
 bool
 foamIsData(Foam foam)
 {
+        if (foamIsFixedBitType(foamTag(foam))) return true;
         switch(foamTag(foam)) {
           case FOAM_Nil:
           case FOAM_Char:
@@ -1089,6 +1677,10 @@ foamIsData(Foam foam)
                 return true;
           case FOAM_Cast:
                 return foamIsData(foam->foamCast.expr);
+          case FOAM_NonAssoc:
+                  // An association boundary does not make immediate data
+                  // dynamic. Preserve the node when exporting/copying it.
+                  return foamIsData(foam->foamNonAssoc.expr);
           default:
                 return false;
         }
@@ -1127,6 +1719,16 @@ foamSymeList(Foam foam)
                 }
         }
 
+        Foam defs = foam->foamUnit.defs;
+        for (Length k = 0; k < foamArgc(defs); ++k) {
+                Foam value = defs->foamDDef.argv[k]->foamDef.rhs;
+                if (foamTag(value) != FOAM_Prog) continue;
+                Foam locals = value->foamProg.locals;
+                for (Length j = 0; j < foamDDeclArgc(locals); ++j) {
+                        Syme s = foamSyme(locals->foamDDecl.argv[j]);
+                        if (s && symeIsImport(s)) l = listCons<Syme>(s, l);
+                }
+        }
         return listNReverse<Syme>(l);
 }
 
@@ -1184,8 +1786,9 @@ foamRdSExpr(FILE *file, FileName *pfn, int *plno)
         Foam    foam;
 
         sx   = sxiRead(file, pfn, plno, sxNil, SXRW_MixedCase | SXRW_SrcPos);
-        foam = foamFrSExpr(sx);
+        foam = foamNormalizeBuiltins(foamFrSExpr(sx));
         sxiFree(sx);
+        (void) foamValidateProgLabels(foam);
 
         return foam;
 }
@@ -1198,6 +1801,7 @@ foamRdSExpr(FILE *file, FileName *pfn, int *plno)
 
 static  Foam    *fexFmtv;       /* DDecls for formats  */
 static  Length  fexFmtc;
+static bool fexBitsUnit;
 static  Foam    *fexGlov;       /* Decls for globals   */
 static  Length  fexGloc;
 static  Foam    *fexConstv;     /* Decls for constants */
@@ -1269,6 +1873,7 @@ foamToSExpr0(Foam foam)
 
         switch (foamTag(foam)) {
         case FOAM_Unit:
+                fexBitsUnit = foamNeedsScalarAwarePasses(foam);
                 fexFmtv   = foam->foamUnit.formats->foamDFmt.argv;
                 fexFmtc   = foamArgc(foam->foamUnit.formats);
                 fexGlov   = foamUnitGlobals(foam)->foamDDecl.argv;
@@ -1350,6 +1955,8 @@ foamToSExpr0(Foam foam)
         /*
          * Cons the subexpressions into a list.
          */
+        foamValidateNonAssoc(foam);
+        foamBuiltinValidate(foam);
         sx    = sxNil;
         foamSposDEBUG(
                 if (foamPos(foam) != SrcPos::none)
@@ -1372,6 +1979,7 @@ foamToSExpr0(Foam foam)
                 case 'w':
                 case 'i':
                         li = isDecl && argf[fi] == 'w'
+                            && !(fexBitsUnit && foamTag(foam) == FOAM_GDecl)
                             ? -1
                             : (long) foamArgv(foam)[si].data;
                         DO_DEBUG(li  = (long) foamArgv(foam)[si].data);
@@ -1390,12 +1998,22 @@ foamToSExpr0(Foam foam)
                         sxi = foamSExpr(foamArgv(foam)[si].data);
                         break;
                 case 'o':
+                        if (foamTag(foam) == FOAM_BCall &&
+                            foamIsNewBuiltin(foam)) {
+                                FoamOpInfo info{};
+                                foamOpInfo(unsigned(foamArgv(foam)[si].data),
+                                           info);
+                                sxi = sxiFrSymbol(Symbol::intern(info.name()));
+                                break;
+                        }
+                        foamRequireLegacyOp(foamArgv(foam)[si].data);
                         sxi = foamBValSExpr(foamArgv(foam)[si].data);
                         break;
                 case 'p':
                         sxi = foamProtoSExpr(foamArgv(foam)[si].data);
                         break;
                 case 'D':
+                        foamRequireDDeclUsage(foamArgv(foam)[si].data);
                         sxi = foamDDeclSExpr(foamArgv(foam)[si].data);
                         break;
                 case 's':
@@ -1446,7 +2064,8 @@ foamToSExpr(Foam foam)
 {
         if (!foamIsInit) foamInit();
         fexFmtc = fexGloc = fexConstc = fexParc = fexLocc = fexLexc = 0;
-        return foamToSExpr0(foam);
+        fexBitsUnit = false;
+        return foamToSExpr0(foamNormalizeBuiltins(foam));
 }
 
 #define croak(sx, msg)  comsgFatal(abNewNothing(sxiPos(sx)), msg)
@@ -1476,6 +2095,17 @@ foamFrSExpr(SExpr sx)
         argc = foamInfo(tag).argc;
         if (argc == FOAM_NARY) argc = sxiLength(sx) - 1; /* -1 For tag */
 
+        if (tag == FOAM_NonAssoc && sxiLength(sx) != 2)
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "NonAssoc requires exactly one expression operand");
+
+        // ScalarOp stores the selector in argument zero; Chain64 MulAdd and
+        // MulSub therefore need five slots for four value operands.
+        if (tag == FOAM_ScalarOp && (argc < 1 || argc > 5))
+                comsgFatal(
+                        NULL, ALDOR_E_ExplicitMsg,
+                        "invalid or unregistered scalar operation/signature");
+
         if (tag == FOAM_DFlo)
                 foam   = foamNewDFlo(0.0);
         else
@@ -1496,8 +2126,35 @@ foamFrSExpr(SExpr sx)
                 case 'h':
                 case 'w':
                 case 'i':
+                        if (tag == FOAM_ScalarOp && si == 0) {
+                                FoamOp selector;
+                                if (!sxiSymbolP(sxi) ||
+                                    !foamOpFromName(sxiToSymbol(sxi).string(),
+                                                    selector))
+                                        comsgFatal(
+                                                NULL, ALDOR_E_ExplicitMsg,
+                                                "unknown or unsupported scalar opcode name");
+                                foamArgv(foam)[si].data = selector;
+                                break;
+                        }
                         if (!sxiIntegerP(sxi)) croak(sxi, ALDOR_F_LoadNotInteger);
-                        foamArgv(foam)[si].data = sxiToInteger(sxi);
+                        if ((tag == FOAM_Word || tag == FOAM_SInt) && si == 0) {
+                                /* B41.2: bintSmall extracts tagged immediates; it
+                                 * cannot read arbitrary full-AInt literals. */
+                                MutString text = bintToString(sxiToTheBigInteger(sxi));
+                                char *end;
+                                errno = 0;
+                                if (tag == FOAM_SInt || text[0] == '-')
+                                        foamArgv(foam)[si].data =
+                                                strtol(text, &end, 10);
+                                else {
+                                        unsigned long word = strtoul(text, &end, 10);
+                                        foamArgv(foam)[si].data = word <= LONG_MAX ? (AInt)word : -1 - (AInt)~word;
+                                }
+                                if (errno == ERANGE || *end) croak(sxi, ALDOR_F_LoadNotInteger);
+                                strFree(text);
+                        }
+                        else foamArgv(foam)[si].data = sxiToInteger(sxi);
                         break;
                 case 't':
                 case 'o':
@@ -1505,11 +2162,30 @@ foamFrSExpr(SExpr sx)
                 case 'D':
                         if (!sxiSymbolP(sxi)) croak(sxi, ALDOR_F_LoadNotSymbol);
                         sym = sxiToSymbol(sxi);
+                        if (tag == FOAM_BCall && argf[fi] == 'o') {
+                                FoamOp selector;
+                                if (foamOpFromName(sym.string(), selector)) {
+                                        foamArgv(foam)[si].data = selector;
+                                        break;
+                                }
+                        }
 
                         if (!symCoInfo(sym) ||
                             (int) symCoInfo(sym)->foamTagVal ==
                                 (int) FOAM_BVAL_LIMIT)
                                 croak(sxi, ALDOR_F_LoadNotFoam);
+                        if (argf[fi] == 'o') {
+                                AInt op = symCoInfo(sym)->foamTagVal;
+                                foamRequireLegacyOp(op);
+                                if (sxiToSymbol(foamBValSExpr(op)) != sym)
+                                        croak(sxi, ALDOR_F_LoadNotFoam);
+                        }
+                        if (argf[fi] == 'D') {
+                                AInt usage = symCoInfo(sym)->foamTagVal;
+                                foamRequireDDeclUsage(usage);
+                                if (sxiToSymbol(foamDDeclSExpr(usage)) != sym)
+                                        croak(sxi, ALDOR_F_LoadNotFoam);
+                        }
                         foamArgv(foam)[si].data = symCoInfo(sym)->foamTagVal;
                         break;
                 case 's':
@@ -1537,7 +2213,11 @@ foamFrSExpr(SExpr sx)
                 }
         }
         foamPos(foam) = sxiPos(sx);
-        return foam;
+        foamCanonicalizeScalarLiteral(foam);
+        if(foamTag(foam)==FOAM_ScalarOp) foamValidateHistoricalScalar(foam);
+        foamValidateNonAssoc(foam);
+        foamBuiltinValidate(foam);
+        return foamTag(foam)==FOAM_Unit ? foamNormalizeBuiltins(foam) : foam;
 }
 
 /*****************************************************************************
@@ -1566,8 +2246,9 @@ foamFrString(MutString s)
         Buffer  buf;
 
         buf = Buffer::capture(s, stoSize(s));
-        foam = foamFrBuffer(buf);
+        foam = foamNormalizeBuiltins(foamFrBuffer(buf));
         buf.liberate();
+        (void) foamValidateProgLabels(foam);
 
         return foam;
 }
@@ -1577,6 +2258,18 @@ foamFrString(MutString s)
  * :: Byte code conversion to/from Buffer
  *
  *****************************************************************************/
+
+int
+foamWireDecode(int wire, int format)
+{
+        int tag = wire >= FOAM_WIRE_EXTENSION
+                          ? FOAM_Bits1 + wire - FOAM_WIRE_EXTENSION
+                          : wire - format * (FOAM_LIMIT - FOAM_VECTOR_START);
+        if (tag < 0 || tag >= FOAM_TAG_LIMIT || tag == FOAM_LIMIT)
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           strPrintf("unsupported FOAM wire tag %d", wire));
+        return tag;
+}
 
 #define  STD_FORMS      2       /* Number of standard formats.
                                  * I.e. all 4 or 2 or 1 bytes.
@@ -1590,10 +2283,10 @@ foamFrString(MutString s)
 #define FFO_ORIGIN      (FOAM_VECTOR_START)
 #define FFO_SPAN        (FOAM_LIMIT - FFO_ORIGIN)
 
-#define FOAM_FORMAT_GET(tag)        ((tag)<FFO_ORIGIN? 0:FOAM_FORMAT_GET_X(tag))
+#define FOAM_FORMAT_GET(tag)        foamWireFormat(tag)
 #define FOAM_FORMAT_GET_X(tag)      (((tag)-FFO_ORIGIN)/FFO_SPAN)
-#define FOAM_FORMAT_PUT(tag,   fmt) ((tag) + (fmt)*FFO_SPAN)
-#define FOAM_FORMAT_REMOVE(tag,fmt) ((FoamTag) ((tag) - (fmt)*FFO_SPAN))
+#define FOAM_FORMAT_PUT(tag,   fmt) foamWireTag(tag, fmt)
+#define FOAM_FORMAT_REMOVE(tag,fmt) ((FoamTag) foamWireDecode(tag, fmt))
 
 #define FOAM_FORMAT_FOR(n) \
         ((long)(n) <= MAX_BYTE ? 1 : 0)
@@ -1617,7 +2310,7 @@ foamFrString(MutString s)
 int
 foamTagLimit(void)
 {
-        return 1 * FFO_ORIGIN + NUM_FORMS * (FFO_SPAN);
+        return FOAM_WIRE_EXTENSION + FOAM_TAG_LIMIT - FOAM_Bits1;
 }
 
 
@@ -1658,6 +2351,37 @@ foamFrBuffer(Buffer buf)
         else
                 FOAM_GET_INT(format, buf, argc);
 
+        if (tag == FOAM_ScalarOp && (argc < 1 || argc > 5))
+                comsgFatal(
+                        NULL, ALDOR_E_ExplicitMsg,
+                        "invalid or unregistered scalar operation/signature");
+
+        if (tag == FOAM_BCall) {
+                if (argc < 1)
+                        comsgFatal(
+                                NULL, ALDOR_E_ExplicitMsg,
+                                "invalid or unregistered scalar operation/signature");
+                // New builtin signatures have fixed arity. Check the wire
+                // selector before allocation, retaining the ScalarOp bound
+                // against a malicious n-ary count in a tiny archive payload.
+                Length   saved = buf.position();
+                unsigned selector;
+                BUF_GET_HINT(buf, selector);
+                buf.setPosition(saved);
+                if (!foamOpLegacy(selector)) {
+                        FoamOpInfo info{};
+                        if (!foamOpInfo(selector, info) ||
+                            argc != int(info.argumentCount() + 1))
+                                comsgFatal(
+                                        NULL, ALDOR_E_ExplicitMsg,
+                                        "invalid or unregistered scalar operation/signature");
+                }
+        }
+
+        if (tag == FOAM_NonAssoc && buf.position() >= buf.size())
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "truncated NonAssoc operand");
+
         argf  = foamInfo(tag).argf;
         if (tag == FOAM_DFlo)
                 foam   = foamNewDFlo(0.0);
@@ -1673,11 +2397,13 @@ foamFrBuffer(Buffer buf)
                         foamArgv(foam)[si].data = FOAM_START + n;
                         break;
                 case 'o':
-#if SMALL_BVAL_TAGS
-                        BUF_GET_BYTE(buf, n);
-#else
                         BUF_GET_HINT(buf, n);
-#endif
+                        if(tag!=FOAM_BCall) foamRequireLegacyOp(FOAM_BVAL_START + n);
+                        else {FoamOpInfo info{};if(!foamOpInfo(unsigned(n),info))
+                                        comsgFatal(
+                                                NULL, ALDOR_E_ExplicitMsg,
+                                                "invalid or unregistered builtin selector");
+                        }
                         foamArgv(foam)[si].data = FOAM_BVAL_START + n;
                         break;
                 case 'p':
@@ -1686,6 +2412,7 @@ foamFrBuffer(Buffer buf)
                         break;
                 case 'D':
                         BUF_GET_BYTE(buf, n);
+                        foamRequireDDeclUsage(n);
                         foamArgv(foam)[si].data = n;
                         break;
                 case 'b':
@@ -1694,7 +2421,9 @@ foamFrBuffer(Buffer buf)
                         break;
                 case 'h':
                         BUF_GET_HINT(buf, n);
-                        foamArgv(foam)[si].data = n;
+                        // HInt literals are signed; selectors sharing 'h' are unsigned.
+                        foamArgv(foam)[si].data = foamTag(foam)==FOAM_HInt && (n & 0x8000)
+                            ? n-0x10000 : n;
                         break;
                 case 'w':
                         BUF_GET_SINT(buf, n);
@@ -1757,6 +2486,11 @@ foamFrBuffer(Buffer buf)
                         bugBadCase(argf[fi]);
                 }
         }
+        foamCanonicalizeScalarLiteral(foam);
+        if (foamTag(foam) == FOAM_ScalarOp)
+                foamValidateHistoricalScalar(foam);
+        foamValidateNonAssoc(foam);
+        foamBuiltinValidate(foam);
         return foam;
 }
 
@@ -1806,11 +2540,13 @@ foamProgHdrFrBuffer(Buffer buf)
                         foamArgv(foam)[si].data = FOAM_START + n;
                         break;
                 case 'o':
-#if SMALL_BVAL_TAGS
-                        BUF_GET_BYTE(buf, n);
-#else
                         BUF_GET_HINT(buf, n);
-#endif
+                        if(tag!=FOAM_BCall) foamRequireLegacyOp(FOAM_BVAL_START + n);
+                        else {FoamOpInfo info{};if(!foamOpInfo(unsigned(n),info))
+                                        comsgFatal(
+                                                NULL, ALDOR_E_ExplicitMsg,
+                                                "invalid or unregistered builtin selector");
+                        }
                         foamArgv(foam)[si].data = FOAM_BVAL_START + n;
                         break;
                 case 'p':
@@ -1823,7 +2559,9 @@ foamProgHdrFrBuffer(Buffer buf)
                         break;
                 case 'h':
                         BUF_GET_HINT(buf, n);
-                        foamArgv(foam)[si].data = n;
+                        // HInt literals are signed; selectors sharing 'h' are unsigned.
+                        foamArgv(foam)[si].data = foamTag(foam)==FOAM_HInt && (n & 0x8000)
+                            ? n-0x10000 : n;
                         break;
                 case 'w':
                         BUF_GET_SINT(buf, n);
@@ -1982,6 +2720,12 @@ foamToBuffer(Buffer buf, Foam foam)
         Offset  tmpPos, offPos = 0;
         Offset  start = buf.position();
 
+        (void) foamValidateProgLabels(foam);
+        foam=foamNormalizeBuiltins(foam);
+        foamCanonicalizeScalarLiteral(foam);
+        foamValidateNonAssoc(foam);
+        foamBuiltinValidate(foam);
+
 #if AXL_EDIT_1_1_13_30
         if (foamTag(foam) == FOAM_SInt) foam = foamSIntReduce(foam);
 #else
@@ -1998,6 +2742,17 @@ foamToBuffer(Buffer buf, Foam foam)
                                foamNewSInt(foam->foamSInt.SIntData
                                            & ((1L <<32L) - 1L)));
 #endif
+
+        if (foamTag(foam) == FOAM_Word) {
+                /* Unsigned octets avoid signed overflow at the native high bit. */
+                UAInt bits = (UAInt) foamArgv(foam)[0].data;
+                Foam  literal = foamNewEmpty(FOAM_Bits64, 8);
+                for (int i = 0; i < 8; ++i) {
+                        foamArgv(literal)[i].data = bits & 255;
+                        bits >>= 8;
+                }
+                return foamToBuffer(buf, foamNewCast(FOAM_Word, literal));
+        }
 
         tag    = foamTag(foam);
 
@@ -2021,12 +2776,9 @@ foamToBuffer(Buffer buf, Foam foam)
                         BUF_PUT_BYTE(buf, n);
                         break;
                 case 'o':
+                        if(foamTag(foam)==FOAM_BVal) foamRequireLegacyOp(foamArgv(foam)[si].data);
                         n = foamArgv(foam)[si].data - FOAM_BVAL_START;
-#if SMALL_BVAL_TAGS
-                        BUF_PUT_BYTE(buf, n);
-#else
                         BUF_PUT_HINT(buf, n);
-#endif
                         break;
                 case 'p':
                         n = foamArgv(foam)[si].data - FOAM_PROTO_START;
@@ -2034,6 +2786,7 @@ foamToBuffer(Buffer buf, Foam foam)
                         break;
                 case 'D':
                         n = foamArgv(foam)[si].data;
+                        foamRequireDDeclUsage(n);
                         BUF_PUT_BYTE(buf, n);
                         break;
                 case 'b':
@@ -2179,7 +2932,7 @@ foamPosBufPrint(FILE *file, Buffer buf)
 local int
 foamTagFrBuffer0(Buffer buf)
 {
-        FoamTag tag;
+        int tag;  /* Serialized tag plus format, before wire decoding. */
         BUF_GET_BYTE(buf, tag);
         return FOAM_FORMAT_GET(tag);
 }
@@ -2211,17 +2964,12 @@ foamFrBuffer0(Buffer buf)
                 if (af == '*') af = argf[--fi];
                 switch (argf[fi]) {
                 case 't':
-#ifdef SMALL_BVAL_TAGS
-                case 'o':
-#endif
                 case 'p':
                 case 'D':
                 case 'b':
                         buf.getn(BYTE_BYTES);
                         break;
-#ifndef SMALL_BVAL_TAGS
                 case 'o':
-#endif
                 case 'h':
                         buf.getn(HINT_BYTES);
                         break;
@@ -2352,7 +3100,8 @@ foamConstvFrBuffer(Buffer buf, Length posc, int *posv)
 
         /* Compute the positions of the foam constants. */
         for (i = 0, c = 0; i < argc; i += 1) {
-                FoamTag tag;
+                /* A serialized byte includes format bits before decoding. */
+                int tag;
 
                 /* Read the foam def tag. */
                 foamTagFrBuffer0(buf);
@@ -2436,6 +3185,7 @@ foamTagFormat(Foam foam)
 
         isNary = (foamInfo(tag).argc == FOAM_NARY);
         argc   = foamArgc(foam);
+        if (tag > FOAM_LIMIT) return 0;
         if (tag < FOAM_INDEX_START) {
                 if (tag < FFO_ORIGIN)
                         format = 0;
@@ -2573,6 +3323,16 @@ foamExprType0(Foam expr, Foam prog, Foam formats, FoamBox locals,
         Foam            decl;
 
         if (extra) *extra = emptyFormatSlot;
+        if (foamTag(expr) == FOAM_NonAssoc) {
+                foamValidateNonAssoc(expr);
+                return foamExprType0(expr->foamNonAssoc.expr, prog, formats,
+                                     locals, formatBox, extra);
+        }
+        if (foamIsFixedBitType(foamTag(expr)))
+                return foamTag(expr);
+        if (foamIsNewBuiltin(expr)) {
+                return foamBuiltinResultType(expr);
+        }
         switch (foamTag(expr)) {
           case FOAM_Nil:
           case FOAM_Char:
@@ -2601,6 +3361,7 @@ foamExprType0(Foam expr, Foam prog, Foam formats, FoamBox locals,
                 return foamTag(expr);
 
           case FOAM_BVal:
+                foamRequireLegacyOp(expr->foamBVal.builtinTag);
                 return (FoamTag) foamBValInfo(expr->foamBVal.builtinTag).retType;
           case FOAM_CProg:
                 return FOAM_Prog;
@@ -2643,7 +3404,9 @@ foamExprType0(Foam expr, Foam prog, Foam formats, FoamBox locals,
                 assert (foamTag(prog) == FOAM_Prog);
 
                 decl = foamGetDecl(index, prog->foamProg.locals, locals);
-                type = (FoamTag) ((decl->foamDecl.type) & 0xFF);
+                /* Extended scalar tags (Bits1..Bits128) are above 255; the
+                 * declaration stores a plain FoamTag, not packed flags. */
+                type = (FoamTag) decl->foamDecl.type;
 
                 if (extra &&
                     (type == FOAM_Rec || type == FOAM_Arr || type == FOAM_TR))
@@ -2761,8 +3524,12 @@ foamExprType0(Foam expr, Foam prog, Foam formats, FoamBox locals,
           }
         case FOAM_PCall:
                 return (FoamTag) expr->foamPCall.type;
-        case FOAM_BCall:
-                return (FoamTag) foamBValInfo(expr->foamBCall.op).retType;
+        case FOAM_BCall: {
+                FoamOpInfo info{};
+                if(!foamOpInfo(unsigned(expr->foamBCall.op),info))
+                        comsgFatal(NULL,ALDOR_E_ExplicitMsg,"invalid builtin selector");
+                return info.resultCount()==1 ? info.result(0).type : FOAM_NOp;
+        }
         case FOAM_CCall:
                 return (FoamTag) expr->foamCCall.type;
         case FOAM_OCall:
@@ -2817,10 +3584,11 @@ foamHasSideEffect(Foam foam)
                         return true;
                 break;
           case FOAM_BCall:
-                if (foamBValInfo(foam->foamBCall.op).hasSideFx)
+                if (foamIsNewBuiltin(foam) ? foamBuiltinMustEvaluate(foam) : foamBValInfo(foam->foamBCall.op).hasSideFx)
                         return true;
                 break;
           case FOAM_Catch:
+          case FOAM_Protect:
                 return true;
           case FOAM_Prog:
                 return false;
@@ -2850,6 +3618,7 @@ foamIsControlFlow(Foam foam)
           case FOAM_Free:
           case FOAM_Throw:
           case FOAM_Catch:
+          case FOAM_Protect:
           case FOAM_Seq:
                 return true;
           default:
@@ -2927,7 +3696,7 @@ struct foam_info foamInfoTable[] = {
  {FOAM_Goto,        0,"Goto",         1,        "L"},
  {FOAM_Throw,       0,"Throw",        2,        "CC"},
  {FOAM_Catch,       0,"Catch",        2,        "CC"},
- {FOAM_Protect,     0,"Protect",      2,        "CCC"},
+ {FOAM_Protect,     0,"Protect",      3,        "CCC"},
  {FOAM_Unit,        0,"Unit",         2,        "CC"},
  {FOAM_PushEnv,     0,"PushEnv",      2,        "iC"},
  {FOAM_PopEnv,      0,"PopEnv",       0,        ""},
@@ -2978,10 +3747,26 @@ struct foam_info foamInfoTable[] = {
  {FOAM_Seq,         0,"Seq",          FOAM_NARY, "C*"},
  {FOAM_Values,      0,"Values",       FOAM_NARY, "C*"},
 #ifdef NEW_FORMATS
- {FOAM_Prog,        0,"Prog",         FOAM_NARY, "XFtiwwwwC*"}
+ {FOAM_Prog,        0,"Prog",         FOAM_NARY, "XFtiwwwwC*"},
 #else
- {FOAM_Prog,        0,"Prog",         FOAM_NARY, "XFtiwwwwC*"}
+ {FOAM_Prog,        0,"Prog",         FOAM_NARY, "XFtiwwwwC*"},
 #endif
+        {FOAM_LIMIT, 0, "LegacyLimit", 0, ""},
+        {FOAM_Bits1, 0, "Bits1", 1, "b"},
+        {FOAM_Bits2, 0, "Bits2", 1, "b"},
+        {FOAM_Bits4, 0, "Bits4", 1, "b"},
+        {FOAM_Bits8, 0, "Bits8", 1, "b"},
+        {FOAM_Bits16, 0, "Bits16", 2, "bb"},
+        {FOAM_Bits32, 0, "Bits32", 4, "bbbb"},
+        {FOAM_Bits64, 0, "Bits64", 8, "bbbbbbbb"},
+        {FOAM_Bits128, 0, "Bits128", 16, "bbbbbbbbbbbbbbbb"},
+        // Historical input/wire schemas only; canonical writers normalize to BCall.
+        {FOAM_BitsOp, 0, "BitsOp", FOAM_NARY, "tiC*"},
+        {FOAM_ScalarOp, 0, "ScalarOp", FOAM_NARY, "hC*"},
+        {FOAM_NonAssoc, 0, "NonAssoc", 1, "C"},
+        {FOAM_Box, 0, "Box", 0, ""},
+        {FOAM_RepCell, 0, "RepCell", 0, ""}
+
 };
 
 /*****************************************************************************
@@ -3572,7 +4357,536 @@ struct foamBVal_info foamBValInfoTable[] = {
    */
   {FOAM_BVal_ssaPhi, 0, "ssaPhi", 0, 0, {0}, FOAM_Values, 0, {0}},
 #endif
-  {FOAM_BVal_AldorHash32Combine, 0, "AldorHash32Combine",
-                        0, 2, {FOAM_SInt, FOAM_SInt},         FOAM_SInt, 1, {0}},
+        {FOAM_BVal_AldorHash32Combine,
+         0,
+         "AldorHash32Combine",
+         0,
+         2,
+         {FOAM_SInt, FOAM_SInt},
+         FOAM_SInt,
+         1,
+         {0}},
+
+        {FOAM_BVal_BoxBits32,
+         0,
+         "BoxBits32",
+         0,
+         1,
+         {FOAM_Bits32},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_BoxInt32,
+         0,
+         "BoxInt32",
+         0,
+         1,
+         {FOAM_Bits32},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_BoxFlo32,
+         0,
+         "BoxFlo32",
+         0,
+         1,
+         {FOAM_SFlo},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_BoxBits128,
+         0,
+         "BoxBits128",
+         1,
+         1,
+         {FOAM_Bits128},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_BoxRec, 0, "BoxRec", 0, 1, {FOAM_Rec}, FOAM_Box, 1, {0}},
+        {FOAM_BVal_UnboxBits32,
+         0,
+         "UnboxBits32",
+         1,
+         1,
+         {FOAM_Box},
+         FOAM_Bits32,
+         1,
+         {0}},
+        {FOAM_BVal_UnboxInt32,
+         0,
+         "UnboxInt32",
+         1,
+         1,
+         {FOAM_Box},
+         FOAM_Bits32,
+         1,
+         {0}},
+        {FOAM_BVal_UnboxFlo32,
+         0,
+         "UnboxFlo32",
+         1,
+         1,
+         {FOAM_Box},
+         FOAM_SFlo,
+         1,
+         {0}},
+        {FOAM_BVal_UnboxBits128,
+         0,
+         "UnboxBits128",
+         1,
+         1,
+         {FOAM_Box},
+         FOAM_Bits128,
+         1,
+         {0}},
+        {FOAM_BVal_UnboxRec, 0, "UnboxRec", 1, 1, {FOAM_Box}, FOAM_Rec, 1, {0}},
+        {FOAM_BVal_IsBoxBits32,
+         0,
+         "IsBoxBits32",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_IsBoxInt32,
+         0,
+         "IsBoxInt32",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_IsBoxFlo32,
+         0,
+         "IsBoxFlo32",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_IsBoxBits128,
+         0,
+         "IsBoxBits128",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_IsBoxRec,
+         0,
+         "IsBoxRec",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_BoxBits64,
+         0,
+         "BoxBits64",
+         1,
+         1,
+         {FOAM_Bits64},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_BoxInt64,
+         0,
+         "BoxInt64",
+         1,
+         1,
+         {FOAM_Bits64},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_BoxNat64,
+         0,
+         "BoxNat64",
+         1,
+         1,
+         {FOAM_Bits64},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_BoxFlo64,
+         0,
+         "BoxFlo64",
+         1,
+         1,
+         {FOAM_DFlo},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_UnboxBits64,
+         0,
+         "UnboxBits64",
+         1,
+         1,
+         {FOAM_Box},
+         FOAM_Bits64,
+         1,
+         {0}},
+        {FOAM_BVal_UnboxInt64,
+         0,
+         "UnboxInt64",
+         1,
+         1,
+         {FOAM_Box},
+         FOAM_Bits64,
+         1,
+         {0}},
+        {FOAM_BVal_UnboxNat64,
+         0,
+         "UnboxNat64",
+         1,
+         1,
+         {FOAM_Box},
+         FOAM_Bits64,
+         1,
+         {0}},
+        {FOAM_BVal_UnboxFlo64,
+         0,
+         "UnboxFlo64",
+         1,
+         1,
+         {FOAM_Box},
+         FOAM_DFlo,
+         1,
+         {0}},
+        {FOAM_BVal_IsBoxBits64,
+         0,
+         "IsBoxBits64",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_IsBoxInt64,
+         0,
+         "IsBoxInt64",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_IsBoxNat64,
+         0,
+         "IsBoxNat64",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_IsBoxFlo64,
+         0,
+         "IsBoxFlo64",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_Box32Bits64,
+         0,
+         "Box32Bits64",
+         1,
+         1,
+         {FOAM_Bits64},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_Box32Int64,
+         0,
+         "Box32Int64",
+         1,
+         1,
+         {FOAM_Bits64},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_Box32Nat64,
+         0,
+         "Box32Nat64",
+         1,
+         1,
+         {FOAM_Bits64},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_Box32Flo64,
+         0,
+         "Box32Flo64",
+         1,
+         1,
+         {FOAM_DFlo},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_Box32Bits128,
+         0,
+         "Box32Bits128",
+         1,
+         1,
+         {FOAM_Bits128},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_Box64Bits128,
+         0,
+         "Box64Bits128",
+         1,
+         1,
+         {FOAM_Bits128},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_Pair_New,
+         0,
+         "Pair_New",
+         1,
+         2,
+         {FOAM_Box, FOAM_Box},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_Pair_Car, 0, "Pair_Car", 1, 1, {FOAM_Box}, FOAM_Box, 1, {0}},
+        {FOAM_BVal_Pair_Cdr, 0, "Pair_Cdr", 1, 1, {FOAM_Box}, FOAM_Box, 1, {0}},
+        {FOAM_BVal_Pair_SetCar,
+         0,
+         "Pair_SetCar",
+         1,
+         2,
+         {FOAM_Box, FOAM_Box},
+         FOAM_NOp,
+         0,
+         {0}},
+        {FOAM_BVal_Pair_SetCdr,
+         0,
+         "Pair_SetCdr",
+         1,
+         2,
+         {FOAM_Box, FOAM_Box},
+         FOAM_NOp,
+         0,
+         {0}},
+        {FOAM_BVal_BoxPair, 0, "BoxPair", 1, 1, {FOAM_Box}, FOAM_Box, 1, {0}},
+        {FOAM_BVal_UnboxPair,
+         0,
+         "UnboxPair",
+         1,
+         1,
+         {FOAM_Box},
+         FOAM_Box,
+         1,
+         {0}},
+        {FOAM_BVal_IsBoxPair,
+         0,
+         "IsBoxPair",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_BoxArr, 0, "BoxArr", 1, 1, {FOAM_Arr}, FOAM_Box, 1, {0}},
+        {FOAM_BVal_UnboxArr, 0, "UnboxArr", 1, 1, {FOAM_Box}, FOAM_Arr, 1, {0}},
+        {FOAM_BVal_IsBoxArr,
+         0,
+         "IsBoxArr",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_BoxHet, 0, "BoxHet", 1, 1, {FOAM_RRec}, FOAM_Box, 1, {0}},
+        {FOAM_BVal_UnboxHet,
+         0,
+         "UnboxHet",
+         1,
+         1,
+         {FOAM_Box},
+         FOAM_RRec,
+         1,
+         {0}},
+        {FOAM_BVal_IsBoxHet,
+         0,
+         "IsBoxHet",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_BoxGar, 0, "BoxGar", 1, 1, {FOAM_TR}, FOAM_Box, 1, {0}},
+        {FOAM_BVal_UnboxGar, 0, "UnboxGar", 1, 1, {FOAM_Box}, FOAM_TR, 1, {0}},
+        {FOAM_BVal_IsBoxGar,
+         0,
+         "IsBoxGar",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_HostEnvironment,
+         0,
+         "Host_Environment",
+         0,
+         0,
+         {0},
+         FOAM_Bits8,
+         1,
+         {0}},
+        {FOAM_BVal_HostHasNativeIntegers,
+         0,
+         "Host_HasNativeIntegers",
+         1,
+         0,
+         {0},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_HostHasGmpProvider,
+         0,
+         "Host_HasGmpProvider",
+         1,
+         0,
+         {0},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_HostUsesBdwGc,
+         0,
+         "Host_UsesBdwGc",
+         1,
+         0,
+         {0},
+         FOAM_Bool,
+         1,
+         {0}},
+        /* Word transports signed target-word bits. Failure returns (zero Box,false),
+  * never a generic heap scalar cell. No target facts are inferred by folding. */
+        {FOAM_BVal_TryBoxIData,
+         0,
+         "TryBoxIData",
+         0,
+         1,
+         {FOAM_Word},
+         FOAM_NOp,
+         2,
+         {FOAM_Box, FOAM_Bool}},
+        {FOAM_BVal_UnboxIData,
+         0,
+         "UnboxIData",
+         1,
+         1,
+         {FOAM_Box},
+         FOAM_Word,
+         1,
+         {0}},
+        {FOAM_BVal_IsBoxIData,
+         0,
+         "IsBoxIData",
+         0,
+         1,
+         {FOAM_Box},
+         FOAM_Bool,
+         1,
+         {0}},
+        {FOAM_BVal_RepCellLow,
+         0,
+         "RepCellLow",
+         0,
+         1,
+         {FOAM_RepCell},
+         FOAM_Word,
+         1,
+         {0}},
+        {FOAM_BVal_RepCellHigh,
+         0,
+         "RepCellHigh",
+         0,
+         1,
+         {FOAM_RepCell},
+         FOAM_Word,
+         1,
+         {0}},
+        {FOAM_BVal_RepCellJoin,
+         0,
+         "RepCellJoin",
+         0,
+         2,
+         {FOAM_Word, FOAM_Word},
+         FOAM_RepCell,
+         1,
+         {0}},
+        {FOAM_BVal_DataBufferPrepare,
+         0,
+         "DataBufferPrepare",
+         1,
+         1,
+         {FOAM_SInt},
+         FOAM_NOp,
+         0,
+         {0}},
+        {FOAM_BVal_DataBufferEnsure,
+         0,
+         "DataBufferEnsure",
+         1,
+         1,
+         {FOAM_SInt},
+         FOAM_NOp,
+         0,
+         {0}},
+        {FOAM_BVal_DataBufferGet,
+         0,
+         "DataBufferGet",
+         1,
+         2,
+         {FOAM_SInt, FOAM_SInt},
+         FOAM_Word,
+         1,
+         {0}},
+        {FOAM_BVal_DataBufferSet,
+         0,
+         "DataBufferSet",
+         1,
+         3,
+         {FOAM_SInt, FOAM_SInt, FOAM_Word},
+         FOAM_NOp,
+         0,
+         {0}},
+        {FOAM_BVal_DataBufferCapture,
+         0,
+         "DataBufferCapture",
+         1,
+         2,
+         {FOAM_Word, FOAM_SInt},
+         FOAM_Arr,
+         1,
+         {0}},
+        /* Call-purpose annotation: the final operand is an exact Word3 C/D call.
+  * Its logical payload must survive allocation by interpreter dispatch. */
+        {FOAM_BVal_DataCall,
+         0,
+         "DataCall",
+         1,
+         3,
+         {FOAM_Word, FOAM_SInt, FOAM_Word},
+         FOAM_Word,
+         1,
+         {0}},
+        /* IntW uses the existing target-native signed computational carrier. */
+        {FOAM_BVal_SFixBits, 0, "SFixBits", 0, 0, {0}, FOAM_SInt, 1, {0}},
+        {FOAM_BVal_SFloBits, 0, "SFloBits", 0, 0, {0}, FOAM_SInt, 1, {0}},
 
 };

@@ -15,6 +15,12 @@
 #ifndef _OF_RETYPE_H
 #define _OF_RETYPE_H
 
+#include "foam.h"
+
+/* Existing legacy promotion join; callers must separately establish that
+ * a conversion preserves the required representation/semantics. */
+FoamTag retypeTypeJoin(FoamTag, FoamTag);
+
 void    retypeUnit      (Foam);
 
 #endif /* _OF_RETYPE_H */

@@ -15,6 +15,35 @@
 
 # include "axlphase.h"
 
+bool
+ofAreBitPreservingCastTypes(FoamTag source, FoamTag destination,
+                            const aldor::scalar::Target &target)
+{
+        auto width = [&](FoamTag type) -> unsigned {
+                if (foamIsFixedBitType(type))
+                        return foamFixedBitWidth(type);
+                if (type == FOAM_Word)
+                        return target.wordWidth;
+                if (type == FOAM_SInt)
+                        return target.sintWidth;
+                return 0;
+        };
+        unsigned from = width(source), to = width(destination);
+        return from && from == to;
+}
+
+bool
+ofIsBitPreservingCast(Foam cast, Foam program, Foam formats,
+                      const aldor::scalar::Target &target, FoamBox locals)
+{
+        if (foamTag(cast) != FOAM_Cast)
+                return false;
+        FoamTag source = foamExprType(cast->foamCast.expr, program, formats,
+                                      locals, nullptr, nullptr);
+        return ofAreBitPreservingCastTypes(source, FoamTag(cast->foamCast.type),
+                                           target);
+}
+
 FoamBox
 fboxNewEmpty(FoamTag tag)
 {
@@ -117,7 +146,7 @@ vpNew(FoamBox fbox)
         int             i;
 
         newVP->fbox = fbox;
-        for(i=0; i<FOAM_LIMIT; i++)
+        for(i=0; i<FOAM_TAG_LIMIT; i++)
                 newVP->vars[i] = listNil<AInt>;
         return newVP;
 }
@@ -126,7 +155,7 @@ void
 vpFree(VarPool pool)
 {
         int     i;
-        for(i=0; i < FOAM_LIMIT; i++)
+        for(i=0; i < FOAM_TAG_LIMIT; i++)
                 listFree<AInt>(pool->vars[i]);
         stoFree(pool);
 }
@@ -387,6 +416,11 @@ fpMarkFormat(Foam * pRef, AInt *pFormat, FoamTag tag)
 
         if (!decl) return;
 
+        /* Cell unpacking is a value operation, not a redundant pointer cast.
+         * Keep the conversion before projecting a Word-carried record. */
+        if (ref != *pRef && decl->foamDecl.type == FOAM_RepCell)
+                return;
+
         /* Kill redundant casts (ex: (RElt 4 (Cast Rec (Par 0)) 0)) */
 
         /* Unsafe if typeof(ref) == FOAM_Word */
@@ -561,4 +595,24 @@ utilSequencesExpand(Foam foam, Foam ** p)
         }
 
         foamFreeNode(foam);     /* Release the expanded Seq */
+}
+
+bool
+ofUseDefSupported(Foam f)
+{
+        if (foamTag(f) == FOAM_Set || foamTag(f) == FOAM_Def) {
+                Foam lhs = f->foamSet.lhs;
+                if (foamTag(lhs) == FOAM_Values)
+                        for (int i = 0; i < foamArgc(lhs); ++i)
+                                if (foamTag(lhs->foamValues.argv[i]) !=
+                                            FOAM_Loc &&
+                                    foamTag(lhs->foamValues.argv[i]) !=
+                                            FOAM_Par)
+                                        return false;
+        }
+        foamIter(f, a, {
+                if (!ofUseDefSupported(*a))
+                        return false;
+        });
+        return true;
 }

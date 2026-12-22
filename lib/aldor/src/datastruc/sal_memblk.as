@@ -5,7 +5,7 @@
 --
 -- Copyright (c) Manuel Bronstein 2000
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli Â©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
@@ -15,18 +15,10 @@ macro {
 	Z  == MachineInteger;
 }
 
-#if ALDOC
-\thistype{MemoryBlock}
-\History{Manuel Bronstein}{24/5/2000}{created}
-\Usage{import from \this}
-\Descr{\this~provides packed arrays of bytes,
-$0$-indexed and without bound checking (the debug version
-of \salli provides bound--checking for memory blocks).}
-\begin{exports}
-\category{\astype{ArrayType}(\astype{Byte}, \astype{PrimitiveMemoryBlock})}\\
-\end{exports}
-#endif
 
+-- Historical documentation: MemoryBlock: Manuel Bronstein; 24/5/2000; created.
++++: Packed byte arrays, $0$-indexed and without bounds checking in release builds.
++++: Debug builds check memory-block bounds.
 MemoryBlock: ArrayType(Byte, A) == add {
 	Rep == Record(size:Z, arr: A);
 	import from A;

@@ -6,72 +6,21 @@
 
 #include "aldor"
 
-#if ALDOC
-\thistype{LinearCombinationType}
-\History{Manuel Bronstein}{17/2/97}{created}
-\Usage{\this~R:Category}
-\Params{ {\em R} & \altype{AdditiveType} & The coefficient domain\\ }
-\Descr{\this~R is the category of types containing linear
-combinations of their elements with coefficients in R.}
-\begin{exports}
-\category{\altype{AdditiveType}}\\
-\alexp{$*$}: & (R, \%) $\to$ \% & Left-multiplication by a scalar\\
-\alexp{add!}: & (\%, R, \%) $\to$ \% & In--place product and sum\\
-\alexp{times!}: & (R, \%) $\to$ \% & In--place product by a scalar\\
-\end{exports}
-#endif
+-- Historical documentation: Manuel Bronstein, 17/2/97, created.
++++: Additive types admitting linear combinations with coefficients in $R$.
 
 define LinearCombinationType(R:AdditiveType): Category == AdditiveType with {
 	*: (R, %) -> %;
-#if ALDOC
-\alpage{$*$}
-\Usage{r \name~p}
-\Signature{(R, \%)}{\%}
-\Params{
-{\em r} & R & A scalar\\
-{\em p} & \% & An element of the type\\
-}
-\Retval{Returns the product $r p$.}
-\alseealso{\alexp{times!}}
-#endif
+	++: Scalar multiplication. See \aldor{times! @ ((R, %) -> %)} for storage reuse.
 	add!: (%, R, %) -> %;
-#if ALDOC
-\alpage{add!}
-\Usage{\name(p, r, q)}
-\Signature{(\%, R, \%)}{\%}
-\Params{
-{\em p} & \% & An element of the type (to be destroyed)\\
-{\em r} & R & A scalar\\
-{\em q} & \% & An element of the type\\
-}
-\Retval{\name(p, r, q) returns $p + r q$.}
-\Remarks{
-The storage used by p is allowed
-to be destroyed or reused, so p is lost after this call.
-This function may cause p to be destroyed, so do not use it unless
-p has been locally allocated, and is guaranteed not to share space
-with other elements. Some functions are not necessarily copying their
-arguments and can thus create memory aliases.}
-\alseealso{\alexp{times!}}
-#endif
+	++: Returns $p + r q$ for the three arguments $p,r,q$.
+	++: The first argument may be destroyed or reused. It must be locally allocated
+	++: and must not share storage with other elements; operations may create aliases.
+	++: See \aldor{times! @ ((R, %) -> %)}.
 	times!: (R, %) -> %;
-#if ALDOC
-\alpage{times!}
-\Usage{\name(r, p)}
-\Signature{(R, \%)}{\%}
-\Params{
-{\em r} & R & A scalar to be multiplied by p\\
-{\em p} & \% & An element of the type (to be destroyed)\\
-}
-\Retval{Returns the product $r p$.}
-\Remarks{The storage used by p is allowed to be destroyed or reused, so p
-is lost after this call.
-This may cause p to be destroyed, so do not use this unless
-p has been locally allocated, and is thus guaranteed not to share space
-with other elements. Some functions are
-not necessarily copying their arguments and can thus create memory aliases.}
-\alseealso{\alexp{$*$},\alexp{add!}}
-#endif
+	++: Scalar multiplication, allowing the second argument to be destroyed or reused.
+	++: That argument must be locally allocated and must not share storage with
+	++: other elements; operations may create aliases.
 	default {
 		add!(p:%, c:R, q:%):%	== add!(p, c * q);
 		times!(c:R, p:%):%	== c * p;

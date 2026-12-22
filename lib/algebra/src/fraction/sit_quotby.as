@@ -1,7 +1,7 @@
 ---------------------------- sit_quotby.as -------------------------------
 -- Copyright (c) Manuel Bronstein 1996
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1996
 -----------------------------------------------------------------------------
 
@@ -9,29 +9,16 @@
 
 macro Z == Integer;
 
-#if ALDOC
-\thistype{FractionBy}
-\History{Manuel Bronstein}{7/6/96}{created}
-\Usage{import from \this(R, p, irr?)}
-\Params{
-{\em R} & \astype{IntegralDomain} & an integral domain\\
-{\em p} & R & a nonzero nonunit of R\\
-{\em irr?} & \astype{Boolean} &
-Indicates whether p is known to be irreducible in R\\
-}
-\Descr{
-\this(R, p, irr?) forms the fractions of the integral domain {\em R} by the
-nonzero nonunit {\em p}, \ie the set of all fractions whose denominator is a
-power of {\em p}. Fractions are normalized in the sense that {\em p}
-does not divide the numerators. Indicating whether {\em p} is
-irreducible if for efficiency purposes only, always use \false~when
-it is unknown.
-}
-\begin{exports}
-\category{\astype{FractionByCategory} R}\\
-\end{exports}
-#endif
 
+-- Historical documentation: FractionBy: Manuel Bronstein; 7/6/96; created.
++++: FractionBy(R, p, irr?) forms the fractions of the integral domain R by the nonzero
++++: nonunit p, i.e. the set of all fractions whose denominator is a power of p.
++++: Fractions are normalized in the sense that p does not divide the numerators.
++++: Indicating whether p is irreducible is for efficiency purposes only, always use
++++: false when it is unknown.
++++:
++++: Arguments: $R$: an integral domain; $p$: a nonzero nonunit of R; $irr?$:
++++: indicates whether p is known to be irreducible in R.
 FractionBy(R: IntegralDomain, p:R, irr?:Boolean): FractionByCategory R == {
 	-- sanity checks on the parameters
 	assert(~zero? p);

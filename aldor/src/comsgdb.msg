@@ -519,6 +519,8 @@ File options:\n\
  \t               \t \tai     \t(*) Source after inclusion     \t(from .as)\n\
  \t               \t \tap     \t(*) Macro-expanded parse tree  \t(from .as)\n\
  \t               \t \tasy    \t(*) Symbol information\n\
+ \t               \t \tmd     \t(*) Markdown documentation (from .as or .ao)\n\
+ \t               \t \ttex    \t(*) LaTeX documentation fragment (from .as or .ao)\n\
  \t               \t \taxy    \t(*) Extended symbol information\n\
  \t               \t \tao     \t(*) Machine-independent object\n\
  \t               \t \tfm     \t(*) Foam code\n\
@@ -855,3 +857,12 @@ ALDOR_S_Syme_Foreign    "foreign"
 ALDOR_S_Syme_Fluid      "fluid variable"
 ALDOR_S_Syme_Trigger    "trigger"
 ALDOR_S_Syme_Temp       "temporary"
+
+ALDOR_W_DocReference "Cannot resolve documentary reference `%s': %s"
+ALDOR_R_DocReference "Documentary %s reference `%s': %s [%s; scope line %d]"
+ALDOR_R_DocImport "Documentary reference imported from %s"
+ALDOR_F_DocOutputCollision "Documentation outputs or target catalog select the same file `%s'."
+ALDOR_W_DocTargets "Documentary target catalog: %s"
+ALDOR_W_DocOutput "Could not write complete documentary output `%s'."
+ALDOR_W_DocLegacyAO "AO lacks documentary occurrence metadata; recovering available semantic signatures and plain comments only."
+ALDOR_W_GreekLookalike "This %s contains Greek %s (U+%04X), whose base resembles Latin %c."

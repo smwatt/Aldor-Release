@@ -55,7 +55,10 @@ gen0BuildFunction(ProgType pt, MutString name, AbSyn expr)
         clos = gen0ProgClosEmpty();
         foam = gen0ProgInitEmpty(name, expr);
 
+        Foam savedProgram = gen0State->program;
         saved = gen0ProgSaveState(pt);
+        gen0State->program = foam;
+        gen0ScanFluidBindings(expr);
 
         ret = genFoamVal(expr);
         if (ret) gen0AddStmt(foamNewReturn(ret), expr);
@@ -76,6 +79,7 @@ gen0BuildFunction(ProgType pt, MutString name, AbSyn expr)
         foamOptInfo(foam) = inlInfoNew(NULL, foam, NULL, false);
 
         gen0ProgRestoreState(saved);
+        gen0State->program = savedProgram;
         return clos;
 }
 
@@ -166,6 +170,11 @@ gen0ProgSaveState(ProgType pt)
 
         state->formatUsage      = state->formatUsage;
         state->params           = fboxNew(foamNewEmptyDDecl(FOAM_DDecl_Param));
+        state->dataEntry = false;
+        state->dataParameters = listNil<Foam>;
+        state->dataLayouts = NULL;
+        state->dataLayoutSeeding = false;
+        state->dataTail = NULL;
         state->localPool        = vpNew(fboxNew(foamNewEmptyDDecl(FOAM_DDecl_Local)));
         state->fluidsUsed       = listNil<AInt>;
         state->labelNo          = 0;
@@ -239,8 +248,14 @@ gen0ProgTransferState(GenFoamState to, GenFoamState from)
         to->formatStack   = from->formatStack;
         to->envFormatStack= from->envFormatStack;
         to->params        = from->params;
+        to->dataEntry = from->dataEntry;
+        to->dataParameters = from->dataParameters;
+        to->dataLayouts = from->dataLayouts;
+        to->dataLayoutSeeding = from->dataLayoutSeeding;
+        to->dataTail = from->dataTail;
         to->localPool     = from->localPool;
         to->fluidsUsed    = from->fluidsUsed;
+        to->fluidCells    = from->fluidCells;
         to->labelNo       = from->labelNo;
         to->yieldCount    = from->yieldCount;
         to->yieldLabels   = from->yieldLabels;

@@ -1,0 +1,17 @@
+[
+  {
+    "original": "/Users/smwatt/bin/aldor/arm64/aldor-1.5.3-macos-arm64-gcc-nanbox/include/foam_c.h",
+    "copy": "snapshot/installation/include/foam_c.h",
+    "sha256": "968477bdeae2785bd4219ee7832be78de666a3dd93ef48170d42a6bcfbe1e0d6"
+  },
+  {
+    "original": "/Users/smwatt/bin/aldor/arm64/aldor-1.5.3-macos-arm64-gcc-nanbox/include/foamc_adapter.h",
+    "copy": "snapshot/installation/include/foamc_adapter.h",
+    "sha256": "d6d171d9a2fc66a546626a7168acce8c025e07e4387ae05d97098835091e6901"
+  },
+  {
+    "original": "/Users/smwatt/bin/aldor/arm64/aldor-1.5.3-macos-arm64-gcc-nanbox/include/foamc_core.h",
+    "copy": "snapshot/installation/include/foamc_core.h",
+    "sha256": "3e2df8255ff68d7b59f0c120243f4a2ed92b07a23aabe9818ef6b6b487ca8424"
+  }
+]

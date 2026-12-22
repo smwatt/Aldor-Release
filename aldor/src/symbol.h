@@ -32,52 +32,93 @@
 # include <type_traits>
 
 class Symbol {
-public:
+      public:
         Symbol() = default;
-        constexpr Symbol(std::nullptr_t) noexcept : rep_(nullptr) {}
+        constexpr Symbol(std::nullptr_t) noexcept : rep_(nullptr)
+        {
+        }
 
         static Symbol generate();
-        static Symbol fromPointer(void *p) noexcept
-                { return Symbol(reinterpret_cast<Rep *>(p)); }
-        void *asPointer() const noexcept { return rep_; }
+        static Symbol
+        fromPointer(void *p) noexcept
+        {
+                return Symbol(reinterpret_cast<Rep *>(p));
+        }
+        void *
+        asPointer() const noexcept
+        {
+                return rep_;
+        }
         static Symbol probe(String, int options);
-        static Symbol intern(String s)
-                { return probe(s, SYM_ALLOC | SYM_STRCOPY); }
-        static Symbol internConst(String s)
-                { return probe(s, SYM_ALLOC); }
+        static Symbol
+        intern(String s)
+        {
+                return probe(s, SYM_ALLOC | SYM_STRCOPY);
+        }
+        static Symbol
+        internConst(String s)
+        {
+                return probe(s, SYM_ALLOC);
+        }
         static void clear();
         static void map(void (*)(Symbol));
 
-        bool isNull() const noexcept { return rep_ == nullptr; }
-        explicit operator bool() const noexcept { return !isNull(); }
+        bool
+        isNull() const noexcept
+        {
+                return rep_ == nullptr;
+        }
+        explicit
+        operator bool() const noexcept
+        {
+                return !isNull();
+        }
 
-        Hash hash() const noexcept;
-        String string() const noexcept;
+        Hash             hash() const noexcept;
+        String           string() const noexcept;
         MostAlignedType *info() const noexcept;
-        void setInfo(MostAlignedType *) noexcept;
-        int print(FILE *) const;
+        void             setInfo(MostAlignedType *) noexcept;
+        int              print(FILE *) const;
 
-        friend bool operator==(Symbol a, Symbol b) noexcept
-                { return a.rep_ == b.rep_; }
-        friend bool operator!=(Symbol a, Symbol b) noexcept
-                { return !(a == b); }
-        friend bool operator==(Symbol a, std::nullptr_t) noexcept
-                { return a.isNull(); }
-        friend bool operator!=(Symbol a, std::nullptr_t) noexcept
-                { return !a.isNull(); }
+        friend bool
+        operator==(Symbol a, Symbol b) noexcept
+        {
+                return a.rep_ == b.rep_;
+        }
+        friend bool
+        operator!=(Symbol a, Symbol b) noexcept
+        {
+                return !(a == b);
+        }
+        friend bool
+        operator==(Symbol a, std::nullptr_t) noexcept
+        {
+                return a.isNull();
+        }
+        friend bool
+        operator!=(Symbol a, std::nullptr_t) noexcept
+        {
+                return !a.isNull();
+        }
 
-private:
+      private:
         struct Rep;
-        explicit constexpr Symbol(Rep *rep) noexcept : rep_(rep) {}
+        explicit constexpr Symbol(Rep *rep) noexcept : rep_(rep)
+        {
+        }
         static void freeStorage(Symbol);
-        Rep *rep_;
+        Rep        *rep_;
 };
 
 static_assert(sizeof(Symbol) == sizeof(void *));
 static_assert(std::is_trivially_copyable_v<Symbol>);
 
 /* Typed callback adapter for the few generic print APIs. */
-inline int symPrint(FILE *fout, Symbol sym) { return sym.print(fout); }
+inline int
+symPrint(FILE *fout, Symbol sym)
+{
+        return sym.print(fout);
+}
 
 #else /* !__cplusplus */
 

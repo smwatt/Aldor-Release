@@ -1,11 +1,15 @@
 /*
- * "zacc" output from "axl.y" on Thu Mar 11 11:11:13 2021
+ * "zacc" output from "../../distro/aldor/src/axl.y" on Sun Dec 13 20:16:37 2026
  */
 
 
 
 %{
 # include "axlphase.h"
+
+
+# define YYMALLOC(n) ((void *)stoAlloc(OB_Other, (n)))
+# define YYFREE(p)   stoFree(p)
 
 # define yyerror(s)     yyerrorfn(s)
 
@@ -106,57 +110,59 @@ int yydebug;
 %token <tok> _YY_KW_Colon 77
 %token <tok> _YY_KW_ColonStar 78
 %token <tok> _YY_KW_2Colon 79
-%token <tok> _YY_KW_Star 80
-%token <tok> _YY_KW_2Star 81
-%token <tok> _YY_KW_Dot 82
-%token <tok> _YY_KW_2Dot 83
-%token <tok> _YY_KW_EQ 84
-%token <tok> _YY_KW_2EQ 85
-%token <tok> _YY_KW_MArrow 86
-%token <tok> _YY_KW_Implies 87
-%token <tok> _YY_KW_GT 88
-%token <tok> _YY_KW_2GT 89
-%token <tok> _YY_KW_GE 90
-%token <tok> _YY_KW_LT 91
-%token <tok> _YY_KW_2LT 92
-%token <tok> _YY_KW_LE 93
-%token <tok> _YY_KW_LArrow 94
-%token <tok> _YY_KW_Hat 95
-%token <tok> _YY_KW_HatE 96
-%token <tok> _YY_KW_Tilde 97
-%token <tok> _YY_KW_TildeE 98
-%token <tok> _YY_KW_Plus 99
-%token <tok> _YY_KW_PlusMinus 100
-%token <tok> _YY_KW_MapsTo 101
-%token <tok> _YY_KW_MapsToStar 102
-%token <tok> _YY_KW_Minus 103
-%token <tok> _YY_KW_RArrow 104
-%token <tok> _YY_KW_MapStar 105
-%token <tok> _YY_KW_Slash 106
-%token <tok> _YY_KW_Wedge 107
-%token <tok> _YY_KW_Backslash 108
-%token <tok> _YY_KW_Vee 109
-%token <tok> _YY_KW_OBrack 110
-%token <tok> _YY_KW_OBBrack 111
-%token <tok> _YY_KW_OCurly 112
-%token <tok> _YY_KW_OBCurly 113
-%token <tok> _YY_KW_OParen 114
-%token <tok> _YY_KW_OBParen 115
-%token <tok> _YY_KW_CBrack 116
-%token <tok> _YY_KW_CCurly 117
-%token <tok> _YY_KW_CParen 118
-%token <tok> _YY_KW_Bar 119
-%token <tok> _YY_KW_CBBrack 120
-%token <tok> _YY_KW_CBCurly 121
-%token <tok> _YY_KW_CBParen 122
-%token <tok> _YY_KW_2Bar 123
-%token <tok> _YY_KW_NewLine 124
-%token <tok> _YY_KW_StartPile 125
-%token <tok> _YY_KW_EndPile 126
-%token <tok> _YY_KW_SetTab 127
-%token <tok> _YY_KW_BackSet 128
-%token <tok> _YY_KW_BackTab 129
-%token <tok> _YY_KW_Juxtapose 130
+%token <tok> _YY_KW_CCParen 80
+%token <tok> _YY_KW_Star 81
+%token <tok> _YY_KW_2Star 82
+%token <tok> _YY_KW_Dot 83
+%token <tok> _YY_KW_2Dot 84
+%token <tok> _YY_KW_EQ 85
+%token <tok> _YY_KW_2EQ 86
+%token <tok> _YY_KW_MArrow 87
+%token <tok> _YY_KW_Implies 88
+%token <tok> _YY_KW_GT 89
+%token <tok> _YY_KW_2GT 90
+%token <tok> _YY_KW_GE 91
+%token <tok> _YY_KW_LT 92
+%token <tok> _YY_KW_2LT 93
+%token <tok> _YY_KW_LE 94
+%token <tok> _YY_KW_LArrow 95
+%token <tok> _YY_KW_Hat 96
+%token <tok> _YY_KW_HatE 97
+%token <tok> _YY_KW_Tilde 98
+%token <tok> _YY_KW_TildeE 99
+%token <tok> _YY_KW_Plus 100
+%token <tok> _YY_KW_PlusMinus 101
+%token <tok> _YY_KW_MapsTo 102
+%token <tok> _YY_KW_MapsToStar 103
+%token <tok> _YY_KW_Minus 104
+%token <tok> _YY_KW_RArrow 105
+%token <tok> _YY_KW_MapStar 106
+%token <tok> _YY_KW_Slash 107
+%token <tok> _YY_KW_Wedge 108
+%token <tok> _YY_KW_Backslash 109
+%token <tok> _YY_KW_Vee 110
+%token <tok> _YY_KW_OBrack 111
+%token <tok> _YY_KW_OBBrack 112
+%token <tok> _YY_KW_OCurly 113
+%token <tok> _YY_KW_OBCurly 114
+%token <tok> _YY_KW_OParen 115
+%token <tok> _YY_KW_OCParen 116
+%token <tok> _YY_KW_OBParen 117
+%token <tok> _YY_KW_CBrack 118
+%token <tok> _YY_KW_CCurly 119
+%token <tok> _YY_KW_CParen 120
+%token <tok> _YY_KW_Bar 121
+%token <tok> _YY_KW_CBBrack 122
+%token <tok> _YY_KW_CBCurly 123
+%token <tok> _YY_KW_CBParen 124
+%token <tok> _YY_KW_2Bar 125
+%token <tok> _YY_KW_NewLine 126
+%token <tok> _YY_KW_StartPile 127
+%token <tok> _YY_KW_EndPile 128
+%token <tok> _YY_KW_SetTab 129
+%token <tok> _YY_KW_BackSet 130
+%token <tok> _YY_KW_BackTab 131
+%token <tok> _YY_KW_Juxtapose 132
 
 
 
@@ -262,6 +268,7 @@ int yydebug;
 %type <ab> BlockEnclosure
 %type <ab> Block
 %type <ab> Parened
+%type <ab> TypedPairs
 %type <ab> Bracketed
 %type <ab> QuotedIds
 %type <ab> Names
@@ -516,7 +523,7 @@ Flow_BalStatement_
 | _YY_KW_Repeat Binding_BalStatement_
         { $$ = abNewRepeat0(TPOS($1),$2); }
 | _YY_KW_Try Binding_AnyStatement_ _YY_KW_But ButExpr AlwaysPart_BalStatement_
-        { (void)parseDeprecated((TokenTag)_YY_KW_But, abNewNothing(TPOS($3))); $$ = abNewTry(TPOS($1),$2,$4->abSequence.argv[0], $4->abSequence.argv[1],$5); }
+        { (void)parseDeprecated((TokenTag) _YY_KW_But, abNewNothing(TPOS($3))); $$ = abNewTry(TPOS($1),$2,$4->abSequence.argv[0], $4->abSequence.argv[1],$5); }
 | _YY_KW_Try Binding_AnyStatement_ _YY_KW_Catch ButExpr AlwaysPart_BalStatement_
         { $$ = abNewTry(TPOS($1),$2,$4->abSequence.argv[0], $4->abSequence.argv[1],$5); }
 | _YY_KW_Select Binding_AnyStatement_ _YY_KW_In Cases
@@ -540,7 +547,7 @@ Flow_BalStatement_
 | _YY_KW_Yield Binding_BalStatement_
         { $$ = abNewYield(TPOS($1),$2); }
 | _YY_KW_Except Binding_BalStatement_
-        { $$ = parseDeprecated((TokenTag)_YY_KW_Except, abNewRaise(TPOS($1),$2)); }
+        { $$ = parseDeprecated((TokenTag) _YY_KW_Except, abNewRaise(TPOS($1),$2)); }
 | _YY_KW_Throw Binding_BalStatement_
         { $$ = abNewRaise(TPOS($1),$2); }
 | _YY_KW_Goto Id
@@ -559,7 +566,7 @@ Flow_AnyStatement_
 | _YY_KW_Repeat Binding_AnyStatement_
         { $$ = abNewRepeat0(TPOS($1),$2); }
 | _YY_KW_Try Binding_AnyStatement_ _YY_KW_But ButExpr AlwaysPart_AnyStatement_
-        { (void)parseDeprecated((TokenTag)_YY_KW_But, abNewNothing(TPOS($3))); $$ = abNewTry(TPOS($1),$2,$4->abSequence.argv[0], $4->abSequence.argv[1],$5); }
+        { (void)parseDeprecated((TokenTag) _YY_KW_But, abNewNothing(TPOS($3))); $$ = abNewTry(TPOS($1),$2,$4->abSequence.argv[0], $4->abSequence.argv[1],$5); }
 | _YY_KW_Try Binding_AnyStatement_ _YY_KW_Catch ButExpr AlwaysPart_AnyStatement_
         { $$ = abNewTry(TPOS($1),$2,$4->abSequence.argv[0], $4->abSequence.argv[1],$5); }
 | _YY_KW_Select Binding_AnyStatement_ _YY_KW_In Cases
@@ -583,7 +590,7 @@ Flow_AnyStatement_
 | _YY_KW_Yield Binding_AnyStatement_
         { $$ = abNewYield(TPOS($1),$2); }
 | _YY_KW_Except Binding_AnyStatement_
-        { $$ = parseDeprecated((TokenTag)_YY_KW_Except, abNewRaise(TPOS($1),$2)); }
+        { $$ = parseDeprecated((TokenTag) _YY_KW_Except, abNewRaise(TPOS($1),$2)); }
 | _YY_KW_Throw Binding_AnyStatement_
         { $$ = abNewRaise(TPOS($1),$2); }
 | _YY_KW_Goto Id
@@ -612,14 +619,14 @@ Cases
 
 AlwaysPart_BalStatement_
 : _YY_KW_Always Binding_BalStatement_
-        { (void)parseDeprecated((TokenTag)_YY_KW_Always, abNewNothing(TPOS($1))); $$ = $2; }
+        { (void)parseDeprecated((TokenTag) _YY_KW_Always, abNewNothing(TPOS($1))); $$ = $2; }
 | _YY_KW_Finally Binding_BalStatement_
         { $$ = $2; }
 | Nothing
 ;
 AlwaysPart_AnyStatement_
 : _YY_KW_Always Binding_AnyStatement_
-        { (void)parseDeprecated((TokenTag)_YY_KW_Always, abNewNothing(TPOS($1))); $$ = $2; }
+        { (void)parseDeprecated((TokenTag) _YY_KW_Always, abNewNothing(TPOS($1))); $$ = $2; }
 | _YY_KW_Finally Binding_AnyStatement_
         { $$ = $2; }
 | Nothing
@@ -790,7 +797,7 @@ E14
 | opt_E14_ _YY_KW_Add DeclMolecule
         { $$ = abNewAdd(TPOS($2),$1,$3); }
 | E14 _YY_KW_Except E15
-        { $$ = parseDeprecated((TokenTag)_YY_KW_Except, abNewExcept(TPOS($2),$1,$3)); }
+        { $$ = parseDeprecated((TokenTag) _YY_KW_Except, abNewExcept(TPOS($2),$1,$3)); }
 | E14 _YY_KW_Throw E15
         { $$ = abNewExcept(TPOS($2),$1,$3); }
 ;
@@ -865,21 +872,21 @@ Jright_Atom_
 | Jleft_Atom_ Jright_Atom_
         { $$ = parseMakeJuxtapose($1,$2); }
 | _YY_KW_Not Jright_Atom_
-        { $$ = abNewNot(TPOS($1),TEST($2)); }
+        { $$ = /* KW_Not or KW_Ampersand */ parsePrefixOperand($1,$2); }
 ;
 Jright_Molecule_
 : Jleft_Molecule_
 | Jleft_Molecule_ Jright_Atom_
         { $$ = parseMakeJuxtapose($1,$2); }
 | _YY_KW_Not Jright_Atom_
-        { $$ = abNewNot(TPOS($1),TEST($2)); }
+        { $$ = /* KW_Not or KW_Ampersand */ parsePrefixOperand($1,$2); }
 ;
 
 
 Jleft_Atom_
 : Atom
 | _YY_KW_Not BlockEnclosure
-        { $$ = abNewNot(TPOS($1),TEST($2)); }
+        { $$ = /* KW_Not or KW_Ampersand */ parsePrefixOperand($1,$2); }
 | Jleft_Atom_ BlockEnclosure
         { $$ = parseMakeJuxtapose($1,$2); }
 | Jleft_Atom_ _YY_KW_Dot BlockMolecule
@@ -888,7 +895,7 @@ Jleft_Atom_
 Jleft_Molecule_
 : Molecule
 | _YY_KW_Not BlockEnclosure
-        { $$ = abNewNot(TPOS($1),TEST($2)); }
+        { $$ = /* KW_Not or KW_Ampersand */ parsePrefixOperand($1,$2); }
 | Jleft_Molecule_ BlockEnclosure
         { $$ = parseMakeJuxtapose($1,$2); }
 | Jleft_Molecule_ _YY_KW_Dot BlockMolecule
@@ -903,6 +910,7 @@ Molecule
 
 Enclosure
 : Parened
+| TypedPairs
 | Bracketed
 | QuotedIds
 ;
@@ -938,18 +946,25 @@ Parened
         { $$ = abNewParen(TPOS($1), $2); abSetEnd($$, TEND($3)); }
 ;
 
+TypedPairs
+: _YY_KW_OCParen _YY_KW_CCParen
+        { $$ = parseMakeTypedPairs(TPOS($1), abNewComma0(TPOS($1))); abSetEnd($$, TEND($2)); }
+| _YY_KW_OCParen Expression _YY_KW_CCParen
+        { $$ = parseTypedItem(TPOS($1), $2); abSetEnd($$, TEND($3)); }
+;
+
 Bracketed
 : _YY_KW_OBrack _YY_KW_CBrack
         {
           $$ = abNewMatchfix(TPOS($1),
-                             abNewId(TPOS($1),ssymBracket),
+                             parseBracketOp($1, $2),
                              abNewComma0(TPOS($1)));
           abSetEnd($$, TEND($2));
         }
 | _YY_KW_OBrack Expression _YY_KW_CBrack
         {
           $$ = abNewMatchfix(TPOS($1),
-                             abNewId(TPOS($1),ssymBracket),
+                             parseBracketOp($1, $3),
                              $2);
           abSetEnd($$, TEND($3));
         }

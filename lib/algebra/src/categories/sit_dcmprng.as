@@ -6,45 +6,26 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{DecomposableRing}
-\History{Manuel Bronstein}{17/2/2000}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of commutative rings whose elements can
-sometimes be decomposed into products (not to be confused with true
-factorization).}
-\begin{exports}
-\category{\astype{CommutativeRing}}\\
-\asexp{provablyIrreducible?}: & \% $\to$ \astype{Boolean}\\
-\asexp{someFactors}: & \% $\to$ \astype{List} \% & Get some factors\\
-\end{exports}
-#endif
 
+-- Historical documentation: DecomposableRing: Manuel Bronstein; 17/2/2000; created.
++++: Commutative rings whose elements can sometimes be decomposed into products (not to
++++: be confused with true factorization).
 define DecomposableRing: Category == CommutativeRing with {
+	+++: Returns true if $x$ can be proven to be irreducible, false if either $x$ is
+	+++: reducible or the proof of irreducibility cannot be obtained quickly enough.
+	+++:
+	+++: This function is not meant to use factorization or catch all irreducible elements,
+	+++: even when those functionalities are available. It is however meant to be efficient.
+	+++:
+	+++: $x$ denotes a ring element.
 	provablyIrreducible?: % -> Boolean;
-#if ALDOC
-\aspage{provablyIrreducible?}
-\Usage{\name~x}
-\Signature{\%}{\astype{Boolean}}
-\Params{ {\em x} & \% & A ring element\\ }
-\Retval{Returns \true if $x$ can be proven to be irreducible, \false
-if either $x$ is reducible or the proof of irreducibility cannot be
-obtained quickly enough.}
-\Remarks{This function is not meant to use factorization or catch all
-irreducible elements, even when those functionalities are available.
-It is however meant to be efficient.}
-#endif
+	+++: Returns $[x_1,…,x_n]$ such that each $x_i$ divides $x$ exactly.
+	+++:
+	+++: This function is not meant to use factorization or return a complete decomposition,
+	+++: even when those functionalities are available. It is however meant to be efficient.
+	+++:
+	+++: Arguments: $x$: a ring element.
 	someFactors: % -> List %;
-#if ALDOC
-\aspage{someFactors}
-\Usage{\name~x}
-\Signature{\%}{\astype{List} \%}
-\Params{ {\em x} & \% & A ring element\\ }
-\Retval{Returns $[x_1,\dots,x_n])$ such that each $x_i$ divides $x$ exactly.}
-\Remarks{This function is not meant to use factorization or return a
-complete decomposition, even when those functionalities are available.
-It is however meant to be efficient.}
-#endif
 	default {
 		someFactors(x:%):List %			== [x];
 		provablyIrreducible?(x:%):Boolean	== false;

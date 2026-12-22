@@ -18,13 +18,14 @@ macro {
         MI == MachineInteger;
 }
 
-+++ `RecursiveMultivariatePolynomial0(UP,R,V)' provides a basic domain for 
-+++ multivariate polynomials with coefficients in `R' and variables 
-+++ in `V'. The representation is recursive by using `UP'.
-+++ Author: Marc Moreno Maza
-+++ Date Created: 02/1996
-+++ Date Last Update: 12/07/2001
+-- Author: Marc Moreno Maza
+-- Date Created: 02/1996
+-- Date Last Update: 12/07/2001
 
+-- Historical documentation: RecursiveMultivariatePolynomial0: Marc Moreno Maza; 08/07/01;
+-- created.
++++: Multivariate polynomials over $R$ with variables in $V$, represented
++++: recursively by the univariate polynomial constructor $UP$.
 RecursiveMultivariatePolynomial0(_
   UP: (R: Join(ArithmeticType, ExpressionType), avar: Symbol == new()
        ) -> UnivariatePolynomialAlgebra(R), _
@@ -210,7 +211,7 @@ RecursiveMultivariatePolynomial0(_
       ---------------------------------------------------
 
        nonZeroCoefficients(p:%): Generator(R)  == generate {
-            local toSee : List(%) := [p];
+            local toSee : List(%) := [p]$List(%);
             local ip: %;
             local u: U;
             local v: V;
@@ -493,32 +494,3 @@ RecursiveMultivariatePolynomial0(_
          }
       }
 }
-
-
-#if ALDOC
-\thistype{RecursiveMultivariatePolynomial0}
-\History{Marc Moreno Maza}{08/07/01}{created}
-\Usage{import from \this~(UP,R,V)}
-\Params{
-{\em UP} &
-(T: Join(\altype{ArithmeticType}, \altype{ExpressionType})) $\to$ POL~T &
-Univariate functor\\
-{\em R} & \altype{Ring} & The coefficient ring\\
-{\em V} & \altype{VariableType} & The variables\\
-}
-\begin{aswhere}
-POL &==& \altype{UnivariatePolynomialAlgebra}\\
-\end{aswhere}
-\Descr{\this~(UP,R,V) provides a basic domain for 
-multivariate polynomials with coefficients in {\em R} and variables 
-in {\em V}. The representation is recursive by means of {\em UP}.
-}
-\begin{exports}
-\category{\altype{RecursiveMultivariatePolynomialCategory0}(R,V)} \\
-\alexp{univariate}: & \% $\to$ UP \%  
-         & Convert to univariate w.r.t. the greatest variable  \\
-\alexp{multivariate}: & (UP(\%), V) $\to$ \%  
-         & Convert to multivariate with given variable  \\
-\end{exports}
-#endif
-

@@ -1,16 +1,16 @@
 "funct7.as", line 19: (h false)(x)
                       ..........^
-[L19 C11] #1 (Error) Argument 1 of `h(false)' did not match any possible parameter type.
+[L19 C11] #1 (Error) Argument 1 of `(h(false))' did not match any possible parameter type.
     These possible types were rejected:
       -- SingleInteger
       -- DoubleFloat
     Expected type Integer -> Boolean.
 
 "funct7.as", line 20: (h false)(x,true)
-                      .^
-[L20 C2] #2 (Error) There are no suitable meanings for the operator `h(false)'.
-  (...): (x: Integer -> Boolean) -> Integer
+                      ^
+[L20 C1] #2 (Error) There are no suitable meanings for the operator `(h(false))'.
   (...): (x: Integer -> Boolean) -> Boolean
+  (...): (x: Integer -> Boolean) -> Integer
       rejected because it cannot take 2 arguments.
 
 "funct7.as", line 21: g(f) 

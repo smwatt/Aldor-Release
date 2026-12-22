@@ -77,6 +77,9 @@ abNewEmpty(AbSynTag abtag, Length argc)
 
         ab->abGen.hdr.pos       = spstackEmpty;
         ab->abGen.hdr.state     = AB_State_AbSyn;
+        ab->abGen.hdr.infix     = false;
+        ab->abGen.hdr.infixInterior = false;
+        ab->abGen.hdr.elaborated = false;
 
         ab->abGen.hdr.use       = AB_Use_LIMIT;
 
@@ -215,7 +218,10 @@ abFree(AbSyn ab)
                 tfReleaseExpr(abTForm(ab), ab);
 
         if (ab->abHdr.seman)
-            stoFree((void *) ab->abHdr.seman);
+        {
+                if (abElaboration(ab)) abFree(abElaboration(ab));
+                stoFree((void *) ab->abHdr.seman);
+        }
 
         stoFree((void *) ab);
 }
@@ -270,6 +276,9 @@ abCopy(AbSyn ab)
                         abArgv(abnew)[i] = abCopy(abArgv(ab)[i]);
 
         abnew->abHdr.pos = spstackCopy(ab->abHdr.pos);
+        abnew->abHdr.infix = ab->abHdr.infix;
+        abnew->abHdr.infixInterior = ab->abHdr.infixInterior;
+        abnew->abHdr.elaborated = ab->abHdr.elaborated;
 
         if (abHasTag(ab, AB_Id) && abComment(ab))
                 abSetComment(abnew, abComment(ab).copy());
@@ -487,7 +496,7 @@ abPrintClipped0(FILE *fout, AbSyn ab, int *pMaxNodes)
                     }
                 }
                 else
-                    cc = fprintf(fout, "%s",  (abLeafSym(ab)).string());
+                        cc = fprintf(fout, "%s", (abLeafSym(ab)).string());
                 break;
         case AB_DocText:
                 findent += 2;
@@ -579,6 +588,9 @@ abEqual(AbSyn a, AbSyn b)
 
         if (abTag(a) != abTag(b) || abArgc(a) != abArgc(b))
                 return false;
+        // Prefix and infix syntax can choose different arities before typing.
+        // Semantic equality below uses selected meanings instead of this bit.
+        if (a->abHdr.infix != b->abHdr.infix) return false;
 
         if (abIsLeaf(a)) {
                 switch (abTag(a)) {
@@ -614,6 +626,9 @@ abEqualDeclMods(AbSyn ab, bool decls)
 
         while (changed)
                 switch (abTag(ab)) {
+                case AB_Paren:
+                        ab = ab->abParen.expr;
+                        break;
                 case AB_Declare:
                         if (decls)
                                 ab = ab->abDeclare.type;
@@ -646,6 +661,18 @@ abEqualModDeclares0(AbSyn ab1, AbSyn ab2, bool decls)
         if (abTag(ab1) != abTag(ab2) || abArgc(ab1) != abArgc(ab2))
                 return false;
 
+        // Pending type expressions have not selected an application yet.
+        // Prefix provenance and grouping of same-infix children can change
+        // that selection; do not equate those expressions by stripping it.
+        // Mapping syntax has its own normalization and never participates in
+        // n-ary application. A generated map and its written declaration must
+        // still denote the same signature (including category defaults).
+        bool pending = (abState(ab1) != AB_State_HasUnique ||
+                        abState(ab2) != AB_State_HasUnique) &&
+                       !abIsAnyMap(ab1) && !abIsAnyMap(ab2);
+        if (pending && ab1->abHdr.infix != ab2->abHdr.infix)
+                return false;
+
         else if (abIsLeaf(ab1))
                 return abEqual(ab1, ab2);
 
@@ -658,10 +685,21 @@ abEqualModDeclares0(AbSyn ab1, AbSyn ab2, bool decls)
         else {
                 Length  i;
                 decls &= abHasTag(ab1, AB_Comma) || abIsAnyMap(ab1);
-                for (i = 0; i < abArgc(ab1); i += 1)
+                for (i = 0; i < abArgc(ab1); i += 1) {
+                        if (pending && i > 0 && abIsApply(ab1) && ab1->abHdr.infix) {
+                                auto boundary = [](AbSyn parent, AbSyn child) {
+                                        if (!abHasTag(child, AB_Paren)) return false;
+                                        child = abSkipParens(child);
+                                        return abIsApply(child) && child->abHdr.infix &&
+                                               abEqual(abApplyOp(parent), abApplyOp(child));
+                                };
+                                if (boundary(ab1, abArgv(ab1)[i]) != boundary(ab2, abArgv(ab2)[i]))
+                                        return false;
+                        }
                         if (!abEqualModDeclares0(abArgv(ab1)[i],
                                                  abArgv(ab2)[i], decls))
                                 return false;
+                }
                 return true;
         }
 }
@@ -682,11 +720,16 @@ abEqualModDeclares(AbSyn ab1, AbSyn ab2)
         h &= 0x3FFFFFFF;                \
 }
 
-Hash
-abHash(AbSyn ab)
+// Structural hashes distinguish grouping. Semantic type hashes use the same
+// historical recurrence while ignoring grouping at every nested child.
+local Hash
+abHash0(AbSyn ab, bool skipParens)
 {
         Hash    h = 0;
         Length  i;
+
+        if (skipParens && abHasTag(ab, AB_Paren))
+                return abHash0(ab->abParen.expr, true);
 
         if (abIsSymTag(abTag(ab)))
                 h = strHash((abLeafSym(ab)).string());
@@ -695,16 +738,23 @@ abHash(AbSyn ab)
         else if (abIsStrTag(abTag(ab)))
                 h = strHash(abLeafStr(ab));
         else if (abTag(ab) == AB_Lambda) {
-                abHashArg(h, abHash(ab->abLambda.param));
-                abHashArg(h, abHash(ab->abLambda.rtype));
+                abHashArg(h, abHash0(ab->abLambda.param, skipParens));
+                abHashArg(h, abHash0(ab->abLambda.rtype, skipParens));
         }
         else
                 for (i = 0; i < abArgc(ab); i++)
-                        abHashArg(h, abHash(abArgv(ab)[i]));
+                        abHashArg(h, abHash0(abArgv(ab)[i], skipParens));
 
         h += abInfo(abTag(ab)).hash;
+        if (!skipParens && ab->abHdr.infix) abHashArg(h, 1);
         h &= 0x3FFFFFFF;
         return h;
+}
+
+Hash
+abHash(AbSyn ab)
+{
+        return abHash0(ab, false);
 }
 
 Hash
@@ -729,6 +779,8 @@ abHashModDeclares(AbSyn ab)
         Hash    h = 0;
         Length  i;
 
+        if (abHasTag(ab, AB_Paren))
+                return abHashModDeclares(ab->abParen.expr);
         if (abHasTag(ab, AB_Declare))
                 return abHashModDeclares(ab->abDeclare.type);
         if (abHasTag(ab, AB_Qualify))
@@ -742,7 +794,7 @@ abHashModDeclares(AbSyn ab)
                 h = strHash(abLeafStr(ab));
         else if (abHasTag(ab, AB_Define)) {
                 abHashArg(h, abHashModDeclares(ab->abDefine.lhs));
-                abHashArg(h, abHash(ab->abDefine.rhs));
+                abHashArg(h, abHash0(ab->abDefine.rhs, true));
         }
         else if (abHasTag(ab, AB_Comma)) {
                 for (i = 0; i < abArgc(ab); i++)
@@ -750,7 +802,7 @@ abHashModDeclares(AbSyn ab)
         }
         else
                 for (i = 0; i < abArgc(ab); i++)
-                        abHashArg(h, abHash(abArgv(ab)[i]));
+                        abHashArg(h, abHash0(abArgv(ab)[i], true));
 
         h += abInfo(abTag(ab)).hash;
         h &= 0x3FFFFFFF;
@@ -805,7 +857,117 @@ abNewNofix(SrcPos pos, AbSyn op)
 AbSyn
 abNewInfix(SrcPos pos, AbSyn op, AbSyn a, AbSyn b)
 {
-        return abNew(AB_Apply, pos, 3, op, a, b);
+        AbSyn ab = abNew(AB_Apply, pos, 3, op, a, b);
+        // Mapping syntax is a special form, not a candidate application.
+        // Its written and compiler-constructed signatures retain the same
+        // structural identity used by default declarations and binders.
+        ab->abHdr.infix = !abIsAnyMap(ab);
+        return ab;
+}
+
+/*
+ * Preserve the parser's binary tree as the fallback. Only edges made by the
+ * same syntactic infix operator are traversed: Paren and prefix Apply nodes
+ * are boundaries, even when their operators have the same meaning. Interior
+ * nodes belong to this entire chain and must not independently try a shorter
+ * n-ary application if the whole-chain application is unavailable.
+ *
+ * The alternative is an ordinary application, with the already bound lexical
+ * scopes copied by sefoCopy. It is inferred by the existing map/Tuple rules;
+ * it is neither a second execution nor a separate binding of source variables.
+ */
+static void
+abCollectInfix(AbSyn ab, AbSyn op, std::vector<AbSyn>& args, bool interior)
+{
+        if (abHasTag(ab, AB_Apply) && ab->abHdr.infix &&
+            abApplyArgc(ab) == 2 && abEqual(abApplyOp(ab), op)) {
+                ab->abHdr.infixInterior = interior;
+                abCollectInfix(abApplyArg(ab, 0), op, args, true);
+                abCollectInfix(abApplyArg(ab, 1), op, args, true);
+        }
+        else args.push_back(ab);
+}
+
+AbSyn
+abNaryApplication(AbSyn ab)
+{
+        if (!ab->abHdr.infix || ab->abHdr.infixInterior || abIsAnyMap(ab))
+                return NULL;
+        std::vector<AbSyn> args;
+        abCollectInfix(ab, abApplyOp(ab), args, false);
+        if (args.size() < 3) return NULL;
+        AbSyn app = abNewEmpty(AB_Apply, args.size() + 1);
+        abSetPos(app, abPos(ab));
+        abSetEnd(app, abEnd(ab));
+        abUse(app) = abUse(ab);
+        abApplyOp(app) = sefoCopy(abApplyOp(ab));
+        for (size_t i = 0; i < args.size(); ++i)
+                abApplyArg(app, i) = sefoCopy(args[i]);
+        return app;
+}
+
+AbSyn abElaboration(AbSyn ab) { return ab->abHdr.seman ? ab->abHdr.seman->elaboration : NULL; }
+bool
+abIsTypeOfSyntax(AbSyn ab)
+{
+        return abHasTag(ab, AB_TypeOf) ||
+               (abIsApplyOf(ab, Symbol::internConst("TypeOf")) && abApplyArgc(ab) == 1);
+}
+
+bool
+abNeedsExtendedSyntaxReader(AbSyn ab)
+{
+        // Exported macros may still contain an unnormalized TypeOf Apply.
+        if (abIsTypeOfSyntax(ab) || abHasTag(ab, AB_TypedPair) ||
+            abHasTag(ab, AB_Splice) || (abIsApply(ab) && ab->abHdr.infix))
+                return true;
+        if (!abIsLeaf(ab))
+                for (int i = 0; i < abArgc(ab); ++i)
+                        if (abNeedsExtendedSyntaxReader(abArgv(ab)[i])) return true;
+        return false;
+}
+AbSyn
+abPreferred(AbSyn ab)
+{
+        AbSyn alternatives = abElaboration(ab);
+        if (abIsApply(ab) || abHasTag(ab, AB_TypeOf)) return alternatives;
+        if (abHasTag(ab, AB_TypedPair) && alternatives && abArgc(alternatives) &&
+            abHasTag(abArgv(alternatives)[0], AB_TypedPair))
+                return abArgv(alternatives)[0];
+        return nullptr;
+}
+void abSetElaboration(AbSyn ab, AbSyn app)
+{
+        if (!ab->abHdr.seman) ab->abHdr.seman = abNewSemantics();
+        ab->abHdr.seman->elaboration = app;
+}
+
+void
+abElaborate(AbSyn source, AbSyn selected)
+{
+        // Inferred trees may also be retained by TForms, so they must not be
+        // recursively freed here. Detach losing alternatives and clear every
+        // inactive flexible-array slot: the managed object scanner sees its
+        // physical allocation, not only its new logical argc. Unreferenced
+        // trees become collectible; legitimate type-form references survive.
+        assert(abArgc(source) >= 1 && abState(selected) == AB_State_HasUnique);
+        if (abState(source) == AB_State_HasPoss) tpossFree(abTPoss(source));
+        for (int i = 0; i < abArgc(source); ++i)
+                abArgv(source)[i] = nullptr;
+        abSetElaboration(source, nullptr);
+        abSetTag(source, AB_Paren);
+        source->abHdr.argc = 1;
+        source->abHdr.infix = source->abHdr.infixInterior = false;
+        source->abHdr.elaborated = true;
+        abArgv(source)[0] = selected;
+        abTUnique(source) = abTUnique(selected);
+        abSetState(source, AB_State_HasUnique);
+        // Match ordinary Paren inference: a contextual value embedding belongs
+        // to the wrapper, while the call's argument embedding stays on the call.
+        abCopyValueContext(selected, source);
+        if (abEmbedArg(selected) & (AB_Embed_RawToUnary | AB_Embed_UnaryToRaw))
+                abSetImplicit(selected, NULL);
+        abSetTContext(selected, abEmbedApply(selected));
 }
 
 AbSyn
@@ -840,6 +1002,15 @@ abNewMatchfix(SrcPos pos, AbSyn op, AbSyn a)
 /*
  * Used as a functional argument.
  */
+// Semantic queries may look through grouping without changing the source tree.
+AbSyn
+abSkipParens(AbSyn ab)
+{
+        while (ab && abTag(ab) == AB_Paren)
+                ab = ab->abParen.expr;
+        return ab;
+}
+
 AbSyn
 abArgf(AbSyn ab, Length i)
 {
@@ -995,10 +1166,17 @@ abNewApplyDeclaredArg(AbSyn app)
       a        = abNewEmpty(AB_Comma, n);
       abSetPos(a, ((n == 0) ? abPos(app) : abPos(v[0])));
 
-      for (i = 0; i < n; i++)
+      for (i = 0; i < n; i++) {
+           // This helper constructs formal parameters, not expression values.
+           while(abHasTag(v[i],AB_Paren)) {
+                AbSyn delimiter = v[i];
+                v[i] = v[i]->abParen.expr;
+                abFreeNode(delimiter);
+           }
            abArgv(a)[i] = abHasTag(v[i], AB_Id)
                   ? abNewDeclare(abPos(v[i]),v[i], abNewNothing(abPos(v[i])))
                   : v[i];
+      }
       abSetEnd(a, ((n == 0) ? abEnd(app) : abEnd(v[n-1])));
 
       return a;
@@ -1108,14 +1286,18 @@ abLeafEnd(AbSyn ab)
 
         switch (abTag(ab)) {
         case AB_Blank:
-                off = strlen((ab->abBlank.sym).string()); break;
+                off = strlen((ab->abBlank.sym).string());
+                break;
         case AB_Id:
-                off = strlen((ab->abId.sym).string()); break;
+                off = strlen((ab->abId.sym).string());
+                break;
         case AB_IdSy:
-                off = strlen((ab->abIdSy.sym).string()); break;
+                off = strlen((ab->abIdSy.sym).string());
+                break;
         case AB_DocText:
                 /*!! Assuming single line ++ */
-                off = (ab->abDocText.doc).length(); break;
+                off = (ab->abDocText.doc).length();
+                break;
         case AB_LitInteger:
                 off = strlen(ab->abLitInteger.str); break;
         case AB_LitFloat:
@@ -1215,7 +1397,7 @@ abToSExpr(AbSyn ab)
                 break;
                 }
           default:
-                sx  = sxCons(abInfo(abTag(ab)).sxsym, sxNil);
+                sx  = sxCons(abInfo(abIsApply(ab) && ab->abHdr.infix ? AB_Infix : abTag(ab)).sxsym, sxNil);
                 for (ai = 0; ai < abArgc(ab); ai++)
                         sx = sxCons(abToSExpr(abArgv(ab)[ai]), sx);
                 sx = sxNReverse(sx);
@@ -1261,6 +1443,8 @@ abFrSExpr(SExpr sx)
         op   = sxiToSymbol(ss);
         argc = sxiLength(sx) - 1;               /* -1 for tag */
         tag  = (AbSynTag) symCoInfo(op)->abTagVal;
+        bool infix = tag == AB_Infix;
+        if (infix) tag = AB_Apply;
 
         switch (tag) {
           case AB_Blank:
@@ -1288,6 +1472,7 @@ abFrSExpr(SExpr sx)
         }
 
         abSetPos(ab, sxiPos(sx));
+        ab->abHdr.infix = infix;
         return ab;
 }
 
@@ -1331,7 +1516,9 @@ abToBuffer(Buffer buf, AbSyn ab)
         AbSynTag        tag = abTag(ab);
         UShort          i, argc;
 
-        BUF_PUT_BYTE(buf, tag);
+        // Uninferred exported syntax (notably macros) must retain the infix
+        // boundary. Existing tag numbers and old AO syntax remain readable.
+        BUF_PUT_BYTE(buf, tag == AB_Apply && ab->abHdr.infix ? AB_Infix : tag);
 
         switch (tag) {
         case AB_Nothing:
@@ -1366,6 +1553,12 @@ abFrBuffer(Buffer buf)
         AbSynTag tag;
         int      i, argc;
         BUF_GET_BYTE(buf, tag);
+        if (tag >= AB_LIMIT)
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "invalid abstract syntax tag in exported macro");
+        bool infix = tag == AB_Infix;
+        if (infix)
+                tag = AB_Apply;
         switch (tag) {
         case AB_Nothing:
                 ab = abNewNothing(SrcPos::none);
@@ -1393,6 +1586,7 @@ abFrBuffer(Buffer buf)
                         abArgv(ab)[i] = abFrBuffer(buf);
                 break;
         }
+        ab->abHdr.infix = infix;
         return ab;
 }
 
@@ -1478,6 +1672,10 @@ struct ab_info abInfoTable[] = {
         {AB_While,       0, 0,  "While",        KW_While    },
         {AB_With,        0, 0,  "With",         KW_With     },
         {AB_Yield,       0, 0,  "Yield",        KW_Yield    },
+        {AB_Infix,       0, 0,  "Infix",        TK_LIMIT    },
+        {AB_TypeOf,      0, 0,  "TypeOf",       TK_LIMIT    },
+        {AB_TypedPair,   0, 0,  "TypedPair",    TK_LIMIT    },
+        {AB_Splice,      0, 0,  "Splice",       TK_LIMIT    },
 
         {AB_LIMIT,       0, 0,  "LIMIT",        TK_LIMIT    }
 };
@@ -1493,6 +1691,9 @@ abEqualMods(Sefo sefo)
 
         while (changed)
                 switch (abTag(sefo)) {
+                case AB_Paren:
+                        sefo = sefo->abParen.expr;
+                        break;
                 case AB_Hide:
                         sefo = sefo->abHide.type;
                         break;
@@ -1540,6 +1741,47 @@ abEqualMods(Sefo sefo)
 void
 abTransferSemantics(AbSyn from, AbSyn to)
 {
+        if (from == to)
+                return;
+        if (abState(to) > abState(from) || abHasTag(to, AB_Blank))
+                return;
+        AbSyn plainFrom = abSkipParens(from), plainTo = abSkipParens(to);
+        if (abState(plainTo) > abState(plainFrom) ||
+            abHasTag(plainTo, AB_Blank))
+                return;
+        bool changedArity = abIsApply(plainFrom) && abIsApply(plainTo) &&
+                            plainTo->abHdr.infix &&
+                            abArgc(plainFrom) != abArgc(plainTo) &&
+                            abEqual(abApplyOp(plainFrom), abApplyOp(plainTo));
+        if (abState(from) == AB_State_HasUnique &&
+            abState(to) != AB_State_HasUnique &&
+            ((from->abHdr.elaborated && !to->abHdr.elaborated) ||
+             changedArity || abHasTag(plainTo, AB_TypeOf) ||
+             abHasTag(plainTo, AB_TypedPair))) {
+                // Cached TForms can infer one copy of a source expression
+                // before transferring its semantics to another. The cache
+                // already established the original syntax/scope identity.
+                // Transfer the selected elaboration as a whole: recursively
+                // pairing a n-ary argument vector or a domain value with the
+                // original binary/TypeOf syntax would misalign their children.
+                AbSyn selected = sefoCopy(
+                        from->abHdr.elaborated ? from->abParen.expr : from);
+                abElaborate(to, selected);
+                // The selected child's value embedding was moved onto from's
+                // wrapper. Preserve it when transferring that elaboration.
+                abCopyValueContext(from, to);
+                abTUnique(to) = abTUnique(from);
+                if (abTForm(from))
+                        abSetTForm(to, abTForm(from));
+                return;
+        }
+        // Align grouping before the broader equal-modifiers fallback. Peeling
+        // PretendTo/RestrictTo as well would skip their type operands, leaving
+        // copied type identifiers without meanings when an archive is written.
+        if (abTag(from) != abTag(to)) {
+                from = abSkipParens(from);
+                to = abSkipParens(to);
+        }
         if (abState(to) > abState(from))
                 return;
 
@@ -1576,6 +1818,7 @@ abTransferSemantics(AbSyn from, AbSyn to)
                 abSetTContext(to, abTContext(from));
                 abSetDefineIdx(to, abDefineIdx(from));
                 abSetExtendFrontier(to, abExtendFrontier(from));
+                if (abElaboration(from)) abSetElaboration(to, sefoCopy(abElaboration(from)));
         }
 
         switch (abState(from)) {
@@ -1621,6 +1864,7 @@ abNewSemantics(void)
         as->defnIdx     = -1;
         as->impl        = NULL;
         as->extendFrontier = -1;
+        as->elaboration = NULL;
 
         return as;
 }
@@ -1703,6 +1947,105 @@ abSetImplicit(AbSyn ab, AbSyn imp)
         return imp;
 }
 
+AbSyn
+abPackedRaw(AbSyn ab)
+{
+        return (abEmbedArg(ab) & AB_Embed_UnaryToRaw) ? abImplicit(ab) : NULL;
+}
+
+AbSyn
+abPackedBox(AbSyn ab)
+{
+        if (!(abEmbedArg(ab) & AB_Embed_RawToUnary))
+                return NULL;
+        AbSyn imp = abImplicit(ab);
+        if (abEmbedArg(ab) & AB_Embed_UnaryToRaw) {
+                assert(imp && abHasTag(imp, AB_Apply) && abApplyArgc(imp) == 1);
+                imp = abApplyArg(imp, 0);
+        }
+        return imp;
+}
+
+void
+abSetPackedCallbacks(AbSyn ab, AbSyn box, AbSyn raw)
+{
+        const AbEmbed mask = AB_Embed_RawToUnary | AB_Embed_UnaryToRaw;
+        AbEmbed       embed = 0;
+        AbSyn         imp = NULL;
+        if (box) {
+                embed |= AB_Embed_RawToUnary;
+                imp = box;
+        }
+        if (raw) {
+                embed |= AB_Embed_UnaryToRaw;
+                imp = raw;
+        }
+        if (box && raw) {
+                // Keep the selected calls and their logical types. A fresh
+                // outer call avoids modifying a borrowed typing copy, whose
+                // implicit meaning can already refer to the older raw call.
+                assert(abHasTag(raw, AB_Apply) && abApplyArgc(raw) == 1);
+                assert(abState(raw) == AB_State_HasUnique &&
+                       abState(box) == AB_State_HasUnique);
+                // TI established each call in this value's logical context;
+                // this storage operation neither selects nor proves a new
+                // application from equal types or equal carrier widths.
+                if (abApplyArg(raw, 0) != box) {
+                        imp = sefoCopy(raw);
+                        // General syntax copying intentionally drops impl.
+                        // This same-context call retains the exact selection,
+                        // including NULL, without restoring a Syme default.
+                        abSetImpl(abApplyOp(imp), abSymeImpl(abApplyOp(raw)));
+                        abApplyArg(imp, 0) = box;
+                }
+        }
+        if (embed)
+                abSetImplicit(ab, imp);
+        abSetTContext(ab, (abTContext(ab) & ~mask) | embed);
+}
+
+local bool
+abSamePackedCallback(AbSyn a, AbSyn b)
+{
+        if (a == b)
+                return true;
+        if (!a || !b)
+                return false;
+        assert(abHasTag(a, AB_Apply) && abApplyArgc(a) == 1);
+        assert(abHasTag(b, AB_Apply) && abApplyArgc(b) == 1);
+        return tfEqual(abTUnique(a), abTUnique(b)) &&
+               tfEqual(abTUnique(abApplyArg(a, 0)),
+                       abTUnique(abApplyArg(b, 0))) &&
+               abSymeImpl(abApplyOp(a)) == abSymeImpl(abApplyOp(b)) &&
+               sefoEqual(abApplyOp(a), abApplyOp(b));
+}
+
+void
+abCopyValueContext(AbSyn from, AbSyn to)
+{
+        const AbEmbed mask = AB_Embed_RawToUnary | AB_Embed_UnaryToRaw;
+        AbEmbed       incoming = abEmbedArg(from);
+        if (!((incoming | abEmbedArg(to)) & mask)) {
+                abAddTContext(to, incoming);
+                return;
+        }
+        AbSyn valueBox = abPackedBox(from), contextRaw = abPackedRaw(to);
+        AbSyn previousBox = abPackedBox(to), incomingRaw = abPackedRaw(from);
+        // The selected value supplies boxing; its receiving context supplies
+        // raw conversion. Repeated transfer may retain the same selection,
+        // but must never discard a different selected declaration silently.
+        if ((valueBox && previousBox &&
+             !abSamePackedCallback(valueBox, previousBox)) ||
+            (contextRaw && incomingRaw &&
+             !abSamePackedCallback(contextRaw, incomingRaw)))
+                comsgFatal(
+                        to, ALDOR_E_ExplicitMsg,
+                        "Packed callback selections disagree during transfer");
+        abAddTContext(to, incoming & ~mask);
+        abSetPackedCallbacks(to, valueBox ? valueBox : previousBox,
+                             contextRaw ? contextRaw : incomingRaw);
+}
+
 TForm
 abSetTForm(AbSyn ab, TForm tform)
 {
@@ -1780,6 +2123,50 @@ abReferTPoss(AbSyn ab)
         return result;
 }
 
+/* Collect all declared identifiers without treating a category tuple as a
+ * declaration or rewriting the original declaration group. */
+
+local bool
+abDeclarationIdsP(AbSyn ab, bool withinDeclaration)
+{
+        ab = abSkipParens(ab);
+        if (abTag(ab) == AB_Id)
+                return withinDeclaration;
+        if (abTag(ab) == AB_Declare)
+                return abDeclarationIdsP(ab->abDeclare.id, true);
+        if (abTag(ab) != AB_Comma || abArgc(ab) == 0)
+                return false;
+        for (Length i = 0; i < abArgc(ab); ++i)
+                if (!abDeclarationIdsP(abArgv(ab)[i], withinDeclaration))
+                        return false;
+        return true;
+}
+
+local List<AbSyn>
+abDeclaredIdsCollect(AbSyn ab, List<AbSyn> ids)
+{
+        ab = abSkipParens(ab);
+        if (abTag(ab) == AB_Declare)
+                return abDeclaredIdsCollect(ab->abDeclare.id, ids);
+        if (abTag(ab) == AB_Comma) {
+                for (Length i = 0; i < abArgc(ab); ++i)
+                        ids = abDeclaredIdsCollect(abArgv(ab)[i], ids);
+        }
+        else {
+                assert(abTag(ab) == AB_Id);
+                ids = listCons<AbSyn>(ab, ids);
+        }
+        return ids;
+}
+
+List<AbSyn>
+abDeclaredIds(AbSyn ab)
+{
+        if (!abDeclarationIdsP(ab, false))
+                return listNil<AbSyn>;
+        return listNReverse<AbSyn>(abDeclaredIdsCollect(ab, listNil<AbSyn>));
+}
+
 /*
  * Find the identifier in a Declare/Define/Assign. Should not be
  * invoked with a multi ...
@@ -1809,6 +2196,9 @@ abDefineeIdOrElse(AbSyn ab, AbSyn failed)
         });
         while (abTag(ab) != AB_Id)
                 switch (abTag(ab)) {
+                case AB_Paren:
+                        ab = ab->abParen.expr;
+                        break;
                 case AB_Assign:
                         ab = ab->abAssign.lhs;
                         break;
@@ -1872,6 +2262,9 @@ abDefineeTypeOrElse(AbSyn ab, AbSyn failed)
         });
         while (abTag(ab) != AB_Declare)
                 switch (abTag(ab)) {
+                case AB_Paren:
+                        ab = ab->abParen.expr;
+                        break;
                 case AB_Assign:
                         ab = ab->abAssign.lhs;
                         break;

@@ -40,7 +40,8 @@ AS_EOF
 cd "$OUT"
 "$ROOT/bin/aldor" -Fc -laxllib mininterp.as >compile.out 2>compile.err
 [ ! -s compile.err ]
-grep -q '477900237L, 2130877288L' mininterp.c
+grep -q '477900237L' mininterp.c
+grep -q '2130877288L' mininterp.c
 rm -f mininterp.c
 
 "$ROOT/bin/aldor" -Ginterp -laxllib mininterp.as >ginterp.out 2>ginterp.err

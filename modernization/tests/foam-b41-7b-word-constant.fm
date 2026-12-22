@@ -1,0 +1,17 @@
+; B41.7b: a source NonAssoc boundary can delay creation of a Word literal
+; until after copy propagation. A subsequent round must recognize that literal.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam))
+ (DDecl Consts (Decl Prog "smoke" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0) (Prog 0 2 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals (Decl Word "step" -1 4)) (DFluid) (DEnv 4)
+   (Seq
+    (Set (Loc 0) (Cast Word (NonAssoc (Bits64 1 0 0 0 0 0 0 0))))
+    (If (BCall SIntEQ (Cast SInt (Loc 0)) (SInt 1)) 0)
+    (Set (Glo 1) (SInt 99)) (Goto 1)
+    (Label 0) (Set (Glo 1) (SInt 42))
+    (Label 1) (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))
+  (Def (Glo 1) (SInt 0))))

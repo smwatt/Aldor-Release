@@ -1,0 +1,13 @@
+{
+  "contractsByRadix": {
+    "2": 3177,
+    "4": 21675,
+    "8": 15987
+  },
+  "algorithmChecks": 80910,
+  "unboundedColumnCasesOutsideThreeDigitContract": 768,
+  "outsideCasesExceedingThreeDigits": 1,
+  "maxPropagationLength": 6,
+  "FAIL": 0,
+  "SKIP": 0
+}

@@ -1,0 +1,143 @@
+[
+  {
+    "name": "operations",
+    "source": "operations.as",
+    "baseline_fixture": "operation-arguments",
+    "expected_stdout": "PASS operation arguments 3\n",
+    "reject": false,
+    "stage": "static-identity"
+  },
+  {
+    "name": "overloads",
+    "source": "overloads.as",
+    "baseline_fixture": "qualified-overloads-fixed",
+    "expected_stdout": "PASS qualified overloads 5\n",
+    "reject": false,
+    "stage": "static-identity"
+  },
+  {
+    "name": "qualified-negative",
+    "source": "qualified-negative.as",
+    "baseline_fixture": "same-spelling-static-negative",
+    "expected_stdout": null,
+    "reject": true,
+    "stage": "static-identity",
+    "expected_diagnostic": "did not match any possible parameter type"
+  },
+  {
+    "name": "qualified-structural-negative",
+    "source": "qualified-structural-negative.as",
+    "baseline_fixture": "same-spelling-control-distinct-domains",
+    "expected_stdout": null,
+    "reject": true,
+    "stage": "static-identity",
+    "expected_diagnostic": "did not match any possible parameter type"
+  },
+  {
+    "name": "unasserted-negative",
+    "source": "unasserted-negative.as",
+    "baseline_fixture": "empty-marker-static-g",
+    "expected_stdout": null,
+    "reject": true,
+    "stage": "static-identity",
+    "expected_diagnostic": "did not match any possible parameter type"
+  },
+  {
+    "name": "structural-negative",
+    "source": "structural-negative.as",
+    "baseline_fixture": "empty-marker-static-plain",
+    "expected_stdout": null,
+    "reject": true,
+    "stage": "static-identity",
+    "expected_diagnostic": "did not match any possible parameter type"
+  },
+  {
+    "name": "ambiguous",
+    "source": "ambiguous.as",
+    "baseline_fixture": "ambiguous-untyped-alias",
+    "expected_stdout": null,
+    "reject": true,
+    "stage": "static-identity",
+    "expected_diagnostic": "Have determined 2 possible types"
+  },
+  {
+    "name": "defaults",
+    "source": "defaults.as",
+    "baseline_fixture": "category-default-operation",
+    "expected_stdout": "PASS property category default 2\n",
+    "reject": false,
+    "stage": "static-identity"
+  },
+  {
+    "name": "nested-operation-negative",
+    "source": "nested-operation-negative.as",
+    "baseline_fixture": "nested operation identity under a Type parameter",
+    "expected_stdout": null,
+    "reject": true,
+    "stage": "static-identity",
+    "expected_diagnostic": "did not match any possible parameter type"
+  },
+  {
+    "name": "runtime-operation",
+    "source": "runtime-operation.as",
+    "stage": "static-identity",
+    "reject": true,
+    "expected_diagnostic": "requires a statically resolved operation"
+  },
+  {
+    "name": "mutable-operation",
+    "source": "mutable-operation.as",
+    "stage": "static-identity",
+    "reject": true,
+    "expected_diagnostic": "requires a statically resolved operation"
+  },
+  {
+    "name": "unproved-has",
+    "source": "unproved-has.as",
+    "stage": "static-identity",
+    "reject": true,
+    "expected_diagnostic": "cannot be established statically"
+  },
+  {
+    "name": "proved-has",
+    "source": "proved-has.as",
+    "stage": "static-identity",
+    "reject": false,
+    "expected_stdout": "true\n"
+  },
+  {
+    "name": "mutable-owner",
+    "source": "mutable-owner.as",
+    "stage": "static-identity",
+    "reject": true,
+    "expected_diagnostic": "must be constant"
+  },
+  {
+    "name": "nested-mutable-operation",
+    "source": "nested-mutable-operation.as",
+    "stage": "static-identity",
+    "reject": true,
+    "expected_diagnostic": "requires a statically resolved operation"
+  },
+  {
+    "name": "dependent-forward",
+    "source": "dependent-forward.as",
+    "stage": "static-identity",
+    "reject": false,
+    "expected_stdout": "42\n"
+  },
+  {
+    "name": "dependent-forward-wrong",
+    "source": "dependent-forward-wrong.as",
+    "stage": "static-identity",
+    "reject": true,
+    "expected_diagnostic": "did not match"
+  },
+  {
+    "name": "ordinary-value-category",
+    "source": "ordinary-value-category.as",
+    "stage": "static-identity",
+    "reject": false,
+    "expected_stdout": "true\n"
+  }
+]

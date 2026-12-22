@@ -16,6 +16,10 @@
 #include "axlobs.h"
 #include "simpl.h"
 #include "opttools.h"
+#include "aoformat.h"
+#include "docgen.h"
+#include "optfoam.h"
+#include <stdexcept>
 
 bool    libDebug        = false;
 bool    libLazyDebug    = false;
@@ -43,83 +47,97 @@ bool    libRepDebug     = false;
 #define FILE_PUT_CHARS(fout, s, cc)                     \
         { fwrite(s, BYTE_BYTES, cc, fout); fflush(fout); }
 
+static void
+libFormatError(FileName name)
+{
+        comsgFatal(
+                NULL, ALDOR_E_ExplicitMsg,
+                strPrintf(
+                        "invalid or incompatible .ao library `%s': expected ALDOAO version 2, format 29.0 through 29.%u; rebuild libraries from source",
+                        name.unparseStatic(), ao29::maximumMinor));
+}
+
+// AO29.4 name provenance is ambiguous: unconditional normalization lost
+// source distinctions. Do not reinterpret those byte names under L1.1.
+static void
+libCheckNamePolicy(Lib lib, String name)
+{
+        if (lib->hdr.verMinor >= 5)
+                return;
+        for (const unsigned char *p = (const unsigned char *) name; *p; ++p)
+                if (*p >= 128)
+                        comsgFatal(
+                                NULL, ALDOR_E_ExplicitMsg,
+                                "Unicode names in this .ao use the retired identifier policy; rebuild from source with B46-L1.1.");
+}
 
 /* Portable external .ao envelope. */
-static const unsigned char libExtMagic[6] = {'A','L','D','O','A','O'};
-static const UByte libExtVersion = 1;
-static const UByte libExtCompression = 0;
+static const unsigned char libExtMagic[6] = {'A', 'L', 'D', 'O', 'A', 'O'};
+static const UByte         libExtVersion = 2;
+static const UByte         libExtCompression = 0;
 #define libExtHdrSize 8
 
 Offset
 libExternalPayloadOffset(FILE *f, Offset pos)
 {
         unsigned char h[libExtHdrSize];
-        if (fseek(f, pos, SEEK_SET) != 0 ||
+        if (pos < 0 || pos > LONG_MAX - libExtHdrSize ||
+            fseek(f, pos, SEEK_SET) != 0 ||
             fread(h, 1, libExtHdrSize, f) != libExtHdrSize ||
-            memcmp(h, libExtMagic, 6) != 0 ||
-            h[6] != libExtVersion || h[7] != libExtCompression)
+            memcmp(h, libExtMagic, 6) != 0 || h[6] != libExtVersion ||
+            h[7] != libExtCompression)
                 return (Offset) -1;
         return pos + libExtHdrSize;
 }
 
-/*
- * Return a private, writable image of the internal .ao payload.
- *
- * The bytes stored externally in an .ao file are deliberately not the
- * interpreter's working image.  The external representation has an Aldor
- * envelope (and may acquire compression in a later format revision), while
- * the interpreter historically mutates an internal library image whose
- * header starts at offset zero.  Keeping those two representations separate
- * is therefore intentional: fint and any future mutable consumer work only
- * on this normalized image and never need to know how the .ao was stored.
- *
- * Compression method 0 is currently the only supported external encoding, so
- * normalization is a byte-for-byte copy after the envelope.  A future method
- * (for example zlib) belongs here: decode it into the same offset-zero image
- * and leave the interpreter unchanged.
- *
- * The returned FILE * is a tmpfile owned by the caller.
- */
+/* Normalize external sections individually into a private writable image.
+ * Ordinary compiler reads retain selective section access. */
 FILE *
 libExternalMutableImage(FileName fname)
 {
-        FILE *src = fileRbOpen(fname);
-        Offset payload = libExternalPayloadOffset(src, (Offset) 0);
-        FILE *image;
-        unsigned char buf[64 * 1024];
-        size_t n;
-
-        if (payload == (Offset) -1) {
-                fclose(src);
+        Lib   lib = libRead(fname);
+        FILE *image = tmpfile();
+        if (!image) {
+                libClose(lib);
                 return NULL;
         }
-
-        image = tmpfile();
-        if (image == NULL) {
-                fclose(src);
-                return NULL;
-        }
-
-        if (fseek(src, payload, SEEK_SET) != 0) {
-                fclose(src);
-                fclose(image);
-                return NULL;
-        }
-
-        while ((n = fread(buf, 1, sizeof(buf), src)) != 0) {
-                if (fwrite(buf, 1, n, image) != n) {
-                        fclose(src);
+        ao29::Directory directory;
+        directory.minor = unsigned(lib->hdr.verMinor);
+        directory.boxProfile = lib->hdr.boxProfile;
+        std::uint64_t next = ao29::headerSize;
+        for (unsigned i = 0; i < lib->hdr.numSect; ++i) {
+                const auto                &section = lib->hdr.Section[i];
+                ao29::Section              entry{unsigned(section.name),
+                                                 section.codec,
+                                                 std::uint64_t(section.offset),
+                                                 std::uint64_t(section.length),
+                                                 section.rawLength,
+                                                 section.checksum};
+                std::vector<unsigned char> bytes;
+                if (!ao29::readSection(lib->file, lib->offset, entry, bytes)) {
                         fclose(image);
+                        libClose(lib);
                         return NULL;
                 }
+                entry.offset = next;
+                entry.codec = 0;
+                entry.storedSize = entry.rawSize;
+                if (!ao29::seek(image, 0, next) ||
+                    (!bytes.empty() && fwrite(bytes.data(), 1, bytes.size(),
+                                              image) != bytes.size())) {
+                        fclose(image);
+                        libClose(lib);
+                        return NULL;
+                }
+                next += entry.rawSize;
+                directory.sections.push_back(entry);
         }
-        if (ferror(src) || fflush(image) != 0 || fseek(image, 0L, SEEK_SET) != 0) {
-                fclose(src);
+        bool ok=ao29::writeDirectory(image,0,directory) && fflush(image)==0;
+        libClose(lib);
+        if (!ok || fseek(image, 0, SEEK_SET) != 0) {
                 fclose(image);
                 return NULL;
         }
-
-        fclose(src);
         return image;
 }
 
@@ -139,22 +157,11 @@ libWriteExternalHeader(FILE *f)
  *
  ****************************************************************************/
 
-static UShort           libHdrMagic             = 0420;
-static UShort           libMajorVersion         = 28;
+static UShort           libHdrMagic             = 0422;
+static UShort           libMajorVersion         = 29;
 static UShort           libMinorVersion         = 0;
 
-/*
- * Because of byte-alignment problems, it is incorrect to depend
- * on the size of a structure equalling the number of bytes actually written
- * to the file when each field of the structure is written separately.
- *
- * So we compute libSectSize and libHdrSize
- * in terms of the fields that are actually written to the file.
- */
-
-#define                 libSectSize             (BYTE_BYTES + 2 * SINT_BYTES)
-#define                 libHdrSize              \
-        (2 * HINT_BYTES + 2 * SINT_BYTES + LIB_INDEX_LIMIT * libSectSize)
+#define libHdrSize ao29::headerSize
 
 /* Macros for the section -> name -> index -> section mappings */
 #define                 libIndexSect(lib,i)     ((lib)->hdr.Section[i])
@@ -288,6 +295,7 @@ libNew(FileName fname, UByte rdOnly, FILE *f, Offset pos)
         lib->postbl     = 0;
         lib->unit       = 0;
         lib->formats    = 0;
+        lib->localSymes = NULL;
         lib->macros     = NULL;
         libNewHeader(lib);
 
@@ -295,14 +303,19 @@ libNew(FileName fname, UByte rdOnly, FILE *f, Offset pos)
 }
 
 Lib
-libExtract(FileName fname, FILE *f, Offset pos)
+libExtract(FileName fname, FILE *f, Offset pos, Offset size)
 {
         Offset payload = libExternalPayloadOffset(f, pos);
         if (payload == (Offset) -1)
-                comsgFatal(NULL, ALDOR_F_LibOutOfDate,
-                           fname.unparseStaticWithout(),
-                           fname.unparseStaticWithout());
-        return libGetHeader(libNew(fname, 2 | 1, f, payload));
+                libFormatError(fname);
+        Lib lib=libNew(fname, 2 | 1, f, payload);
+        // Validate against the member boundary before the generic reader sees it.
+        if (size >= 0) {
+                ao29::Directory directory;
+                if (size < libExtHdrSize || !ao29::readDirectory(f,payload,size-libExtHdrSize,directory))
+                        libFormatError(fname);
+        }
+        return libGetHeader(lib);
 }
 
 Lib
@@ -392,8 +405,14 @@ libClearFoam(Lib lib)
                 stoFree((void *) lib->constv);
         if (lib->constp)
                 stoFree((void *) lib->constp);
+        if (lib->localSymes) {
+                for (i = 0; i < lib->constc; ++i)
+                        if (lib->localSymes[i]) stoFree(lib->localSymes[i]);
+                stoFree(lib->localSymes);
+        }
 
         lib->unitb      = 0;
+        lib->localSymes = NULL;
         lib->unit       = 0;
         lib->formats    = 0;
         lib->constc     = 0;
@@ -596,9 +615,9 @@ libSymeSyme(Lib nlib, Lib lib, Symbol sym, Hash code)
                 if (i < lib->symec)
                         syme = lib->symev[i];
                 else {
-                        comsgFatal(NULL, ALDOR_F_LibOutOfDate,
-                                   libToStringShort(lib),
-                                   libToStringShort(nlib));
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   strPrintf("Required interface missing from `%s.ao' for `%s.ao'; rebuild provider and dependent objects.",
+                                             libToStringShort(lib), libToStringShort(nlib)));
                         return syme;
                 }
         }
@@ -735,12 +754,16 @@ libNewHeader(Lib lib)
         lib->hdr.verMajor    = libMajorVersion;
         lib->hdr.verMinor    = libMinorVersion;
         lib->hdr.numSect     = 0;
+        lib->hdr.boxProfile  = 0;
 
         /* Initialize the sections. */
         for( i = LIB_INDEX_START; i < LIB_HDR_LIMIT; i += 1 ) {
                 libIndexSect(lib, i).name    = LIB_INDEX_LIMIT;
                 libIndexSect(lib, i).offset  = 0;
                 libIndexSect(lib, i).length  = 0;
+                libIndexSect(lib, i).rawLength = 0;
+                libIndexSect(lib, i).codec = 0;
+                libIndexSect(lib, i).checksum = 0;
         }
 
         /* Initialize the section name -> index mapping. */
@@ -754,6 +777,12 @@ local bool
 libChkHeader(Lib lib)
 {
         UShort i;
+        if (!foamBoxProfileSupported(lib->hdr.boxProfile, optScalarTarget()))
+                comsgFatal(
+                        NULL, ALDOR_E_ExplicitMsg,
+                        strPrintf(
+                                "FOAM Box representation profile in `%s' does not match selected target",
+                                libToStringStatic(lib)));
 
         /* Check magic number. */
         if( lib->hdr.magic != libHdrMagic ) {
@@ -762,9 +791,8 @@ libChkHeader(Lib lib)
         }
 
         /* Check version numbers. */
-        if( lib->hdr.verMajor <  libMajorVersion ||
-            (lib->hdr.verMajor == libMajorVersion &&
-             lib->hdr.verMinor <  libMinorVersion) )
+        if( lib->hdr.verMajor != libMajorVersion ||
+            lib->hdr.verMinor > ao29::maximumMinor )
                 comsgFatal(NULL, ALDOR_F_LibBadVersion,
                         libToStringStatic(lib),
                         libMajorVersion, libMinorVersion,
@@ -822,67 +850,50 @@ libChkHeader(Lib lib)
 local Lib
 libPutHeader(Lib lib)
 {
-        int     i;
-        Buffer  buf = Buffer::create();
-
-        if (libChkHeader(lib) == 0)
-                bug("bad header given to libPutHeader");
-
-        BUF_PUT_HINT(buf, lib->hdr.magic);
-        BUF_PUT_SINT(buf, lib->hdr.verMajor);
-        BUF_PUT_SINT(buf, lib->hdr.verMinor);
-        BUF_PUT_HINT(buf, lib->hdr.numSect);
-
-        for( i = LIB_INDEX_START; i < LIB_INDEX_LIMIT; i += 1 ) {
-                BUF_PUT_BYTE(buf, libIndexSect(lib,i).name);
-                BUF_PUT_SINT(buf, libIndexSect(lib,i).offset);
-                BUF_PUT_SINT(buf, libIndexSect(lib,i).length);
+        ao29::Directory directory;
+        directory.minor=unsigned(lib->hdr.verMinor);
+        directory.boxProfile=lib->hdr.boxProfile;
+        for (unsigned i=0; i<lib->hdr.numSect; ++i) {
+                const auto &s=lib->hdr.Section[i];
+                directory.sections.push_back({unsigned(s.name),s.codec,
+                    std::uint64_t(s.offset),std::uint64_t(s.length),s.rawLength,s.checksum});
         }
-
-        LIB_SEEK(lib, long0);
-        FILE_PUT_CHARS(lib->file, buf.chars(), buf.position());
-        buf.free();
-
+        if (!ao29::writeDirectory(lib->file,lib->offset,directory))
+                libFormatError(lib->name);
         return lib;
 }
 
 Lib
 libGetHeader(Lib lib)
 {
-        int     i;
-        Buffer  buf;
-        Offset  cc;
-        MutString  s;
-
-        LIB_SEEK(lib, long0);
-        cc = libHdrSize;
-        s = strAlloc(cc);
-        FILE_GET_CHARS(lib->file, s, cc);
-        buf = Buffer::capture(s, cc);
-
-        BUF_GET_HINT(buf, lib->hdr.magic);
-
-        BUF_GET_SINT(buf, lib->hdr.verMajor);
-        BUF_GET_SINT(buf, lib->hdr.verMinor);
-
-        BUF_GET_HINT(buf, lib->hdr.numSect);
-
-        for( i = LIB_INDEX_START; i < LIB_INDEX_LIMIT; i += 1 ) {
-                BUF_GET_BYTE(buf, libIndexSect(lib,i).name);
-                BUF_GET_SINT(buf, libIndexSect(lib,i).offset);
-                BUF_GET_SINT(buf, libIndexSect(lib,i).length);
+        ao29::Directory directory;
+        if (fseek(lib->file,0,SEEK_END)!=0) goto invalid;
+        {
+                long end=ftell(lib->file);
+                if (end<lib->offset || !ao29::readDirectory(lib->file,lib->offset,end-lib->offset,directory))
+                        goto invalid;
         }
-
-        /* Set up the section indices. */
-        for( i = LIB_INDEX_START; i < LIB_INDEX_LIMIT; i += 1 ) {
-                LibSectName n = libIndexName(lib, i);
-
-                if( n < LIB_NAME_LIMIT )
-                        libNameIndex(lib, n) = i;
+        libNewHeader(lib);
+        lib->hdr.verMinor=directory.minor;
+        lib->hdr.boxProfile=directory.boxProfile;
+        lib->hdr.numSect=directory.sections.size();
+        for (unsigned i=0; i<directory.sections.size(); ++i) {
+                const auto &s = directory.sections[i];
+                auto       &dst = lib->hdr.Section[i];
+                if (s.offset>LONG_MAX || s.storedSize>LONG_MAX) goto invalid;
+                dst.name = s.name;
+                dst.offset = s.offset;
+                dst.length = s.storedSize;
+                dst.rawLength = s.rawSize;
+                dst.codec = s.codec;
+                dst.checksum = s.checksum;
+                libNameIndex(lib,s.name)=i;
         }
-
-        libChkHeader(lib);
+        if (!libChkHeader(lib)) goto invalid;
         return lib;
+invalid:
+        libFormatError(lib->name);
+        return NULL;
 }
 
 /*****************************************************************************
@@ -916,6 +927,8 @@ libAddSection(Lib lib, LibSectName name)
         libNameIndex(lib, name) = i;
         libSetIndexName(lib, i, name);
         libIndexSect(lib, i).length = -1;
+        if (i && libIndexSect(lib,i-1).offset > LONG_MAX-libIndexSect(lib,i-1).length)
+                libFormatError(lib->name);
         libIndexSect(lib, i).offset =
                 (i == 0) ? libHdrSize
                          : libIndexSect(lib, i-1).offset +
@@ -933,14 +946,23 @@ libAddSection(Lib lib, LibSectName name)
 local void
 libPutSection(Lib lib, LibSectName name, Buffer buf)
 {
-        int     cc = buf.position();
-
-        LIB_SEEK(lib, libSectOffset(lib, name));
-        FILE_PUT_CHARS(lib->file, buf.chars(), cc);
-        libSectLength(lib, name) = cc;
+        int cc=buf.position();
+        if (cc<0 || std::uint64_t(cc)>ao29::maximumSectionSize)
+                libFormatError(lib->name);
+        auto encoded=ao29::encode(buf.chars(),cc);
+        auto &section=libIndexSect(lib,libNameIndex(lib,name));
+        if (!ao29::seek(lib->file,lib->offset,section.offset)) libFormatError(lib->name);
+        /* Empty vectors may have null data. fwrite still requires a valid
+         * buffer pointer even when the byte count is zero. */
+        if (!encoded.bytes.empty() &&
+            fwrite(encoded.bytes.data(),1,encoded.bytes.size(),lib->file)!=encoded.bytes.size())
+                libFormatError(lib->name);
+        section.length = encoded.bytes.size();
+        section.rawLength = cc;
+        section.codec = encoded.entry.codec;
+        section.checksum = encoded.entry.checksum;
         buf.free();
-
-        libVerboseDEBUG(fprintf(dbOut, "%12d bytes\n", cc));
+        libVerboseDEBUG(fprintf(dbOut,"%12d bytes\n",cc));
 
         return;
 }
@@ -959,18 +981,16 @@ libGetSection(Lib lib, LibSectName name, bool stat)
         libVerboseDEBUG(fprintf(dbOut, "Getting %s section \"%s\":\t",
                         FTYPE_INTERMED, libSectInfo(name).str));
 
-        /* Seek to the beginning of the section. */
-        LIB_SEEK(lib, libSectOffset(lib, name));
-
-        /* Read the number of bytes in the section. */
-        cc = libSectLength(lib, name);
-        libVerboseDEBUG(fprintf(dbOut, "%12ld bytes\n", cc));
-
+        const auto &section=libIndexSect(lib,libNameIndex(lib,name));
+        ao29::Section entry{unsigned(name),section.codec,std::uint64_t(section.offset),
+            std::uint64_t(section.length),section.rawLength,section.checksum};
+        std::vector<unsigned char> bytes;
+        if (!ao29::readSection(lib->file,lib->offset,entry,bytes))
+                libFormatError(lib->name);
+        cc=bytes.size();
         if (stat) {
-                if (LibStaticSectBuffer == 0)
-                        LibStaticSectBuffer = Buffer::create();
+                if (LibStaticSectBuffer == 0) LibStaticSectBuffer=Buffer::create();
                 LibStaticSectBuffer.need(cc);
-
                 s = LibStaticSectBuffer.chars();
                 buf = LibStaticSectBuffer;
         }
@@ -978,8 +998,7 @@ libGetSection(Lib lib, LibSectName name, bool stat)
                 s = strAlloc(cc);
                 buf = Buffer::capture(s, cc);
         }
-
-        FILE_GET_CHARS(lib->file, s, cc);
+        if (cc) memcpy(s,bytes.data(),cc);
         buf.start();
         return buf;
 }
@@ -987,7 +1006,7 @@ libGetSection(Lib lib, LibSectName name, bool stat)
 local bool
 libHasSection(Lib lib, LibSectName name)
 {
-        return libSectOffset(lib, name) != 0;
+        return libNameIndex(lib,name) < lib->hdr.numSect;
 }
 
 /*****************************************************************************
@@ -1388,14 +1407,66 @@ local void      libPutSymeTypes         (Lib);
 local void      libPutSymeSymes         (Lib);
 local void      libPutSymeTwins         (Lib);
 local void      libPutSymeExts          (Lib);
-local void      libPutSymeDocs          (Lib);
+local void      libPutSymeDocs          (Lib, const aldor::documentation::Document *);
 local void      libPutSymev             (Lib);
 
 extern void     libCheckSymes           (Lib);
 
-List<Syme>
-libPutSymes(Lib lib, List<Syme> symes, Foam foam)
+// Scalar storage retains AO29.2; the new C/D entry/transfer contract requires
+// AO29.3 so storage-only readers cannot import a callable with the wrong ABI.
+local unsigned
+libFoamMinor(Foam foam)
 {
+        if (!foam)
+                return 0;
+        unsigned minor = foamTag(foam) == FOAM_RepCell ? 2 : 0;
+        if (foamTag(foam) == FOAM_Prog && foamProgBoxProfile(foam))
+                minor = 7;
+        if (foamTag(foam) == FOAM_BCall &&
+            foam->foamBCall.op >= FOAM_BVal_RepCellLow &&
+            foam->foamBCall.op <= FOAM_BVal_DataCall)
+                minor = 3;
+        // Unicode byte literals need the byte-preserving hosted constructor,
+        // and names need Unicode-aware emitters. Old readers must reject early.
+        if (foamTag(foam) == FOAM_Arr && foam->foamArr.baseType == FOAM_Char)
+                for (int i = 0; i < foamArgc(foam) - 1; ++i)
+                        if ((unsigned char) foam->foamArr.eltv[i] >= 128 ||
+                            ((unsigned char) foam->foamArr.eltv[i] < 32 &&
+                             i + 2 < foamArgc(foam) &&
+                             foam->foamArr.eltv[i + 1] >= '0' &&
+                             foam->foamArr.eltv[i + 1] <= '7'))
+                                minor = std::max(minor, 4u);
+        String af = foamInfo(foamTag(foam)).argf;
+        for (int i = 0, fi = 0; i < foamArgc(foam); ++i, ++fi) {
+                if (af[fi] == '*')
+                        --fi;
+                if (af[fi] == 't' && foamArgv(foam)[i].data == FOAM_RepCell)
+                        minor = std::max(minor, 2u);
+                if (af[fi] == 's') {
+                        for (const unsigned char *s =
+                                     (const unsigned char *) foamArgv(foam)[i]
+                                             .str;
+                             s && *s; ++s) {
+                                if (*s >= 128)
+                                        minor = std::max(minor, 5u);
+                                else if (*s < 32 || *s == 127)
+                                        minor = std::max(minor, 4u);
+                        }
+                }
+                if (af[fi] == 'C')
+                        minor = std::max(minor,
+                                         libFoamMinor(foamArgv(foam)[i].code));
+        }
+        return minor;
+}
+
+List<Syme>
+libPutSymes(Lib lib, List<Syme> symes, Foam foam,
+            const aldor::documentation::Document *documentation)
+{
+        lib->hdr.boxProfile = foamRequireBoxProfile(foam);
+        lib->hdr.verMinor =
+                std::max(unsigned(lib->hdr.verMinor), libFoamMinor(foam));
         libDEBUG({
                 fprintf(dbOut, "libPutSymes:");
                 fnewline(dbOut);
@@ -1403,11 +1474,34 @@ libPutSymes(Lib lib, List<Syme> symes, Foam foam)
         });
 
         /* symeListClosure sets up the cached syme/type lists. */
-        symeListClosure(lib, symes);
+        auto roots = listCopy<Syme>(symes);
+        if (documentation)
+                roots = listNConcat<Syme>(roots, aldor::documentation::docMeanings(*documentation));
+        symeListClosure(lib, roots);
+        listFree<Syme>(roots);
         otTransferFoamInfo(lib->symes, foam);
 
         /* Allocate the syme/type vectors. */
         libInitSymev(lib);
+        // Semantic dependencies can carry a target-derived export even when
+        // no provider body was requested for inlining in this compilation.
+        auto dependencies = libGetDependencies(lib);
+        for (auto ds = dependencies; ds; ds = cdr(ds))
+                if (car(ds))
+                        lib->hdr.boxProfile = foamRequireBoxProfile(
+                                foam, lib->hdr.boxProfile
+                                              ? lib->hdr.boxProfile
+                                              : car(ds)->hdr.boxProfile);
+        listFree<Lib>(dependencies);
+        for (int i = 0; i < lib->symec; ++i)
+                if (symeIsLibrary(lib->symev[i])) {
+                        Lib dependency = symeLibrary(lib->symev[i]);
+                        if (dependency && dependency->hdr.boxProfile)
+                                lib->hdr.boxProfile = foamRequireBoxProfile(
+                                        foam, dependency->hdr.boxProfile);
+                }
+        if (lib->hdr.boxProfile)
+                lib->hdr.verMinor = std::max(unsigned(lib->hdr.verMinor), 7u);
 
         /* Produce the symbol name section. */
         libPutSymeNames(lib);
@@ -1434,7 +1528,7 @@ libPutSymes(Lib lib, List<Syme> symes, Foam foam)
         libPutSymeExts(lib);
 
         /* Compute the doc offset information. */
-        libPutSymeDocs(lib);
+        libPutSymeDocs(lib, documentation);
 
         /* Produce the constant-sized information section. */
         libPutSymev(lib);
@@ -1555,6 +1649,10 @@ libPutSymeNames(Lib lib)
 
                 if (pos == i) {
                         String s = symeString(syme);
+                        for (const unsigned char *p = (const unsigned char *) s;
+                             *p; ++p)
+                                if (*p<32 || *p>=127)
+                                        lib->hdr.verMinor=std::max(unsigned(lib->hdr.verMinor),*p>=128 ? 5u : 4u);
                         Length  l = strLength(s) + 1;
                         buf.writeChars(l, s);
                 }
@@ -1772,7 +1870,7 @@ libPutSymeTypes(Lib lib)
                         tfFollow(tf);
                 }
                 else if (symeIsSelf(syme))
-                        tf = tfType;
+                        tf = tfIsDataCategory(symeType(syme)) ? tfDataType : tfType;
                 else
                         tf = symeType(syme);
 
@@ -1781,8 +1879,29 @@ libPutSymeTypes(Lib lib)
                 lib->symep[symec] = n;
         }
 
-        for (typec = 0; typec < lib->typec; typec += 1)
+        for (typec = 0; typec < lib->typec; typec += 1) {
+                if (tfIsDataType(lib->typev[typec]) && lib->hdr.verMinor < 1)
+                        lib->hdr.verMinor=1;
                 tformToBuffer(lib, buf, lib->typev[typec]);
+        }
+
+        for (symec = 0; symec < lib->symec; ++symec)
+                if (symeDataCarrier(lib->symev[symec]) != FOAM_LIMIT &&
+                    lib->hdr.verMinor < 1)
+                        lib->hdr.verMinor = 1;
+        for (symec = 0; symec < lib->symec; ++symec)
+                if (symeDataValueABI(lib->symev[symec]))
+                        lib->hdr.verMinor =
+                                std::max(unsigned(lib->hdr.verMinor), 8u);
+        // AO29.1 adds a physical carrier per semantic binding. Private Rep and
+        // category identity are not serialized as layout aliases. AO29.0 bytes
+        // and its type-form stream remain unchanged.
+        if (lib->hdr.verMinor)
+                for (symec = 0; symec < lib->symec; ++symec)
+                        BUF_PUT_HINT(buf, symeDataCarrier(lib->symev[symec]));
+        if (lib->hdr.verMinor >= 8)
+                for (symec = 0; symec < lib->symec; ++symec)
+                        BUF_PUT_BYTE(buf, symeDataValueABI(lib->symev[symec]));
 
         libPutSection(lib, LIB_Type, buf);
 }
@@ -1876,7 +1995,7 @@ libPutSymeExts(Lib lib)
 }
 
 local void
-libPutSymeDocs(Lib lib)
+libPutSymeDocs(Lib lib, const aldor::documentation::Document *documentation)
 {
         UShort  i, symec = lib->symec;
         Buffer  buf = libAddSection(lib, LIB_Doc);
@@ -1914,8 +2033,90 @@ libPutSymeDocs(Lib lib)
 
         BUF_PUT_HINT(buf, symec);
         tbl.free();
-
+        if (documentation) {
+                try { aldor::documentation::docToBuffer(lib, buf, *documentation); }
+                catch (const std::runtime_error &) {
+                        buf.free();
+                        libFormatError(lib->name);
+                }
+        }
         libPutSection(lib, LIB_Doc, buf);
+}
+
+// Validate the legacy prefix before any of its historical unchecked readers.
+// The trailer is optional; corpus decoding and lazy semantic reads stay separate.
+static Buffer libDocSection(Lib lib, bool shared, Length *trailer = nullptr)
+{
+        Buffer buf = libGetSection(lib, LIB_Doc, shared);
+        if (!buf) return nullptr;
+        auto fail = [&]() {
+                if (!shared)
+                        buf.free();
+                libFormatError(lib->name);
+        };
+        // Shared Buffer::size is capacity, possibly left over from a larger
+        // section. Bounds must use this section's actual decoded length.
+        const auto limit = libIndexSect(lib, libNameIndex(lib, LIB_Doc)).rawLength;
+        unsigned last = 0;
+        bool first = true;
+        while (true) {
+                if (buf.position() + 2 > limit) {
+                        fail();
+                        return nullptr;
+                }
+                unsigned i;
+                BUF_GET_HINT(buf, i);
+                if (i == lib->symec) break;
+                if (i > lib->symec || (!first && i <= last) ||
+                    buf.position() + 4 > limit) {
+                        fail();
+                        return nullptr;
+                }
+                first = false;
+                last = i;
+                unsigned previous;
+                BUF_GET_SINT(buf, previous);
+                if (previous == 0x7fffffff) {
+                        auto rest = limit - buf.position();
+                        auto end = static_cast<const char *>(memchr(buf.chars() + buf.position(), 0, rest));
+                        if (!end) {
+                                fail();
+                                return nullptr;
+                        }
+                        buf.skip(end - (buf.chars() + buf.position()) + 1);
+                }
+                else if (previous >= i) {
+                        fail();
+                        return nullptr;
+                }
+        }
+        if (trailer) *trailer = buf.position();
+        buf.start();
+        return buf;
+}
+
+aldor::documentation::Document *libGetDocumentation(Lib lib)
+{
+        libGetAllSymes(lib);
+        // Lazy semantic getters reuse the shared section buffer. Parse an owned
+        // buffer and finish decoding raw IDs before presentation asks for types.
+        Length trailer = 0;
+        Buffer buf = libDocSection(lib, false, &trailer);
+        if (!buf) return nullptr;
+        if (trailer == buf.size()) {
+                buf.free();
+                return nullptr;
+        }
+        buf.skip(trailer);
+        aldor::documentation::Document *document = nullptr;
+        try { document = aldor::documentation::docFromBuffer(lib, buf); }
+        catch (const std::runtime_error &) {
+                buf.free();
+                libFormatError(lib->name);
+                return nullptr;
+        }
+        buf.free();
+        return document;
 }
 
 /*****************************************************************************
@@ -2067,6 +2268,7 @@ lib0GetSymeNames(Lib lib)
                 else {
                         assert(pos == i);
                         name = buf.getString();
+                        libCheckNamePolicy(lib, name);
                         lib->symev[i] = reinterpret_cast<Syme>(Symbol::intern(name).asPointer());
                         strFree(name);
                 }
@@ -2379,7 +2581,8 @@ local void
 lib0GetSymeDocs(Lib lib)
 {
         UShort  i, topc = lib->topc;
-        Buffer  buf = libGetSection(lib, LIB_Doc, true);
+        Buffer  buf = libDocSection(lib, true);
+        if (!buf) return;
 
         for (libGetSymeIndex(buf, i); i < topc; libGetSymeIndex(buf, i)) {
                 Syme    syme = lib->symev[i];
@@ -2548,6 +2751,7 @@ lib1GetSymeNames(Lib lib)
                 else {
                         assert(pos == i);
                         name = buf.getString();
+                        libCheckNamePolicy(lib, name);
                         lib->symev[i] = reinterpret_cast<Syme>(Symbol::intern(name).asPointer());
                         strFree(name);
                 }
@@ -2691,9 +2895,9 @@ lib1GetSymeTriggers(Lib lib)
                 Syme    syme;
 
                 if (i >= lib->symec) {
-                        comsgFatal(NULL, ALDOR_F_LibOutOfDate,
-                                   libToStringShort(lib),
-                                   libToStringShort(nlib));
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   strPrintf("Required interface missing from `%s.ao' for `%s.ao'; rebuild provider and dependent objects.",
+                                             libToStringShort(lib), libToStringShort(nlib)));
                         return;
                 }
                 syme = lib->symev[i];
@@ -2813,7 +3017,8 @@ local void
 lib1GetSymeDocs(Lib lib)
 {
         UShort  i, symec = lib->symec;
-        Buffer  buf = libGetSection(lib, LIB_Doc, true);
+        Buffer  buf = libDocSection(lib, true);
+        if (!buf) return;
 
         for (libGetSymeIndex(buf, i); i < symec; libGetSymeIndex(buf, i)) {
                 Syme    syme = lib->symev[i];
@@ -2850,6 +3055,36 @@ lib1GetSymeTypec(Lib lib)
                 lib->typev[i] = 0;
 
         tformTypepFrBuffer(lib->typeb, lib->typec, lib->typep);
+        if (!lib->hdr.verMinor) {
+                for (i = 0; i < lib->typec; ++i)
+                        if ((lib->typeb.bytes()[lib->typep[i]] & 0x3f) ==
+                            TF_DataType)
+                                libFormatError(lib->name);
+        }
+        else {
+                Buffer buf = lib->typeb;
+                if (buf.position() > buf.size() ||
+                    buf.size() - buf.position() !=
+                            lib->symec * (HINT_BYTES +
+                                          (lib->hdr.verMinor >= 8 ? 1 : 0)))
+                        libFormatError(lib->name);
+                for (i = 0; i < lib->symec; ++i) {
+                        UShort carrier;
+                        BUF_GET_HINT(buf, carrier);
+                        if (carrier != FOAM_LIMIT &&
+                            !tfDataCarrierSupported((FoamTag) carrier))
+                                libFormatError(lib->name);
+                        symeSetDataCarrier(lib->symev[i], (FoamTag) carrier);
+                }
+                if (lib->hdr.verMinor >= 8)
+                        for (i = 0; i < lib->symec; ++i) {
+                                UByte contract;
+                                BUF_GET_BYTE(buf, contract);
+                                if (contract > 1)
+                                        libFormatError(lib->name);
+                                symeSetDataValueABI(lib->symev[i], contract);
+                        }
+        }
 }
 
 local void
@@ -2984,11 +3219,33 @@ libGetFoamUnitBuffer(Lib lib)
 /*
  * Ensure that lib->unitb is non-zero by extracting it from the library.
  */
-void
+Buffer
 libGetUnitBuffer(Lib lib)
 {
         if (lib->unitb == 0)
                 lib->unitb = libGetSection(lib, LIB_Foam, false);
+        // Interpreter tape is private. Decode with declarations before writing
+        // canonical instructions and recomputing procedure offsets.
+        Buffer raw = lib->unitb;
+        Length saved = raw.position();
+        raw.start();
+        Foam decoded = foamFrBuffer(raw);
+        raw.setPosition(saved);
+        if (lib->hdr.verMinor < libFoamMinor(decoded))
+                libFormatError(lib->name);
+        unsigned profile = foamRequireBoxProfile(decoded, lib->hdr.boxProfile);
+        if (profile && profile != foamNativeBoxProfile())
+                comsgFatal(
+                        NULL, ALDOR_E_ExplicitMsg,
+                        "FOAM Box representation profile is unsupported by this interpreter");
+        decoded = foamNormalizeBuiltins(decoded);
+        Buffer canonical = Buffer::create();
+        foamToBuffer(canonical, decoded);
+        canonical.start();
+        foamFree(decoded);
+        // Leave library caches and their lazy constant offsets untouched. The
+        // interpreter owns this tape for the lifetime of its loaded unit.
+        return canonical;
 }
 
 /*
@@ -3027,8 +3284,21 @@ libGetFoamConstc(Lib lib)
  */
 
 void
+libPrepareMacros(Lib lib, AbSyn macseq)
+{
+        // This must precede type emission: a nonzero minor also selects the
+        // established per-syme carrier trailer. Old readers reject new syntax
+        // before interpreting appended AST tags; no section layout changes.
+        if (abNeedsExtendedSyntaxReader(macseq))
+                lib->hdr.verMinor = std::max(unsigned(lib->hdr.verMinor), 6u);
+}
+
+void
 libPutMacros(Lib lib, AbSyn macseq)
 {
+        if (lib->hdr.verMinor < 6 && abNeedsExtendedSyntaxReader(macseq))
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "extended macro syntax must be declared before AO type emission");
         Buffer  buf = libAddSection(lib, LIB_Macros);
 
         if (buf) {
@@ -3102,7 +3372,75 @@ libPutFoamSymes(Lib lib, Foam foam)
                 }
         }
 
+        /* Optional optimization metadata. Older readers consume just the
+         * format prefix; its absence leaves newer readers conservative. */
+        Foam defs = foam->foamUnit.defs;
+        for (Length k = 0; k < foamArgc(defs); ++k) {
+                Foam def = defs->foamDDef.argv[k];
+                if (foamTag(def->foamDef.lhs) != FOAM_Const ||
+                    foamTag(def->foamDef.rhs) != FOAM_Prog)
+                        continue;
+                Foam   locals = def->foamDef.rhs->foamProg.locals;
+                Length count = 0;
+                for (Length j = 0; j < foamDDeclArgc(locals); ++j) {
+                        Syme s = foamSyme(locals->foamDDecl.argv[j]);
+                        if (s && symeIsImport(s))
+                                ++count;
+                }
+                if (!count)
+                        continue;
+                if (count > MAX_HINT || foamDDeclArgc(locals) - 1 > MAX_HINT ||
+                    def->foamDef.lhs->foamConst.index < 0 ||
+                    def->foamDef.lhs->foamConst.index > MAX_HINT)
+                        continue; /* Metadata is optional; never truncate indices. */
+                BUF_PUT_HINT(buf, def->foamDef.lhs->foamConst.index);
+                BUF_PUT_HINT(buf, count);
+                for (Length j = 0; j < foamDDeclArgc(locals); ++j) {
+                        Syme s = foamSyme(locals->foamDDecl.argv[j]);
+                        if (!s || !symeIsImport(s))
+                                continue;
+                        assert(symeLibNum(s) != SYME_NUMBER_UNASSIGNED);
+                        BUF_PUT_HINT(buf, j);
+                        BUF_PUT_HINT(buf, symeLibNum(s));
+                }
+        }
         libPutSection(lib, LIB_FoamSyme, buf);
+}
+
+local void
+libApplyLocalSymes(Lib lib, Foam prog, int number)
+{
+        if (!lib->localSymes)
+                return;
+        if (number < 0 || number >= lib->constc)
+                libFormatError(lib->name);
+        if (!lib->localSymes[number])
+                return;
+        if (foamTag(prog) != FOAM_Prog)
+                libFormatError(lib->name);
+        Foam    locals = prog->foamProg.locals;
+        UShort *entries = lib->localSymes[number];
+        for (Length j = 0; j < entries[0]; ++j) {
+                UShort index = entries[1 + 2 * j], symbol = entries[2 + 2 * j];
+                if (index >= foamDDeclArgc(locals) ||
+                    (j && index <= entries[1 + 2 * (j - 1)]))
+                        libFormatError(lib->name);
+                foamSyme(locals->foamDDecl.argv[index]) = lib->symev[symbol];
+        }
+}
+
+local void
+libApplyUnitLocalSymes(Lib lib)
+{
+        if (!lib->unit || !lib->localSymes)
+                return;
+        Foam defs = lib->unit->foamUnit.defs;
+        for (Length i = 0; i < foamArgc(defs); ++i) {
+                Foam def = defs->foamDDef.argv[i];
+                if (foamTag(def->foamDef.lhs) == FOAM_Const)
+                        libApplyLocalSymes(lib, def->foamDef.rhs,
+                                           def->foamDef.lhs->foamConst.index);
+        }
 }
 
 AbSyn
@@ -3115,6 +3453,7 @@ libGetMacros(Lib lib)
                 return lib->macros;
 
         seq = abFrBuffer(buf);
+        if (lib->hdr.verMinor < 6 && abNeedsExtendedSyntaxReader(seq)) libFormatError(lib->name);
         lib->macros = seq;
         return seq;
 }
@@ -3126,11 +3465,18 @@ libGetFoam(Lib lib)
 
         if (lib->unitb) {
                 lib->unit = foamFrBuffer(lib->unitb);
+                if (lib->hdr.verMinor < libFoamMinor(lib->unit)) libFormatError(lib->name);
+                foamRequireBoxProfile(lib->unit,lib->hdr.boxProfile);
                 (lib->unitb).free();
                 lib->unitb = 0;
         }
+        (void) foamValidateProgLabels(lib->unit);
         if (lib->postbl == NULL) libGetPosTbl(lib);
         if (lib->pos == NULL) libGetPos(lib, lib->unit);
+        /* Code-only loading needs no semantic dependency libraries. Metadata
+         * already requested by an optimizer can also annotate a whole unit. */
+        libApplyUnitLocalSymes(lib);
+        lib->unit = foamNormalizeBuiltins(lib->unit);
         return lib->unit;
 }
 
@@ -3160,6 +3506,7 @@ libGetFoamSymes(Lib lib)
         Foam            *fmtv, *declv, dfmt, decl;
         UShort          fmtc, declc, i, j, n;
         Buffer          buf = libGetSection(lib, LIB_FoamSyme, true);
+        Length end = libIndexSect(lib, libNameIndex(lib, LIB_FoamSyme)).rawLength;
 
         dfmt = lib->formats;
         assert(foamTag(dfmt) == FOAM_DFmt);
@@ -3174,11 +3521,49 @@ libGetFoamSymes(Lib lib)
                 for (j = 0; j < declc; j += 1) {
                         decl = declv[j];
                         assert(foamIsDecl(decl));
+                        if (end - buf.position() < HINT_BYTES) libFormatError(lib->name);
                         BUF_GET_HINT(buf, n);
                         if (n != SYME_NUMBER_UNASSIGNED)
+                        {
+                                if (n >= lib->symec) libFormatError(lib->name);
                                 foamSyme(decl) = lib->symev[n];
+                        }
                 }
         }
+        if (buf.position() == end)
+                return;
+        libGetFoamConstc(lib);
+        lib->localSymes =
+                (UShort **) stoAlloc(OB_Other, lib->constc * sizeof(UShort *));
+        for (Length k = 0; k < lib->constc; ++k)
+                lib->localSymes[k] = NULL;
+        while (buf.position() < end) {
+                UShort number, count, index, symbol;
+                if (end - buf.position() < 2 * HINT_BYTES)
+                        libFormatError(lib->name);
+                BUF_GET_HINT(buf, number);
+                BUF_GET_HINT(buf, count);
+                if (number >= lib->constc || !count ||
+                    lib->localSymes[number] ||
+                    end - buf.position() < 2 * count * HINT_BYTES)
+                        libFormatError(lib->name);
+                UShort *entries = (UShort *) stoAlloc(
+                        OB_Other, (1 + 2 * count) * sizeof(UShort));
+                lib->localSymes[number] = entries;
+                entries[0] = count;
+                for (Length k = 0; k < count; ++k) {
+                        BUF_GET_HINT(buf, index);
+                        BUF_GET_HINT(buf, symbol);
+                        /* Do not trigger foreign symbol loading while parsing
+                         * the shared section buffer. As for format entries,
+                         * semantic interpretation belongs to its later user. */
+                        if (symbol >= lib->symec)
+                                libFormatError(lib->name);
+                        entries[1 + 2 * k] = index;
+                        entries[2 + 2 * k] = symbol;
+                }
+        }
+        libApplyUnitLocalSymes(lib);
 }
 
 Foam
@@ -3194,6 +3579,7 @@ libGetFoamFormats(Lib lib)
         else
                 lib->formats = lib->unit->foamUnit.formats;
 
+        if (lib->hdr.verMinor < libFoamMinor(lib->formats)) libFormatError(lib->name);
         libGetAllSymes(lib);
         libGetFoamSymes(lib);
 
@@ -3228,10 +3614,22 @@ libGetFoamConstant(Lib lib, int num)
         if (!(0 <= num && num < lib->constc))
                 return 0;
 
-        if (lib->unitb && lib->constv[num] == 0)
+        if (lib->unitb && lib->constv[num] == 0) {
                 lib->constv[num] =
                         foamConstFrBuffer(lib->unitb, lib->constp[num]);
+        }
 
+        if (lib->constv[num] &&
+            lib->hdr.verMinor < libFoamMinor(lib->constv[num]))
+                libFormatError(lib->name);
+        if (lib->constv[num])
+                foamRequireBoxProfile(lib->constv[num], lib->hdr.boxProfile);
+        if (lib->constv[num]) {
+                Foam formats = libGetFoamFormats(lib);
+                libApplyLocalSymes(lib, lib->constv[num], num);
+                lib->constv[num] =
+                        foamNormalizeBuiltins(lib->constv[num], formats);
+        }
         return lib->constv[num];
 }
 
@@ -3245,8 +3643,12 @@ libGetProgHdr(Lib lib, int num)
         if (!(0 <= num && num < lib->constc))
                 return 0;
 
-        if (lib->unitb && lib->constv[num] == 0)
-                return foamGetProgHdrFrBuffer(lib->unitb, lib->constp[num]);
+        if (lib->unitb && lib->constv[num] == 0) {
+                prog = foamGetProgHdrFrBuffer(lib->unitb, lib->constp[num]);
+                if (lib->hdr.verMinor < libFoamMinor(prog))
+                        libFormatError(lib->name);
+                return prog;
+        }
         else {
                 if (foamTag(lib->constv[num]) != FOAM_Prog) return NULL;
 

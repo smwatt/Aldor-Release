@@ -9,22 +9,6 @@
 
 #include "aldor"
 
-#if ALDOC
-\thistype{Symbol}
-\History{Manuel Bronstein}{30/6/99}{created}
-\Usage{import from \this}
-\Descr{\this provides symbols,~\ie read--only strings with
-constant--time comparison.}
-\begin{exports}
-\category{\altype{HashType}}\\
-\category{\altype{InputType}}\\
-\category{\altype{OutputType}}\\
-\category{\altype{SerializableType}}\\
-\alexp{$-$}: & \altype{String} $\to$ \% & Create a symbol\\
-\alexp{name}: & \% $\to$ \altype{String} & Name of a symbol\\
-\alexp{new}: & () $\to$ \% & Create a new symbol\\
-\end{exports}
-#endif
 
 macro {
 	Z	== MachineInteger;
@@ -32,32 +16,16 @@ macro {
 	H	== HashTable(String, String);
 }
 
+-- Historical documentation: Symbol: Manuel Bronstein; 30/6/99; created.
++++: Read-only strings with constant-time comparison.
 Symbol: Join(HashType, InputType, OutputType, SerializableType) with {
+	+++: Converts the string to a symbol.
 	-:  String -> %;
-#if ALDOC
-\alpage{$-$}
-\Usage{$-s$}
-\Signature{\altype{String}}{\%}
-\Params{{\em s} & \altype{String} & A string\\ }
-\Retval{Returns s as a symbol.}
-#endif
+	+++: Returns a fresh copy of the symbol name. Modifying that string does not change the
+	+++: symbol.
 	name: % -> String;
-#if ALDOC
-\alpage{name}
-\Usage{\name~s}
-\Signature{\%}{\altype{String}}
-\Params{{\em s} & \% & A symbol\\ }
-\Retval{Returns a new copy of the name of s.}
-\Remarks{Modifying \name(s) does not modify s, since a new copy
-is created at each call.}
-#endif
+	+++: Creates a new symbol.
 	new: () -> %;
-#if ALDOC
-\alpage{new}
-\Usage{\name()}
-\Signature{()}{\%}
-\Retval{Returns a new symbol.}
-#endif
 } == add {
 	Rep == String;
 

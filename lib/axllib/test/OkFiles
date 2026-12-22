@@ -1,5 +1,7 @@
 0000.001
 build.sh 
+forn0c.h
+t934posix.h
 1test.as
 abcheck0.as
 abcheck1.as
@@ -69,6 +71,7 @@ bug954.as
 bug969.as
 builtin0.as
 builtin1.as
+builtin-fallback.as
 cascade0.as
 cascade1.as
 cascade2.as

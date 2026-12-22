@@ -56,6 +56,10 @@
 # include "axlphase.h"
 # include "of_deadv.h"
 # include "of_util.h"
+# include "optfoam.h"
+# include "foamscalarsem.h"
+# include <limits>
+# include "of_value.h"
 
 bool    emergeDebug     = false;
 #define emergeDEBUG(s)  DEBUG_IF(emergeDebug, s)
@@ -83,6 +87,7 @@ local void      emMergeDefs             (Foam defs);
 local void      emMergeProg             (Foam prog);
 local EmUsage   emMakeUsageVec          (Foam ddecl);
 local void      emMarkUsage             (Foam expr);
+local Foam      emIdentityValue         (Foam expr);
 local void      emMarkLocal             (Foam loc);
 local void      emMarkDef               (Foam def);
 local void      emMarkParents           (Foam);
@@ -139,6 +144,7 @@ List<Foam>        emStmtList;             /* Statements added to prog. */
 Foam            *emFormats;             /* Formats for the unit. */
 int             emCount;                /* how many times are we merging */
 int             emDefNo;                /* the current definition index being processed */
+static aldor::scalar::Target emScalarTarget;
 
 bool            emNoAlias = false;      /* Avoid alias code for non-envs */
 
@@ -172,9 +178,17 @@ emSetNoAlias()
  * We use emCount
  */
 void
+emPromoteUnit(Foam unit)
+{
+        valuePromoteUnit(unit);
+}
+
+void
 emMergeUnit(Foam unit)
 {
         assert(foamTag(unit) == FOAM_Unit);
+        emPromoteUnit(unit);
+        emScalarTarget = optScalarTarget();
         emFormats = unit->foamUnit.formats->foamDFmt.argv;
         emChanged = true;
 
@@ -303,6 +317,19 @@ emMakeUsageVec(Foam ddecl)
         return emu;
 }
 
+/* NonAssoc protects association, not the identity or escape of an aggregate.
+ * Use this non-mutating view only for storage/alias analysis and remapping;
+ * do not make NonAssoc transparent to general algebraic transformations. */
+local Foam
+emIdentityValue(Foam expr)
+{
+        for (;;) {
+                expr = foamSkipNonAssoc(expr);
+                if (foamTag(expr) != FOAM_Cast)
+                        return expr;
+                expr = expr->foamCast.expr;
+        }
+}
 
 /*
  * Traverse an arbitrary Foam expression, looking for environment usage,
@@ -374,7 +401,7 @@ emMarkLocal(Foam var)
         Foam nvar;
         EmUsage         u;
 
-        foamDereferenceCast(var);
+        var = emIdentityValue(var);
 
         if (foamTag(var) == FOAM_Values) {
                 int     i;
@@ -387,7 +414,7 @@ emMarkLocal(Foam var)
         if (nvar != var) emChanged = true;
 
         do {
-                foamDereferenceCast(nvar);
+                nvar = emIdentityValue(nvar);
 
                 if (emIsMergeable(nvar)) {
                         /* modify the used field of the actual storage */
@@ -401,19 +428,73 @@ emMarkLocal(Foam var)
 /*
  * Predicate identifying the foam instructions which create environmnets.
  */
-#define emIsMergingCandidate(foam) (foamTag(foam) == FOAM_RNew    || \
-                                    foamTag(foam) == FOAM_PushEnv || \
-                                    (foamTag(foam) == FOAM_ANew   && \
-                                     emIsSInt(foam->foamANew.size)))
+/* B41.5: an allocation extent is an integer value, not a SInt node shape.
+ * Interpret casts with the shared carrier semantics; stripping them could turn
+ * (Cast Bits1 (SInt 4)), whose value is zero, into a four-element allocation.
+ * Refuse effects, arithmetic and unknown representation conversions here. */
+local bool
+emArrayIndex(Foam expr, int &value)
+{
+        using namespace aldor::scalar;
+        expr = foamSkipNonAssoc(expr);
+        if (foamTag(expr) == FOAM_SInt) {
+                AInt n = expr->foamSInt.SIntData;
+                if (n < 0 || n >= std::numeric_limits<int>::max()) return false;
+                // A small literal fits every admitted legacy index carrier.
+                // Larger values need the selected target's SInt range.
+                unsigned width = emScalarTarget.sintWidth;
+                if ((!width && n > 32767) ||
+                    (width && width < 32 && std::uint64_t(n) >= (UINT64_C(1) << (width-1))))
+                        return false;
+                value = int(n);
+                return true;
+        }
+        Constant c;
+        Target target = emScalarTarget;
+        if (foamTag(expr) == FOAM_Cast) {
+                // Evaluate literal conversion chains once, without modifying
+                // the input. No fallback to host widths or guessed casts.
+                auto literal = [&](auto &&self, Foam f) -> Foam {
+                        f = foamSkipNonAssoc(f);
+                        if (foamTag(f) != FOAM_Cast) {
+                                Constant value;
+                                return readConstant(f, value, target) == Refusal::None
+                                        ? foamCopy(f) : nullptr;
+                        }
+                        Foam input = self(self, f->foamCast.expr);
+                        if (!input) return nullptr;
+                        auto result = convert(FoamTag(f->foamCast.type), input, target);
+                        foamFree(input);
+                        return result.refusal == Refusal::None && result.count == 1
+                                ? result.results[0] : nullptr;
+                };
+                Foam input = literal(literal, expr);
+                if (!input) return false;
+                if (foamTag(input) == FOAM_SInt) {
+                        bool ok = emArrayIndex(input, value);
+                        foamFree(input);
+                        return ok;
+                }
+                bool ok = readConstant(input, c, target) == Refusal::None;
+                foamFree(input);
+                if (!ok) return false;
+        }
+        else if (readConstant(expr, c, target) != Refusal::None) return false;
+        bool bits = foamFixedBitWidth(c.carrier) != 0;
+        if ((!bits && c.carrier != FOAM_SInt && c.carrier != FOAM_Word) ||
+            c.bits.hi || c.bits.lo >= unsigned(std::numeric_limits<int>::max()))
+                return false;
+        value = int(c.bits.lo);
+        return true;
+}
 
-#define emIsSInt(foam)  \
-        (foamTag(foam) == FOAM_SInt || \
-         (foamTag(foam) == FOAM_Cast   \
-          && foamTag(foam->foamCast.expr) == FOAM_SInt))
-
-#define emSIntValue(foam) \
-        (foamTag(foam) == FOAM_SInt ? foam->foamSInt.SIntData : \
-         foam->foamCast.expr->foamSInt.SIntData)
+local bool
+emIsMergingCandidate(Foam foam)
+{
+        int size;
+        return foamTag(foam) == FOAM_RNew || foamTag(foam) == FOAM_PushEnv ||
+                (foamTag(foam) == FOAM_ANew && emArrayIndex(foam->foamANew.size, size));
+}
 
 /*
  * Check a definition for usage.  This function finds the creation
@@ -424,7 +505,16 @@ local void
 emMarkDef(Foam def)
 {
         Foam    lhs = def->foamDef.lhs;
-        Foam    rhs = def->foamDef.rhs;
+        Foam    rhs = foamSkipNonAssoc(def->foamDef.rhs);
+        // Word carries these fresh references without changing their identity.
+        // Promotion can materialize storage through this cast; do not hide it
+        // from merging. Keep PushEnv's separate parent-link path unchanged.
+        if (foamTag(rhs) == FOAM_Cast && rhs->foamCast.type == FOAM_Word) {
+                Foam allocation = foamSkipNonAssoc(rhs->foamCast.expr);
+                if (foamTag(allocation) != FOAM_PushEnv &&
+                    emIsMergingCandidate(allocation))
+                        rhs = allocation;
+        }
         Foam    rhs0 = rhs;
         FoamTag ltag = foamTag(lhs), rtag = foamTag(rhs);
         EmUsage usage;
@@ -473,9 +563,12 @@ emMarkDef(Foam def)
                                         else
                                                 emMarkLocal(lhs);
                                 }
-                                else
-                                        usage->format =
-                                                emSIntValue(rhs->foamANew.size);
+                                else {
+                                        int size;
+                                        bool constant = emArrayIndex(rhs->foamANew.size, size);
+                                        assert(constant);
+                                        usage->format = size;
+                                }
                                 usage->used = EM_NonEscapingEnv;
                                 usage->type = rhs;
                         }
@@ -485,10 +578,25 @@ emMarkDef(Foam def)
         else
                 emMarkParents(lhs);
 
-        foamDereferenceCast(rhs0);
+        rhs0 = emIdentityValue(rhs0);
 
         if (foamTag(rhs0) == FOAM_Loc) {
                 if (ltag == FOAM_Loc) {
+                        /* Rebinding an existing identity changes no storage.
+                         * In particular, do not make a storage root its own
+                         * alias link for r := r (possibly protected). */
+                        if (emUsageAliasing(lhs) == emUsageAliasing(rhs0))
+                                return;
+                        /* A changing alias cannot redirect the remap of
+                         * storage still observable through its old name.
+                         * Keep both objects when this assignment selects a
+                         * different storage representative. */
+                        if ((emUsage(lhs)->link || emUsage(lhs)->type) &&
+                            emUsageAliasing(lhs) != emUsageAliasing(rhs0)) {
+                                emMarkLocal(lhs);
+                                emMarkLocal(rhs0);
+                                return;
+                        }
                         if (emUsageAliasing(lhs)->used ==
                             EM_EscapingEnv) {
                                 emMarkLocal(rhs0);
@@ -547,6 +655,12 @@ emMarkDef(Foam def)
                         emMarkLocal(lhs);
                 }
         }
+        else if (ltag == FOAM_Loc) {
+                // Unknown/non-storage producers can rebind an existing alias
+                // (including r := nil). Its old shared remap must not be loaded
+                // from the new value or redirected away from surviving aliases.
+                emMarkLocal(lhs);
+        }
 }
 
 /*
@@ -555,6 +669,7 @@ emMarkDef(Foam def)
 local void
 emMarkParents(Foam foam)
 {
+        foam = emIdentityValue(foam);
         do {
                 if (emIsMergeable(foam))
                         emMarkLocal(foam);
@@ -593,13 +708,15 @@ emMarkAElt(Foam aelt)
         Foam    index = aelt->foamAElt.index;
         Foam    array = aelt->foamAElt.expr;
 
-        foamDereferenceCast(array);
+        array = emIdentityValue(array);
 
         if (foamTag(array) != FOAM_Loc) return;
-        if (!emIsSInt(index))
+        EmUsage usage = emUsageAliasing(array);
+        int i;
+        // An invalid index must not enlarge the allocation or index a remap
+        // outside its extent. Leave the original program and its behavior intact.
+        if (!emArrayIndex(index, i) || !emIsArray(usage->type) || i >= usage->format)
                 emMarkLocal(array);
-        else if (emSIntValue(index) >= emUsageAliasing(array)->format)
-                emUsageAliasing(array)->format = emSIntValue(index)+1;
         return;
 }
 
@@ -629,7 +746,7 @@ emMarkRElt(Foam relt)
 local bool
 emCheckRElt(Foam var, int fmt)
 {
-        foamDereferenceCast(var);
+        var = emIdentityValue(var);
 
         if (foamTag(var) != FOAM_Loc) return false;
 
@@ -690,8 +807,8 @@ emComputeRemap(Foam prog)
                         /* Careful with (Env 0) remap. */
                         if (alias == env0)
                                 emRemapEnv0(env0, loc);
-                        else if (loc->defCount == 1 &&
-                                 (tag == FOAM_RNew || tag == FOAM_ANew))
+                        else if (tag == FOAM_RNew || tag == FOAM_ANew ||
+                                 (tag == FOAM_PushEnv && alias->remap))
                                 emRemapStableAlias(alias, loc);
                         else
                                 emMergeEnv(i + 1, true);
@@ -735,19 +852,16 @@ emRemapEnv0(EmUsage env0, EmUsage usage)
                 usage->remap[i] = foamCopy(env0->remap[i]);
 }
 
-
-
-
 /*
- * A local which is assigned exactly once from a record/array local is a
- * stable alias of that storage.  Scalar replacement must preserve that
- * identity: accesses through both names have to use the same scalar locals.
- * Reassignable aliases retain the historical separate-remap treatment.
+ * Aliases whose definitions select the same record, array or environment
+ * storage share its scalar locals. emMarkDef keeps changing representatives
+ * escaped; copying fields here would lose mutation through a stable alias.
+ * Empty environments have no field remap and retain their parent handling.
  */
 local void
 emRemapStableAlias(EmUsage storage, EmUsage usage)
 {
-        int     i, size;
+        int i, size;
 
         assert(storage->remap);
         assert(storage->type);
@@ -766,7 +880,6 @@ emRemapStableAlias(EmUsage storage, EmUsage usage)
         emChanged = true;
 }
 
-
 /*
  * Create the locals for the nth local environment.
  */
@@ -780,6 +893,13 @@ emMergeEnv(int n, bool isAlias)
                 emLocalUsage[n].type;
 
         if (emIsArray(type)) {
+                EmUsage usage = isAlias ? emUsageFromLocalIndexAliasing(n - 1)
+                                        : &emLocalUsage[n];
+                if (usage->format >=
+                    std::numeric_limits<int>::max() - emNumLocals) {
+                        usage->used = EM_EscapingEnv;
+                        return;
+                }
                 emMergeArray(n, type, isAlias);
                 return;
         }
@@ -811,9 +931,19 @@ emMergeArray(int n, Foam type, bool isAlias)
         Foam    decl;
 
         assert(foamTag(type) == FOAM_ANew);
-        assert(emIsSInt(type->foamANew.size));
+        int extent;
+        assert(emArrayIndex(type->foamANew.size, extent));
 
         size    = emUsageFromLocalIndexAliasing(n-1)->format;
+        // Both the expanded declaration's arity and its temporary remap must
+        // fit the compiler's own indexing/allocation representations.
+        if (size > std::numeric_limits<int>::max() - emNumLocals - 1 ||
+            std::size_t(size) >
+                    std::numeric_limits<std::size_t>::max() / sizeof(Foam)) {
+                emUsageFromLocalIndexAliasing(n - 1)->used = EM_EscapingEnv;
+                emLocalUsage[n].used = EM_EscapingEnv;
+                return;
+        }
         eltType = type->foamANew.eltType;
         decl    = foamNewDecl(eltType, strCopy(""), emptyFormatSlot);
 
@@ -952,7 +1082,7 @@ local Foam
 emMergeDef(Foam def)
 {
         Foam    lhs = def->foamDef.lhs;
-        Foam    rhs = def->foamDef.rhs;
+        Foam    rhs = foamSkipNonAssoc(def->foamDef.rhs);
         FoamTag ltag = foamTag(lhs), rtag = foamTag(rhs);
 
         if (rtag == FOAM_PushEnv) {
@@ -995,7 +1125,7 @@ emNewEnvSet(Foam def, Foam lhs, Foam rhs)
 
         assert (emOldLocal(lhs));
 
-        foamDereferenceCast(rhs);
+        rhs = emIdentityValue(rhs);
 
         rtag = foamTag(rhs);
 
@@ -1059,7 +1189,7 @@ emNewEnvSet(Foam def, Foam lhs, Foam rhs)
 local Foam
 emMergeRElt(Foam expr, Foam env, int index)
 {
-        foamDereferenceCast(env);
+        env = emIdentityValue(env);
 
         if (foamTag(env) != FOAM_Loc) return expr;
 
@@ -1088,7 +1218,7 @@ emMergeEElt(Foam eelt, Foam env, int index)
         int             oindex = eelt->foamEElt.lex;
         EmUsage         usage;
 
-        foamDereferenceCast(env);
+        env = emIdentityValue(env);
 
         env = emGetNthParent(env, &level);
         if (level == eelt->foamEElt.level && level > 0)
@@ -1134,7 +1264,7 @@ emMergeEEnv(Foam eenv)
         Foam    env = eenv->foamEEnv.env;
         int     level = eenv->foamEEnv.level;
 
-        foamDereferenceCast(env);
+        env = emIdentityValue(env);
 
         env = emGetNthParent(env, &level);
         if (level == eenv->foamEEnv.level)
@@ -1156,7 +1286,7 @@ emMergeFree(Foam foam)
 
         expr = foam->foamFree.place;
 
-        foamDereferenceCast(expr);
+        expr = emIdentityValue(expr);
 
         if (foamTag(expr) != FOAM_Loc) return foam;
 
@@ -1177,7 +1307,7 @@ emMergeReturn(Foam ret)
         int     size, format, i;
         Foam    newFoam, expr;
 
-        foamDereferenceCast(ret);
+        ret = emIdentityValue(ret);
 
         expr = ret->foamReturn.value;
         if (foamTag(expr) != FOAM_Loc) return ret;
@@ -1208,7 +1338,7 @@ emMergeAElt(Foam aelt)
         EmUsage usage;
         int     i;
 
-        foamDereferenceCast(array);
+        array = emIdentityValue(array);
 
         if (foamTag(array) != FOAM_Loc) return aelt;
         if (!emOldLocal(array)) return aelt;
@@ -1216,8 +1346,8 @@ emMergeAElt(Foam aelt)
         usage = emUsageAliasing(array);
         if (usage->used != EM_NonEscapingEnv) return aelt;
 
-        assert (emIsSInt(index));
-        i = emSIntValue(index);
+        bool constant = emArrayIndex(index, i);
+        assert(constant && i < usage->format);
         return foamCopy(usage->remap[i]);
 }
 

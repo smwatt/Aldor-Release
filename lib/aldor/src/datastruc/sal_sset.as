@@ -11,19 +11,10 @@
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{SortedSet}
-\History{Marc Moreno Maza}{23/5/2001}{created}
-\Usage{import from \this~T}
-\Params{ {\em T} & \altype{PartiallyOrderedType} & the type of the entries\\ }
-\Descr{\this(T) provides sorted sets whose entries belong 
-to a partially ordered type. Duplicate entries are not allowed.}
-\begin{exports}
-\category{\altype{BoundedFiniteLinearStructureType} T}\\
-\category{\altype{DynamicDataStructureType} T}\\
-\end{exports}
-#endif
 
+-- Historical documentation: SortedSet: Marc Moreno Maza; 23/5/2001; created.
++++: Sorted sets whose entries belong to the partially ordered type $T$. Duplicate
++++: entries are not allowed.
 SortedSet(T:PartiallyOrderedType):
 	Join(BoundedFiniteLinearStructureType T, DynamicDataStructureType T) ==
 		List T add {

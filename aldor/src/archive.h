@@ -25,6 +25,8 @@
 
 extern void     arInit                  (MutString * files, MutString * keys);
 extern void     arFileInit              (FileName, String);
+// Borrowed unique member already replaced by ordinary archive filtering.
+extern Lib      arReplacedLibrary       ();
 
 extern PathList arLibraryFiles          (void);
 extern PathList arLibraryKeys           (void);
@@ -58,6 +60,7 @@ struct ar_entry {
         MutString          name;           /* Member name. */
         Archive         ar;             /* Containing archive. */
         Offset          pos;            /* Member position. */
+        Offset          size;           /* Member byte boundary. */
         Lib             lib;            /* Library for the member. */
         BPack(bool)     mark;           /* Filter mark. */
 };

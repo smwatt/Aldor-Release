@@ -159,7 +159,9 @@
 # define        cseIsDef(foam)  (foamTag(foam) == FOAM_Set || \
                                  foamTag(foam) == FOAM_Def)
 
-# define        cseIsBCall(foam)        (foamTag(foam) == FOAM_BCall)
+// Speculative arithmetic CSE remains restricted to the historical inventory.
+# define        cseIsBCall(foam)        (foamTag(foam) == FOAM_BCall && \
+        (foam)->foamBCall.op >= FOAM_BVAL_START && (foam)->foamBCall.op < FOAM_BVAL_LIMIT)
 # define        cseIsRRFmt(foam)        (foamTag(foam) == FOAM_RRFmt)
 #if EDIT_1_0_n1_AA
 # define        cseIsCEnv(foam)         (foamTag(foam) == FOAM_CEnv)
@@ -539,6 +541,12 @@ cseIsValidRRFmt(Foam foam)
         assert(foamTag(foam) == FOAM_RRFmt);
         assert(foamTag(foam->foamRRFmt.fmt) == FOAM_Values);
 
+        /* A dynamic format may contain arbitrary expressions. Scalar
+         * operations have no purity/totality contract: sharing the format
+         * must not share or remove their evaluation. */
+        if (foamHasNewBuiltins(foam))
+                return false;
+
         return !rrRRFmtIsIndependent(foam);
 }
 
@@ -639,6 +647,15 @@ cseIsValidSubTree(Foam foam)
 
         if (foamTag(foam) == FOAM_Cast)
                 return cseIsValidSubTree(foam->foamCast.expr);
+        // Inspect effects/candidate validity through the identity, but retain
+        // its structural tag in candidates, equality, hashes and substitutions.
+        if (foamTag(foam) == FOAM_NonAssoc)
+                return cseIsValidSubTree(foamArgv(foam)[0].code);
+
+        // Fixed Bits literals are immutable operands, independently of Word.
+        if (foamIsFixedBitType(foamTag(foam)) &&
+            !foamIsWordRepresentation(foamTag(foam)))
+                return true;
 
         switch (foamTag(foam)) {
         case FOAM_Loc:
@@ -688,6 +705,9 @@ cseIsValidSubTree(Foam foam)
 local bool
 cseIsSidingEffect(Foam foam)
 {
+        if (foamIsNewBuiltin(foam))
+                return foamHasSideEffect(foam);
+
         if (foamTag(foam) == FOAM_CCall ||
             foamTag(foam) == FOAM_OCall ||
             foamTag(foam) == FOAM_PCall)
@@ -740,9 +760,11 @@ cseGenExpDeeply(Foam foam, BBlock bb)
         cseGenExp(foam, dfFwdGen(bb), dfFwdKill(bb, int0));
 
         /* Kill phantom bit */
-        if (cseIsMarkedValidExp(foam))
+        if (cseIsMarkedValidExp(foam)) {
                 bitvSet(bbBitvClass(bb),
                         dfFwdKill(bb, int0), csePhantomNo(foam));
+                bitvClear(bbBitvClass(bb), dfFwdGen(bb), csePhantomNo(foam));
+        }
 
         if (cseIsSidingEffect(foam))
                 cseKillImpureExp(dfFwdKill(bb, int0), dfFwdGen(bb), true);
@@ -842,8 +864,14 @@ cseKillExpFrExpInfoList(List<ExpInfo> expInfoList, Bitv bitv,
                 if (cseIsCEnv(expInfo->exp)) continue;
 #endif
 
-                if (bit)
+                if (bit) {
                         bitvSet(class_, bitv, expInfo->expNo);
+                        // A definition follows the RHS evaluation. An old
+                        // value generated earlier in this block must not
+                        // survive its kill through the block's GEN set.
+                        bitvClear(class_, bitvPhantom, expInfo->expNo);
+                        bitvClear(class_, bitv, csePhantomNo(expInfo->exp));
+                }
                 else
                         bitvClear(class_, bitv, expInfo->expNo);
 
@@ -870,7 +898,10 @@ cseCommonExpEliminate(FlowGraph flog)
 
         for (i = 0; i < flogBlockC(flog); i++) {
                 bb = flogBlock(flog, i);
-                if (!bb) continue;
+                // Forward dataflow leaves these unreachable input sets
+                // unspecified. Do not treat allocator contents as available
+                // expressions (or introduce heap-layout-dependent locals).
+                if (!bb || (bbEntryC(bb) == 0 && !bb->isblock0)) continue;
 
                 cseCommonExpElimFrSeq(bb->code, bb);
         }

@@ -1,0 +1,23 @@
+; B41.6: a discarded array load evaluates its index and array once.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init)
+                (GDecl SInt "indexCalls" -1 4 0 Foam))
+ (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "index" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0) (Prog 0 1 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals (Decl Arr "array" -1 4)) (DFluid) (DEnv 4)
+   (Seq
+    (Set (Loc 0) (ANew Word (SInt 1)))
+    (Set (AElt Word (SInt 0) (Loc 0)) (Word 42))
+    (AElt Word (CCall SInt (Clos (Env 0) (Const 1))) (Loc 0))
+    (If (BCall SIntEQ (Glo 1) (SInt 1)) 0)
+    (BCall Halt (SInt 41)) (Label 0)
+    (Return (Values)))))
+  (Def (Const 1) (Prog 0 0 SInt 0 0 0 0 0 (DDecl Params)
+   (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq
+    (Set (Glo 1) (BCall SIntPlus (Glo 1) (SInt 1)))
+    (Return (SInt 0)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))
+  (Def (Glo 1) (SInt 0))))

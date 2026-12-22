@@ -37,6 +37,7 @@ static FiClos *pG_NQYQM_n;
 static FiClos *pG_XIPRL_r;
 static FiWord *pG_C26T4_i;
 static FiClos *pG_KK8CX_r;
+static FiClos *pG_QMH1R_d;
 static FiClos *pG_QRAZA_r;
 static FiClos *pG_ZZZKG_s;
 static FiWord *pG_Z4122_t;
@@ -53,8 +54,9 @@ static FiClos *pG_WJ27Y_i;
 static void
 CF0_genc1(FiEnv e1)
 {
-        FiWord T0_j, T4, T5;
-        FiClos T1, T2, T3;
+        FiWord T0_j, T4, T11, T12, T13;
+        struct _FiClos  T6, T8, T10;
+        FiClos T1, T2, T3, T5, T7, T9;
         PFmt5 l0;
         FiEnv e0;
         l0 = fi0New(struct Fmt5 , CENSUS_EnvLevel);
@@ -67,13 +69,17 @@ CF0_genc1(FiEnv e1)
         l0->X14 = 0L;
         l0->X15 = 0L;
         l0->X16 = 0L;
-        l0->X0_Integer = fiCall(FiWord, (*pG_KK8CX_r), T1, 0L);
+        T4 = fiCall(FiWord, (*pG_KK8CX_r), T1, 0L);
+        l0->X0_Integer = fiCall(FiWord, (*pG_QMH1R_d), T4, 
+        	((FiWord)UINT64_C(1288)));
         l0->X11_dom = l0->X0_Integer;
         T4 = fiCall(FiWord, (*pG_QRAZA_r), l0->X11_dom, 477900237L, 
         	128860016L);
         l0->X6_integer = fiCall(FiClos, (*pG_ZZZKG_s), T4);
         T0_j = fiCall(FiWord, l0->X6_integer, (FiWord) "2");
-        l0->X2_TextWri = fiCall(FiWord, (*pG_KK8CX_r), T2, 0L);
+        T4 = fiCall(FiWord, (*pG_KK8CX_r), T2, 0L);
+        l0->X2_TextWri = fiCall(FiWord, (*pG_QMH1R_d), T4, 
+        	((FiWord)UINT64_C(1288)));
         l0->X12_dom = l0->X2_TextWri;
         l0->X5_print = fiCall(FiWord, (*pG_4NZQI_l), l0->X12_dom, 
         	828947258L, 182752316L);
@@ -88,22 +94,39 @@ CF0_genc1(FiEnv e1)
         T4 = fiCall(FiWord, (*pG_QRAZA_r), l0->X11_dom, 200086L, 
         	2104366580L);
         l0->X10_ = fiCall(FiClos, (*pG_DLXW8_s), T4);
-        l0->X1_Charact = fiCall(FiWord, (*pG_KK8CX_r), T3, 0L);
+        T4 = fiCall(FiWord, (*pG_KK8CX_r), T3, 0L);
+        l0->X1_Charact = fiCall(FiWord, (*pG_QMH1R_d), T4, 
+        	((FiWord)UINT64_C(1288)));
         l0->X13_dom = l0->X1_Charact;
         l0->X4_newline = fiCall(FiWord, (*pG_4NZQI_l), l0->X13_dom, 
         	493486801L, 803414590L);
         T4 = fiCall(FiWord, (*pG_QRAZA_r), l0->X13_dom, 51492426L, 
         	936629095L);
         l0->X3__LT_ = fiCall(FiClos, (*pG_DLXW8_s), T4);
+        T5 = l0->X3__LT_;
+        T6 = *T5;
+        T5 = &T6;
+        T7 = l0->X7__LT_;
+        T8 = *T7;
+        T7 = &T8;
+        T9 = l0->X7__LT_;
+        T10 = *T9;
+        T9 = &T10;
         T4 = fiCall(FiWord, (*pG_R3D1K_l), l0->X5_print);
-        T5 = fiCall(FiWord, (*pG_R3D1K_l), l0->X8_0);
-        T5 = fiCall(FiWord, l0->X9__PLUS_, T0_j, T5);
-        T4 = fiCall(FiWord, l0->X7__LT_, T4, T5);
-        T5 = fiCall(FiWord, (*pG_R3D1K_l), l0->X8_0);
-        T5 = fiCall(FiWord, l0->X10_, T0_j, T5);
-        T4 = fiCall(FiWord, l0->X7__LT_, T4, T5);
-        T5 = fiCall(FiWord, (*pG_R3D1K_l), l0->X4_newline);
-        fiCall(FiWord, l0->X3__LT_, T4, T5);
+        T11 = T4;
+        T12 = fiCall(FiWord, (*pG_R3D1K_l), l0->X8_0);
+        T12 = fiCall(FiWord, l0->X9__PLUS_, T0_j, T12);
+        T13 = T12;
+        T4 = fiCall(FiWord, T9, T11, T13);
+        T11 = T4;
+        T12 = fiCall(FiWord, (*pG_R3D1K_l), l0->X8_0);
+        T12 = fiCall(FiWord, l0->X10_, T0_j, T12);
+        T13 = T12;
+        T4 = fiCall(FiWord, T7, T11, T13);
+        T11 = T4;
+        T12 = fiCall(FiWord, (*pG_R3D1K_l), l0->X4_newline);
+        T13 = T12;
+        fiCall(FiWord, T5, T11, T13);
         return ;
 }
 
@@ -194,6 +217,7 @@ INIT__0_ge(void)
         fiImportGlobal("G_XIPRL_ru", pG_XIPRL_r);
         fiImportGlobal("G_C26T4_in", pG_C26T4_i);
         fiImportGlobal("G_KK8CX_rt", pG_KK8CX_r);
+        fiImportGlobal("G_QMH1R_do", pG_QMH1R_d);
         fiImportGlobal("G_QRAZA_rt", pG_QRAZA_r);
         fiImportGlobal("G_ZZZKG_st", pG_ZZZKG_s);
         fiImportGlobal("G_Z4122_te", pG_Z4122_t);

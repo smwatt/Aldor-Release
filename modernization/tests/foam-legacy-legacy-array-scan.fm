@@ -1,0 +1,63 @@
+; Adapted from the supplied Build 38 draft; see foam-legacy-corpus.py.
+(Unit
+ (DFmt
+  (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam))
+  (DDecl Consts (Decl Prog "smoke" -1 4))
+  (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+  (DDecl Multis (Decl SInt "value" -1 4) (Decl SInt "end" -1 4))
+  (DDecl Multis (Decl BInt "value" -1 4) (Decl SInt "end" -1 4))
+  (DDecl Multis (Decl SFlo "value" -1 4) (Decl SInt "end" -1 4))
+  (DDecl Multis (Decl DFlo "value" -1 4) (Decl SInt "end" -1 4)))
+ (DDef
+  (Def (Const 0)
+   (Prog 0 180 NOp 0 8192 0 0 0
+    (DDecl Params) (DDecl Locals (Decl Arr "array" -1 4) (Decl SInt "integer" -1 4) (Decl SInt "end" -1 4) (Decl BInt "bignum" -1 4) (Decl SFlo "float" -1 4) (Decl DFlo "double" -1 4)) (DFluid) (DEnv 4)
+    (Seq
+     (Set (Loc 0) (ANew Char (SInt 8)))
+(Set (AElt Char (SInt 0) (Loc 0)) (Char 49))
+(Set (AElt Char (SInt 1) (Loc 0)) (Char 50))
+(Set (AElt Char (SInt 2) (Loc 0)) (Char 51))
+(Set (AElt Char (SInt 3) (Loc 0)) (Char 0))
+; 1: ArrToSInt
+(If (BCall SIntEQ (BCall ArrToSInt (Loc 0)) (SInt 123)) 100)
+(BCall Halt (SInt 1)) (Label 100)
+; 2: ArrToBInt
+(If (BCall BIntEQ (BCall ArrToBInt (Loc 0)) (BInt 123)) 101)
+(BCall Halt (SInt 2)) (Label 101)
+; 3: ArrToSFlo
+(If (BCall SFloEQ (BCall ArrToSFlo (Loc 0)) (SFlo 123.0)) 102)
+(BCall Halt (SInt 3)) (Label 102)
+; 4: ArrToDFlo
+(If (BCall DFloEQ (BCall ArrToDFlo (Loc 0)) (DFlo 123.0)) 103)
+(BCall Halt (SInt 4)) (Label 103)
+(Set (Values (Loc 1) (Loc 2)) (MFmt 5 (BCall ScanSInt (Loc 0) (SInt 0))))
+; ScanSInt value
+(If (BCall SIntEQ (Loc 1) (SInt 123)) 131)
+(BCall Halt (SInt 131)) (Label 131)
+; ScanSInt consumed count
+(If (BCall SIntEQ (Loc 2) (SInt 3)) 151)
+(BCall Halt (SInt 151)) (Label 151)
+(Set (Values (Loc 3) (Loc 2)) (MFmt 6 (BCall ScanBInt (Loc 0) (SInt 0))))
+; ScanBInt value
+(If (BCall BIntEQ (Loc 3) (BInt 123)) 133)
+(BCall Halt (SInt 133)) (Label 133)
+; ScanBInt consumed count
+(If (BCall SIntEQ (Loc 2) (SInt 3)) 153)
+(BCall Halt (SInt 153)) (Label 153)
+(Set (Values (Loc 4) (Loc 2)) (MFmt 7 (BCall ScanSFlo (Loc 0) (SInt 0))))
+; ScanSFlo value
+(If (BCall SFloEQ (Loc 4) (SFlo 123.0)) 134)
+(BCall Halt (SInt 134)) (Label 134)
+; ScanSFlo consumed count
+(If (BCall SIntEQ (Loc 2) (SInt 3)) 154)
+(BCall Halt (SInt 154)) (Label 154)
+(Set (Values (Loc 5) (Loc 2)) (MFmt 8 (BCall ScanDFlo (Loc 0) (SInt 0))))
+; ScanDFlo value
+(If (BCall DFloEQ (Loc 5) (DFlo 123.0)) 135)
+(BCall Halt (SInt 135)) (Label 135)
+; ScanDFlo consumed count
+(If (BCall SIntEQ (Loc 2) (SInt 3)) 155)
+(BCall Halt (SInt 155)) (Label 155)
+     (Set (Glo 1) (SInt 42)) (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))
+  (Def (Glo 1) (SInt 0))))

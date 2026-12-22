@@ -16,6 +16,11 @@ macro {
         OS == OrderedSymbol;
 }
 
+-- Historical documentation: IntegerPolynomial: Marc Moreno Maza; 08/07/01; created.
++++: IntegerPolynomial  provides a basic domain for multivariate polynomials with Integer
++++: coefficients and variables from OrderedSymbol. The representation is sparse and
++++: recursive by means of the SparseUnivariatePolynomial univariate polynomial domain
++++: constructor.
 IntegerPolynomial: RecursiveMultivariatePolynomialCategory0(Z, OS) with { 
       coerce: String -> %;
         ++ `coerce(s)' returns the same as `coerce(s)@OrderedSymbol :: %'. 
@@ -33,30 +38,3 @@ IntegerPolynomial: RecursiveMultivariatePolynomialCategory0(Z, OS) with {
         os :: %;
       }
 }
-
-#if ALDOC
-\thistype{IntegerPolynomial}
-\History{Marc Moreno Maza}{08/07/01}{created}
-\Usage{import from IntegerPolynomial}
-
-\Descr{\this~ provides a basic domain for 
-multivariate polynomials with \altype{Integer} coefficients and variables 
-from \altype{OrderedSymbol}.
-The representation is sparse and recursive by means of the
-\altype{SparseUnivariatePolynomial} univariate polynomial domain constructor.
-}
-\begin{exports}
-\category{\altype{RecursiveMultivariatePolynomialCategory0}(Z,OS)} \\
-\alexp{coerce}: & \altype{String} $\to$ \% & Conversion. \\
-\alexp{univariate}: & \% $\to$ SUP(\%)  & Convert to univariate w.r.t. the greatest variable  \\
-\alexp{multivariate}: & (SUP(\%), OS) $\to$ \%  
-         & Convert to multivariate with given variable  \\
-\end{exports}
-\begin{aswhere}
-OS &==& \altype{OrderedSymbol}\\
-Z &==& \altype{Integer}\\
-SUP &==& \altype{SparseUnivariatePolynomial}\\
-\end{aswhere}
-
-#endif
-

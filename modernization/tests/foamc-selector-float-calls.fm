@@ -1,0 +1,18 @@
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl DFlo "answer" -1 4 0 Foam))
+ (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "fused" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+ (Def (Const 0) (Prog 0 5 NOp 0 8192 0 0 0 (DDecl Params) (DDecl Locals (Decl Clos "fused" -1 4)) (DFluid) (DEnv 4)
+ (Seq (Set (Loc 0) (Clos (Env 0) (Const 1)))
+ (Set (Glo 1) (CCall DFlo (Loc 0) (DFlo 6.0) (DFlo 7.0)))
+ (If (BCall DFloEQ (Glo 1) (DFlo 42.0)) 0) (BCall Halt (SInt 104)) (Label 0)
+ (Set (Glo 1) (OCall DFlo (Const 1) (Env 0) (DFlo 3.0) (DFlo 14.0)))
+ (If (BCall DFloEQ (Glo 1) (DFlo 42.0)) 1) (BCall Halt (SInt 104)) (Label 1)
+ (If (BCall DFloEQ (ScalarOp Flo64_MulAdd (DFlo 1.0000000000000002) (DFlo 0.9999999999999998) (DFlo -1.0)) (DFlo -4.930380657631324e-32)) 2) (BCall Halt (SInt 104)) (Label 2)
+ (If (Cast Bool (ScalarOp Flo64_NE (Cast DFlo (Bits64 1 0 0 0 0 0 248 127)) (Cast DFlo (Bits64 1 0 0 0 0 0 248 127)))) 3) (BCall Halt (SInt 104)) (Label 3)
+ (If (Cast Bool (BitsOp Bits1 4 (Cast Bits32 (ScalarOp Flo32_Neg (SFlo 0.0))) (Bits32 0 0 0 128))) 4) (BCall Halt (SInt 104)) (Label 4)
+ (Return (Values)))))
+ (Def (Const 1) (Prog 0 0 DFlo 0 0 0 0 0 (DDecl Params (Decl DFlo "x" -1 4) (Decl DFlo "y" -1 4)) (DDecl Locals) (DFluid) (DEnv 4)
+ (Seq (Return (ScalarOp Flo64_MulAdd (Par 0) (Par 1) (DFlo 0.0))))))
+ (Def (Glo 0) (Clos (Env 0) (Const 0))) (Def (Glo 1) (DFlo 0.0)))))

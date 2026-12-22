@@ -8,15 +8,6 @@
 #include "algebra"
 #include "algebrauid"
 
-#if ALDOC
-\thistype{ExpressionTreePlus}
-\History{Manuel Bronstein}{21/11/94}{created}
-\Usage{import from \this}
-\Descr{\this~is the addition operator for expression trees.}
-\begin{exports}
-\category{\altype{ExpressionTreeOperator}}\\
-\end{exports}
-#endif
 
 macro {
 	Z	== MachineInteger;
@@ -24,6 +15,8 @@ macro {
 	TREE 	== ExpressionTree;
 }
 
+-- Historical documentation: ExpressionTreePlus: Manuel Bronstein; 21/11/94; created.
++++: ExpressionTreePlus is the addition operator for expression trees.
 ExpressionTreePlus:ExpressionTreeOperator == add {
 	import from String, TREE, ExpressionTreeOperatorTools;
 

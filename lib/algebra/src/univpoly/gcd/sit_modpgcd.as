@@ -1,7 +1,7 @@
 ------------------------------- sit_modpgcd.as --------------------------------
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it �INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"
@@ -11,61 +11,23 @@ macro {
 	ARR == PrimitiveArray;
 }
 
-#if ALDOC
-\thistype{ModulopUnivariateGcd}
-\History{Manuel Bronstein}{24/7/98}{created}
-\Usage{import from \this}
-\Descr{\this~provides an implementation of an inplace gcd for polynomials
-modulo a machine prime.}
-\begin{exports}
-\asexp{gcd!}: & (ARR Z, Z, ARR Z, Z, Z, Z) $\to$ (ARR Z, Z, Z) & in-place gcd\\
-\end{exports}
-\begin{aswhere}
-Z &==& \astype{MachineInteger}\\
-ARR &==& \astype{PrimitiveArray}\\
-\end{aswhere}
-#endif
 
+-- Historical documentation: ModulopUnivariateGcd: Manuel Bronstein; 24/7/98; created.
++++: ModulopUnivariateGcd provides an implementation of an inplace gcd for polynomials
++++: modulo a machine prime.
 ModulopUnivariateGcd: with {
+	+++: Computes a gcd in $F_p[x]$ with leading coefficient $α$ from coefficient
+	+++: arrays $a,b$ of degrees $n,m$. Requires prime $p$, $n≥ m$, and
+	+++: leading-coefficient-first storage. Returns the array containing the gcd, its degree
+	+++: and its starting index. Either input array may hold the result; both are destroyed.
 	gcd!:(ARR SI, SI, ARR SI, SI, SI, SI) -> (ARR SI, SI, SI);
+	+++: Computes a gcd in $F_p[x]$ with leading coefficient $α$ from coefficient
+	+++: arrays $a,b$ of degrees $n,m$. Requires prime $p$, $n≥ m$, and
+	+++: leading-coefficient-first storage. Returns the array containing the gcd, its degree
+	+++: and its starting index. Either input array may hold the result; both are destroyed.
+	+++: The supplied tables satisfy $g^{l_i}=i$ and $e_i=g^i$ for a primitive root
+	+++: $g$ modulo $p$, and enable fast multiplication.
 	gcd!:(ARR SI, SI, ARR SI, SI, SI, SI, ARR SI, ARR SI) -> (ARR SI,SI,SI);
-#if ALDOC
-\aspage{gcd!}
-\Usage{\name(a, n, b, m, $\alpha$, p)\\
-\name(a, n, b, m, $\alpha$, p, $[l_1,\dots,l_{p-1}], [e_1,\dots,e_{p-1}]$)}
-\Signatures{
-\name: (ARR Z, Z, ARR Z, Z, Z) $\to$ (ARR Z, Z, Z)\\
-\name: (ARR Z, Z, ARR Z, Z, Z, ARR Z, ARR Z) $\to$ (ARR Z, Z, Z)\\
-}
-\begin{aswhere}
-Z &==& \astype{MachineInteger}\\
-ARR &==& \astype{Array}\\
-\end{aswhere}
-\Params{
-{\em a,b} & \astype{PrimitiveArray} \astype{MachineInteger} &
-polynomials modulo p\\
-{\em n,m} & \astype{MachineInteger} & their degrees\\
-$\alpha$ & \astype{MachineInteger} & a leading coefficient\\
-{\em p} & \astype{MachineInteger} & a prime\\
-$[l_0,\dots,l_{p-1}]$ & \astype{PrimitiveArray} \astype{MachineInteger} &
-log table\\
-$[e_0,\dots,e_{p-1}]$ & \astype{PrimitiveArray} \astype{MachineInteger} &
-exp table\\
-}
-\Descr{
-Given 2 polynomials stored in $a$ and $b$ of degrees $n$ and $m$ respectively,
-computes a $\gcd(a,b)$ in $F_p[x]$ with leading coefficient $\alpha$.
-Requires $n \ge m$ and that the polynomials are stored leading coefficient
-first. Returns the degree of the gcd and its starting index in the array.
-}
-\Remarks{
-The result can be stored in either $a$ or $b$, so the function also returns
-the appropriate array. Note that both $a$ and $b$ are destroyed.
-The last 2 optional arrays are such that $g^{l_i} = i$ and $e_i = g^i$
-where $g$ is a primitive root for the multiplicative group modulo $p$.
-They are used for fast multiplication if provided.
-}
-#endif
 } == add {
 	local maxhalf:SI	== maxPrime$HalfWordSizePrimes;
 	local maxint:SI		== max$SI;

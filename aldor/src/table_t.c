@@ -73,9 +73,76 @@ tblHistogram(RawTable t)
         }
 }
 
+#ifdef __cplusplus
+static int optionalKeys, optionalValues, optionalPrints;
+template<class T> static void
+countKey(T)
+{
+        ++optionalKeys;
+}
+template<class T> static void
+countValue(T)
+{
+        ++optionalValues;
+}
+template<class T> static int
+countPrint(FILE *, T)
+{
+        ++optionalPrints;
+        return 0;
+}
+
+static void
+testOptionalTableCallbacks(void)
+{
+        using Typed = Table<int, int>;
+        constexpr void (*nullFree)(int) = nullptr;
+        constexpr int (*nullPrint)(FILE *, int) = nullptr;
+        FILE *sink = tmpfile();
+        if (!sink)
+                bug("optional table callback diagnostic sink");
+        optionalKeys = optionalValues = optionalPrints = 0;
+        for (int kind = 0; kind < 5; ++kind) {
+                Typed t = Typed::create();
+                t.set(1, 2);
+                t.set(3, 4);
+                if (t.size() != 2)
+                        bug("optional table callback fixture size");
+                (void) t.print<countPrint<int>, nullptr>(sink);
+                (void) t.columnPrint<nullptr, countPrint<int>>(sink);
+                (void) t.print<nullPrint, nullPrint>(sink);
+                (void) t.columnPrint<nullPrint, nullPrint>(sink);
+                switch (kind) {
+                case 0:
+                        t.freeDeeply<>();
+                        break;
+                case 1:
+                        t.freeDeeply<countKey<int>, nullptr>();
+                        break;
+                case 2:
+                        t.freeDeeply<nullptr, countValue<int>>();
+                        break;
+                case 3:
+                        t.freeDeeply<countKey<int>, countValue<int>>();
+                        break;
+                case 4:
+                        t.freeDeeply<nullFree, nullFree>();
+                        break;
+                }
+        }
+        if (fclose(sink) != 0 || optionalKeys != 4 || optionalValues != 4 ||
+            optionalPrints != 20)
+                bug("typed table optional callback effects");
+}
+#endif
+
 void
 testTable(void)
 {
+#ifdef __cplusplus
+        testOptionalTableCallbacks();
+#endif
+
         RawTable           t, tc;
 #ifndef __cplusplus
         RawTableIterator   tit;

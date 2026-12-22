@@ -8,75 +8,307 @@
 struct Token::Rep {
         BPack(TokenTag) tag;
         BPack(UByte) extra;
+        UByte documentaryLevel;
+        bool documentaryInterpreted;
+        bool documentaryBlockStart;
         SrcPos pos, end;
-        union { MutString str; Symbol sym; } val;
+        union {
+                MutString str;
+                Symbol    sym;
+        } val;
 };
 const Token Token::nil{nullptr};
 
-Token Token::fromSymbol(SrcPos p, SrcPos e, TokenTag t, Symbol s) {
-        Rep *r=(Rep *)stoAlloc((unsigned)OB_Token,sizeof(*r));
-        r->tag=t; r->extra=0; r->pos=p; r->end=e; r->val.sym=s; return Token(r);
+Token
+Token::fromSymbol(SrcPos p, SrcPos e, TokenTag t, Symbol s)
+{
+        Rep *r = (Rep *) stoAlloc((unsigned) OB_Token, sizeof(*r));
+        r->tag = t;
+        r->extra = 0;
+        r->documentaryLevel = 0;
+        r->documentaryInterpreted = false;
+        r->documentaryBlockStart = false;
+        r->pos = p;
+        r->end = e;
+        r->val.sym = s;
+        return Token(r);
 }
-Token Token::fromString(SrcPos p, SrcPos e, TokenTag t, String s) {
-        Rep *r=(Rep *)stoAlloc((unsigned)OB_Token,sizeof(*r)+strlen(s)+1);
-        r->tag=t; r->extra=0; r->pos=p; r->end=e; r->val.str=((char*)r)+sizeof(*r); strcpy(r->val.str,s); return Token(r);
+Token
+Token::fromString(SrcPos p, SrcPos e, TokenTag t, String s)
+{
+        Rep *r = (Rep *) stoAlloc((unsigned) OB_Token,
+                                  sizeof(*r) + strlen(s) + 1);
+        r->tag = t;
+        r->extra = 0;
+        r->documentaryLevel = 0;
+        r->documentaryInterpreted = false;
+        r->documentaryBlockStart = false;
+        r->pos = p;
+        r->end = e;
+        r->val.str = ((char *) r) + sizeof(*r);
+        strcpy(r->val.str, s);
+        return Token(r);
 }
-Token Token::fromKeyword(SrcPos p, SrcPos e, TokenTag t) { return fromSymbol(p,e,t,tokInfo(t).sym); }
-Token Token::id(SrcPos p,SrcPos e,Symbol s){return fromSymbol(p,e,TK_Id,s);}
-Token Token::blank(SrcPos p,SrcPos e,Symbol s){return fromSymbol(p,e,TK_Blank,s);}
-Token Token::integer(SrcPos p,SrcPos e,String s){return fromString(p,e,TK_Int,s);}
-Token Token::floating(SrcPos p,SrcPos e,String s){return fromString(p,e,TK_Float,s);}
-Token Token::string(SrcPos p,SrcPos e,String s){return fromString(p,e,TK_String,s);}
-Token Token::preDoc(SrcPos p,SrcPos e,String s){return fromString(p,e,TK_PreDoc,s);}
-Token Token::postDoc(SrcPos p,SrcPos e,String s){return fromString(p,e,TK_PostDoc,s);}
-Token Token::comment(SrcPos p,SrcPos e,String s){return fromString(p,e,TK_Comment,s);}
-Token Token::sysCmd(SrcPos p,SrcPos e,String s){return fromString(p,e,TK_SysCmd,s);}
-Token Token::error(SrcPos p,SrcPos e,String s){return fromString(p,e,TK_Error,s);}
-Token Token::keyword(SrcPos p,SrcPos e,TokenTag t){return fromKeyword(p,e,t);}
-TokenTag Token::tag() const noexcept{return (TokenTag)rep_->tag;}
-UByte Token::extra() const noexcept{return rep_->extra;}
-void Token::setExtra(UByte v) noexcept{rep_->extra=v;}
-SrcPos Token::position() const noexcept{return rep_->pos;}
-SrcPos Token::end() const noexcept{return rep_->end;}
-MutString Token::stringValue() const noexcept{return rep_->val.str;}
-Symbol Token::symbolValue() const noexcept{return rep_->val.sym;}
-bool Token::is(TokenTag t) const noexcept{return tag()==t;}
-bool Token::hasString() const noexcept{return tokInfo(tag()).hasString;}
-bool Token::isNoncomment() const noexcept{return !tokInfo(tag()).isComment;}
-bool Token::isOpener() const noexcept{return tokInfo(tag()).isOpener;}
-bool Token::isCloser() const noexcept{return tokInfo(tag()).isCloser;}
-bool Token::isFollower() const noexcept{return tokInfo(tag()).isFollower;}
-void Token::free(){stoFree((void *)rep_);}
-Token Token::copy() const {
- switch(tag()) {
- case TK_Id: case TK_Blank: return fromSymbol(position(),end(),tag(),symbolValue());
- case TK_Int: case TK_Float: case TK_String: case TK_Comment: case TK_PreDoc: case TK_PostDoc: case TK_SysCmd: case TK_Error:
-  return fromString(position(),end(),tag(),stringValue());
- default:return fromKeyword(position(),end(),tag());
- }
+Token
+Token::fromKeyword(SrcPos p, SrcPos e, TokenTag t)
+{
+        return fromSymbol(p, e, t, tokInfo(t).sym);
 }
-int Token::print(FILE *fout) const {
- if(!*this)return 0; int cc;
- switch(tag()) {
- case TK_Id: case TK_Blank: cc=fprintf(fout,"%s",(symbolValue()).string());break;
- case TK_Int: case TK_Float: cc=fprintf(fout,"%s",stringValue());break;
- case TK_String: cc=fprintf(fout,"\"%s\"",stringValue());break;
- case TK_PreDoc: cc=fprintf(fout,"+++%s",stringValue());break;
- case TK_PostDoc: cc=fprintf(fout,"++%s",stringValue());break;
- case TK_Comment: cc=fprintf(fout,"--%s",stringValue());break;
- case TK_SysCmd: cc=fprintf(fout,"%s\n",stringValue());break;
- case TK_Error: cc=fprintf(fout,"<Error: %s> ",stringValue());break;
- case KW_StartPile: cc=fprintf(fout,"<#pile>\n");break;
- case KW_EndPile: cc=fprintf(fout,"<#endpile>\n");break;
- case KW_NewLine: cc=fprintf(fout,"<NL>\n");break;
- case KW_SetTab: findent+=2; cc=fprintf(fout,"{"); cc+=fnewline(fout);break;
- case KW_BackSet: cc=fprintf(fout,";"); cc+=fnewline(fout);break;
- case KW_BackTab: findent-=2; cc=fnewline(fout); cc+=fprintf(fout,"}");break;
- default:{ String s=keyString(tag()); cc=fprintf(fout,"|%s|",s?s:"??"); break;}
- }
- return cc;
+Token
+Token::id(SrcPos p, SrcPos e, Symbol s)
+{
+        return fromSymbol(p, e, TK_Id, s);
 }
-int toklistPrint(FILE *fout,List<Token> tl){return listPrint<Token>(fout,tl,[](FILE*f,Token t)->int{return t.print(f);});}
+Token
+Token::blank(SrcPos p, SrcPos e, Symbol s)
+{
+        return fromSymbol(p, e, TK_Blank, s);
+}
+Token
+Token::integer(SrcPos p, SrcPos e, String s)
+{
+        return fromString(p, e, TK_Int, s);
+}
+Token
+Token::floating(SrcPos p, SrcPos e, String s)
+{
+        return fromString(p, e, TK_Float, s);
+}
+Token
+Token::string(SrcPos p, SrcPos e, String s)
+{
+        return fromString(p, e, TK_String, s);
+}
+Token
+Token::preDoc(SrcPos p, SrcPos e, String s)
+{
+        Token t = fromString(p, e, TK_PreDoc, s);
+        t.setDocumentation(3, false);
+        return t;
+}
+Token
+Token::postDoc(SrcPos p, SrcPos e, String s)
+{
+        Token t = fromString(p, e, TK_PostDoc, s);
+        t.setDocumentation(2, false);
+        return t;
+}
+Token
+Token::comment(SrcPos p, SrcPos e, String s)
+{
+        return fromString(p, e, TK_Comment, s);
+}
+Token
+Token::sysCmd(SrcPos p, SrcPos e, String s)
+{
+        return fromString(p, e, TK_SysCmd, s);
+}
+Token
+Token::error(SrcPos p, SrcPos e, String s)
+{
+        return fromString(p, e, TK_Error, s);
+}
+Token
+Token::keyword(SrcPos p, SrcPos e, TokenTag t)
+{
+        return fromKeyword(p, e, t);
+}
+TokenTag
+Token::tag() const noexcept
+{
+        return (TokenTag) rep_->tag;
+}
+UByte
+Token::extra() const noexcept
+{
+        return rep_->extra;
+}
+void
+Token::setExtra(UByte v) noexcept
+{
+        rep_->extra = v;
+}
+UByte
+Token::documentationLevel() const noexcept
+{
+        return rep_->documentaryLevel;
+}
+bool
+Token::documentationInterpreted() const noexcept
+{
+        return rep_->documentaryInterpreted;
+}
+bool
+Token::documentationBlockStart() const noexcept
+{
+        return rep_->documentaryBlockStart;
+}
+void
+Token::setDocumentation(UByte level, bool interpreted, bool blockStart) noexcept
+{
+        rep_->documentaryLevel = level;
+        rep_->documentaryInterpreted = interpreted;
+        rep_->documentaryBlockStart = blockStart;
+}
+SrcPos
+Token::position() const noexcept
+{
+        return rep_->pos;
+}
+SrcPos
+Token::end() const noexcept
+{
+        return rep_->end;
+}
+MutString
+Token::stringValue() const noexcept
+{
+        return rep_->val.str;
+}
+Symbol
+Token::symbolValue() const noexcept
+{
+        return rep_->val.sym;
+}
+bool
+Token::is(TokenTag t) const noexcept
+{
+        return tag() == t;
+}
+bool
+Token::hasString() const noexcept
+{
+        return tokInfo(tag()).hasString;
+}
+bool
+Token::isNoncomment() const noexcept
+{
+        return !tokInfo(tag()).isComment;
+}
+bool
+Token::isOpener() const noexcept
+{
+        return tokInfo(tag()).isOpener;
+}
+bool
+Token::isCloser() const noexcept
+{
+        return tokInfo(tag()).isCloser;
+}
+bool
+Token::isFollower() const noexcept
+{
+        return tokInfo(tag()).isFollower;
+}
+void
+Token::free()
+{
+        stoFree((void *) rep_);
+}
+Token
+Token::copy() const
+{
+        switch (tag()) {
+        case TK_Id:
+        case TK_Blank:
+                return fromSymbol(position(), end(), tag(), symbolValue());
+        case TK_Int:
+        case TK_Float:
+        case TK_String:
+        case TK_Comment:
+        case TK_PreDoc:
+        case TK_PostDoc:
+        case TK_SysCmd:
+        case TK_Error: {
+                Token result =
+                        fromString(position(), end(), tag(), stringValue());
+                result.setDocumentation(documentationLevel(),
+                                        documentationInterpreted(),
+                                        documentationBlockStart());
+                return result;
+        }
+        default:
+                return fromKeyword(position(), end(), tag());
+        }
+}
+int
+Token::print(FILE *fout) const
+{
+        if (!*this)
+                return 0;
+        int cc;
+        if (documentationLevel()) {
+                for (UByte i = 0; i < documentationLevel(); ++i)
+                        fputc('+', fout);
+                if (documentationInterpreted())
+                        fputc(':', fout);
+                return documentationLevel() + documentationInterpreted() +
+                       fprintf(fout, "%s", stringValue());
+        }
+        switch (tag()) {
+        case TK_Id:
+        case TK_Blank:
+                cc = fprintf(fout, "%s", (symbolValue()).string());
+                break;
+        case TK_Int:
+        case TK_Float:
+                cc = fprintf(fout, "%s", stringValue());
+                break;
+        case TK_String:
+                cc = fprintf(fout, "\"%s\"", stringValue());
+                break;
+        case TK_PreDoc:
+                cc = fprintf(fout, "+++%s", stringValue());
+                break;
+        case TK_PostDoc:
+                cc = fprintf(fout, "++%s", stringValue());
+                break;
+        case TK_Comment:
+                cc = fprintf(fout, "--%s", stringValue());
+                break;
+        case TK_SysCmd:
+                cc = fprintf(fout, "%s\n", stringValue());
+                break;
+        case TK_Error:
+                cc = fprintf(fout, "<Error: %s> ", stringValue());
+                break;
+        case KW_StartPile:
+                cc = fprintf(fout, "<#pile>\n");
+                break;
+        case KW_EndPile:
+                cc = fprintf(fout, "<#endpile>\n");
+                break;
+        case KW_NewLine:
+                cc = fprintf(fout, "<NL>\n");
+                break;
+        case KW_SetTab:
+                findent += 2;
+                cc = fprintf(fout, "{");
+                cc += fnewline(fout);
+                break;
+        case KW_BackSet:
+                cc = fprintf(fout, ";");
+                cc += fnewline(fout);
+                break;
+        case KW_BackTab:
+                findent -= 2;
+                cc = fnewline(fout);
+                cc += fprintf(fout, "}");
+                break;
+        default: {
+                String s = keyString(tag());
+                cc = fprintf(fout, "|%s|", s ? s : "??");
+                break;
+        }
+        }
+        return cc;
+}
+int
+toklistPrint(FILE *fout, List<Token> tl)
+{
+        return listPrint<Token>(
+                fout, tl, [](FILE *f, Token t) -> int { return t.print(f); });
+}
 
 /*
  * Functions for token searching.
@@ -119,6 +351,8 @@ keyInit(void)
 
         for (i = KW_SYMBOL_START; i < KW_SYMBOL_LIMIT; i++)
                 tokInfo(i).sym = Symbol::internConst(tokInfo(i).str);
+        for (i = KW_OCeil; i < KW_INTERNAL_LIMIT; ++i)
+                tokInfo(i).sym = Symbol::internConst(tokInfo(i).str);
 }
 
 String
@@ -127,47 +361,31 @@ keyString(TokenTag no)
         return tokInfo(no).str;
 }
 
+// The additional operators follow the internal delimiter tags so that
+// the existing parser token numbers are stable. The Unicode spellings
+// share a first byte. A disabled double backslash falls back to a single.
+static int
+keyFirst(String str)
+{
+        if (!str || !*str)
+                return KeyNope;
+        unsigned char ch = (unsigned char) str[0];
+        if (ch == 0xe2)
+                return KW_OPlus;
+        if (ch == '\\' && str[1] == '\\' && !tokInfo(KW_2Backslash).isDisabled)
+                return KW_2Backslash;
+        return ch < 128 ? keyIx[ch] : KeyNope;
+}
+
 TokenTag
 keyTag(String str)
 {
-        bool    okay;
-        int     i, ch;
-        String tokstr;
+        int i = keyFirst(str);
+        if (i == KeyNope) return TK_LIMIT;
 
-        /*
-         * If we have something, do any tokens start with the
-         * same character?
-         */
-        if (!str || (ch = str[0]) == 0 || keyIx[ch] == KeyNope)
-                return TK_LIMIT;
-
-
-        /*
-         * Search the token table starting with the first token that
-         * shares the same first character as the target.
-         */
-        for (i = keyIx[ch]; ; i++) {
-                /* Get the name and state of the i'th token */
-                tokstr = tokInfo(i).str;
-                okay = !(tokInfo(i).isDisabled);
-
-
-                /* Have we run out of tokens with the same start? */
-                if (tokstr[0] != ch)
-                        break; /* Yes */
-
-
-                /*
-                 * If the word matches the name of the token then we
-                 * check to see if it has been disabled. If not then
-                 * we return the ID of the token.
-                 */
-                if (!strcmp(tokstr, str))
-                        return okay ? (TokenTag)i : TK_LIMIT;
-        }
-
-
-        /* Not a token */
+        for (; tokInfo(i).str[0] == str[0]; ++i)
+                if (!strcmp(tokInfo(i).str, str))
+                        return tokInfo(i).isDisabled ? TK_LIMIT : (TokenTag)i;
         return TK_LIMIT;
 }
 
@@ -176,34 +394,23 @@ keyLongest(String str)
 {
         bool    okay, matched;
         String tokstr;
-        int     i, ch, maxlen, matchlen, matchno;
+        int     maxlen = 0, matchlen, matchno = TK_LIMIT;
+        int     i = keyFirst(str);
 
-
-        /*
-         * If we have something, do any tokens start with the
-         * same character?
-         */
-        if (!str || (ch = str[0]) == 0 || keyIx[ch] == KeyNope)
-                return TK_LIMIT;
-
-
-        /* Initially there are no matching tokens */
-        maxlen  = 0;
-        matchno = TK_LIMIT;
-
+        if (i == KeyNope) return TK_LIMIT;
 
         /*
          * Search the token table starting with the first token that
          * shares the same first character as the target.
          */
-        for (i = keyIx[ch]; ; i++) {
+        for (; ; i++) {
                 /* Get the name and state of the i'th token */
                 tokstr = tokInfo(i).str;
                 okay = !(tokInfo(i).isDisabled);
 
 
                 /* Have we run out of tokens with the same start? */
-                if (tokstr[0] != ch)
+                if (tokstr[0] != str[0])
                         break; /* Yes */
 
 
@@ -254,8 +461,8 @@ keySetDisabled(TokenTag tok, bool flag)
 /*
  * The TokenTag enumeration must use this order.
  *
- * This table MUST be laid out so that all "symbol" tokens starting with
- * the same character are contiguous.
+ * Each range selected by keyFirst must keep spellings with a common
+ * initial byte contiguous.
  *
  * Be extra careful with fields F, G, H and K: if you get them wrong then
  * the lineariser will delete end-of-statement tokens when it ought not
@@ -370,6 +577,7 @@ struct tok_info tokInfoTable[] = {
         {KW_Colon,      0,":",           0, 0,  0,  0,  1,  0,  1,  1,  36, 0},
         {KW_ColonStar,  0,":*",          0, 0,  0,  0,  1,  0,  1,  1,  36, 0},
         {KW_2Colon,     0,"::",          0, 0,  0,  0,  1,  0,  1,  1, 150, 0},
+        {KW_CCParen,    0,":)",          0, 0,  0,  1,  0,  0,  1,  0,   0, 0},
 
         {KW_Star,       0,"*",           0, 0,  0,  0,  0,  0,  1,  1, 130, 0},
         {KW_2Star,      0,"**",          0, 0,  0,  0,  0,  0,  1,  1, 140, 0},
@@ -417,6 +625,7 @@ struct tok_info tokInfoTable[] = {
         {KW_OCurly,     0,"{",           0, 0,  1,  0,  0,  0,  1,  0,   0, 0},
         {KW_OBCurly,    0,"{|",          0, 0,  1,  0,  0,  0,  1,  0,   0, 0},
         {KW_OParen,     0,"(",           0, 0,  1,  0,  0,  0,  1,  0,   0, 0},
+        {KW_OCParen,    0,"(:",          0, 0,  1,  0,  0,  0,  1,  0,   0, 0},
         {KW_OBParen,    0,"(|",          0, 0,  1,  0,  0,  0,  1,  0,   0, 0},
 
         {KW_CBrack,     0,"]",           0, 0,  0,  1,  0,  0,  1,  0,   0, 0},
@@ -436,6 +645,23 @@ struct tok_info tokInfoTable[] = {
         {KW_BackSet,    0,"KW_BackSet",  0, 0,  0,  0,  0,  0,  1,  0,   0, 0},
         {KW_BackTab,    0,"KW_BackTab",  0, 0,  0,  0,  0,  0,  1,  0,   0, 0},
         {KW_Juxtapose,  0,"KW_Juxtapose",0, 0,  0,  0,  0,  0,  0,  0, 170, 0},
+        {KW_OCeil,      0,"⌈",           0, 0,  1,  0,  0,  0,  1,  0,   0, 0},
+        {KW_CCeil,      0,"⌉",           0, 0,  0,  1,  0,  0,  1,  0,   0, 0},
+        {KW_OFloor,     0,"⌊",           0, 0,  1,  0,  0,  0,  1,  0,   0, 0},
+        {KW_CFloor,     0,"⌋",           0, 0,  0,  1,  0,  0,  1,  0,   0, 0},
+
+        {KW_2Backslash, 0, "\\\\", 0, 0, 0, 0, 0, 0, 1, 1, 130, 0},
+        {KW_OPlus, 0, "⊕", 0, 0, 0, 0, 0, 0, 1, 1, 120, 0},
+        {KW_OMinus, 0, "⊖", 0, 0, 0, 0, 0, 0, 1, 1, 120, 0},
+        {KW_OTimes, 0, "⊗", 0, 0, 0, 0, 0, 0, 1, 1, 130, 0},
+        {KW_OSlash, 0, "⊘", 0, 0, 0, 0, 0, 0, 1, 1, 130, 0},
+        {KW_ODot, 0, "⊙", 0, 0, 0, 0, 0, 0, 1, 1, 130, 0},
+        {KW_RightTack, 0, "⊢", 0, 0, 0, 0, 0, 0, 1, 1, 40, 0},
+        {KW_LeftTack, 0, "⊣", 0, 0, 0, 0, 0, 0, 1, 1, 40, 0},
+        {KW_VDash, 0, "⊨", 0, 0, 0, 0, 0, 0, 1, 1, 40, 0},
+        {KW_DashV, 0, "⫤", 0, 0, 0, 0, 0, 0, 1, 1, 40, 0},
+        {KW_DoubleTurnstilePair, 0, "⟚", 0, 0, 0, 0, 0, 0, 1, 1, 40, 0},
+        {KW_TackPair, 0, "⟛", 0, 0, 0, 0, 0, 0, 1, 1, 40, 0},
 
         {TK_LIMIT,      0,"TK_LIMIT",    0, 0,  0,  0,  0,  0,  1,  0,   0, 0}
 };

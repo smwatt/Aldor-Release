@@ -14,49 +14,23 @@ macro {
 	V == Vector;
 }
 
-#if ALDOC
-\thistype{UnivariatePolynomialPopovLinearAlgebra}
-\History{Thom Mulders}{July 2000}{created for determinant}
-\History{Thom Mulders}{24/11/2000}{added hermite and rowEchelon}
-\History{Manuel Bronstein}{29/11/2000}{added kernel}
-\Usage{import from \this(F, FX, M)}
-\Params{
-{\em F} & \altype{Field} & The coefficient field\\
-{\em FX} & \altype{UnivariatePolynomialAlgebra} F & Polynomials over $F$\\
-{\em M} & \altype{MatrixCategory} FX & A matrix type over $FX$\\
-}
-\Descr{\this(F, FX, M) provides basic linear algebra functionalities
-using weak Popov forms for matrices over $FX$.}
-% \Remarks{ The efficiency of Popov form methods vary greatly depending on
-% the coefficient field, so you should not call them directly but rather
-% use functions from \alfunc{LinearAlgebra} instead, which selects the
-% appropriate algorithms.}
-\begin{exports}
-\alfunc{LinearAlgebra}{determinant}: & M $\to$ FX & Determinant\\
-\alexp{hermite}: & M $\to$ M & Hermite form\\
-\alfunc{LinearAlgebra}{kernel}: & M $\to$ M & Kernel\\
-\alfunc{LinearAlgebra}{maxInvertibleSubmatrix}:
-& M $\to$ (AZ, AZ) & Maximal minor\\
-\alexp{popov}: & M $\to$ M & weak Popov form\\
-\alfunc{LinearAlgebra}{rank}: & M $\to$ \altype{MachineInteger} & Rank\\
-\alfunc{LinearAlgebra}{span}: & M $\to$ AZ & Span\\
-\end{exports}
-\begin{alwhere}
-AZ &==& \altype{Array} \altype{MachineInteger}\\
-\end{alwhere}
-#endif
 
+-- Historical documentation: UnivariatePolynomialPopovLinearAlgebra: Thom Mulders; July
+-- 2000; created for determinant.
+-- Historical documentation: UnivariatePolynomialPopovLinearAlgebra: Thom Mulders;
+-- 24/11/2000; added hermite and rowEchelon.
+-- Historical documentation: UnivariatePolynomialPopovLinearAlgebra: Manuel Bronstein;
+-- 29/11/2000; added kernel.
++++: UnivariatePolynomialPopovLinearAlgebra(F, FX, M) provides basic linear algebra
++++: functionalities using weak Popov forms for matrices over $FX$.
++++:
++++: $F$ denotes the coefficient field. ${FX}$ denotes polynomials over $F$.
++++: $M$ denotes a matrix type over $FX$.
 UnivariatePolynomialPopovLinearAlgebra(F:Field,
 		P:UnivariatePolynomialAlgebra0 F, M:MatrixCategory P): with {
 	determinant: M -> P;
+	+++: Returns the Hermite form of $a$.
 	hermite: M -> M;
-#if ALDOC
-\alpage{hermite}
-\Usage{\name~a}
-\Signature{M}{M}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns the Hermite form of $a$.}
-#endif
 	kernel: M -> M;
 	maxInvertibleSubmatrix: M -> (Array I, Array I);
 	popov: M -> M;

@@ -155,16 +155,10 @@ for backend in std gmp; do
                 identical=NA
                 [ -s a.c ] && sha_a=$(sha256_file a.c)
                 [ -s b.c ] && sha_b=$(sha256_file b.c)
-                if [ "$rc_a" -eq "$rc_b" ]; then
-                        if [ "$rc_a" -ne 0 ]; then
-                                identical=YES
-                        elif [ "$sha_a" = "$sha_b" ]; then
-                                identical=YES
-                        else
-                                identical=NO
-                        fi
-                else
-                        identical=NO
+                identical=NO
+                if [ "$rc_a" -eq 0 ] && [ "$rc_b" -eq 0 ] && \
+                   [ "$sha_a" != NA ] && [ "$sha_a" = "$sha_b" ]; then
+                        identical=YES
                 fi
 
                 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
@@ -175,3 +169,8 @@ for backend in std gmp; do
                         "$identical"
         done
 done
+
+# Two failing generators have not compared generated C. Retain every row,
+# then fail an empty, incomplete, failed or differing comparison.
+awk -F '\t' 'NR > 1 { count++; if ($4 != 0 || $5 != 0 || $8 != "YES") bad=1 }
+              END { exit (!count || bad) }' "$RESULTS"

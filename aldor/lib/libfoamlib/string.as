@@ -15,6 +15,7 @@
 
 #assert NImportString
 #include "foamlib"
+#include "foamcount.as"
 
 +++ String is the type of character strings for natural language text.
 +++
@@ -168,9 +169,9 @@ extend String: BasicType with {
 	sample: % == empty 0;
 
         #(s: %): SingleInteger == {
-		i: BSInt := 1;
-		while not end?(s, i::SingleInteger) repeat i := i + 1;
-		(i - 1)::SingleInteger
+		i: RtCount := rtCountOne;
+		while not end?(s, rtCountInteger(i)) repeat i := rtCountNext(i);
+		rtCountInteger(rtCountPrev(i))
 	}
 
 	hash(s: %): SingleInteger == {

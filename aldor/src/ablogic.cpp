@@ -59,14 +59,12 @@ ablogAlias(AbLogic old, AbLogic new_)
  *
  ****************************************************************************/
 
-local Table<Sefo, AInt> ablogToTable;
 local Table<AInt, Sefo> ablogFrTable;
 local DNF_Atom  ablogNextIx;
 
 local void
 ablogInitTables(void)
 {
-        ablogToTable = Table<Sefo, AInt>::create<abHash, sefoEqual>();
         ablogFrTable = Table<AInt, Sefo>::create();
         ablogNextIx  = 1;
 }
@@ -74,26 +72,26 @@ ablogInitTables(void)
 local void
 ablogFiniTables(void)
 {
-        ablogToTable.freeDeeply<abFree, nullptr>();
-        ablogFrTable.free();
+        ablogFrTable.freeDeeply<nullptr, abFree>();
 }
 
 local DNF_Atom
 ablogToAtom(Sefo sefo)
 {
-        AInt x = ablogToTable.get(sefo, (AInt) 0);
-        if (!x) {
-                sefo = sefoCopy(sefo);
-#if EDIT_1_0_n1_07
-                ablogToTable.set(sefo, (AInt) ablogNextIx);
-                ablogFrTable.set((AInt) ablogNextIx, sefo);
-#else
-                ablogToTable.set(sefo, (AInt) ablogNextIx);
-                ablogFrTable.set((AInt) ablogNextIx, sefo);
-#endif
-                x    = ablogNextIx++;
-        }
-        return x;
+        /* Semantic equality ignores more than infix syntax: qualifications,
+         * declarations and defined types can normalize to the same meaning.
+         * The syntactic hash is therefore not an admissible lookup key. Use
+         * the existing atom store and resolved equality directly; do not
+         * weaken equality or alter the syntactic n-ary selection rules. */
+        for (Table<AInt, Sefo>::Iterator it(ablogFrTable);
+             it.more(); it.step())
+                if (sefoEqualCondition(it.value(), sefo))
+                        return it.key();
+
+        DNF_Atom atom = ablogNextIx++;
+
+        ablogFrTable.set((AInt) atom, sefoCopy(sefo));
+        return atom;
 }
 
 local Sefo
@@ -259,6 +257,8 @@ ablogFrSefo(Sefo sefo)
         Length   i;
 
         switch (abTag(sefo)) {
+        case AB_Paren:
+                return ablogFrSefo(sefo->abParen.expr);
         case AB_Not:
                 xx = ablogFrSefo(sefo->abNot.expr);
                 rr = ablogNot(xx);

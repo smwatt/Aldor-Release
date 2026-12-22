@@ -51,7 +51,7 @@ struct foamBox {
 
 typedef struct varPool {
         FoamBox         fbox;
-        AIntList        vars[FOAM_LIMIT];
+        AIntList        vars[FOAM_TAG_LIMIT];
 } *VarPool;
 
 struct optInfo {
@@ -100,6 +100,22 @@ extern  void            vpFree          (VarPool);
 extern  int             vpNewVarDecl    (VarPool, Foam);
 extern  int             vpNewVar0       (VarPool, FoamTag, int);
 extern  void            vpFreeVar       (VarPool, int);
+
+// A cast between known integer/bit carriers preserves all bits only when
+// semantic widths agree. Physical width alone does not prove this: Bool
+// normalizes, and floating-to-Word transport can allocate a box.
+namespace aldor::scalar {
+struct Target;
+}
+extern bool ofAreBitPreservingCastTypes(FoamTag, FoamTag,
+                                        const aldor::scalar::Target &);
+extern bool ofIsBitPreservingCast(Foam, Foam, Foam,
+                                  const aldor::scalar::Target &,
+                                  FoamBox = nullptr);
+
+// The historical use-def builder accepts only variable multiple lvalues.
+// Decline other forms before requesting its chains; do not duplicate analysis.
+extern bool ofUseDefSupported(Foam);
 
 # define vpNewVar(pool, type)  vpNewVar0((pool), (type), (emptyFormatSlot))
 # define fboxSize(fbox)         ((fbox)->argc)

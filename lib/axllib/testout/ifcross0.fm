@@ -13,6 +13,7 @@
       (GDecl Clos "runtime" -1 4 1 Init)
       (GDecl Word "sinteger_SingleInteger_810416892" -1 4 1 Foam)
       (GDecl Clos "rtLazyDomFrInit" -1 4 1 Foam)
+      (GDecl Clos "domainWithLayout!" -1 4 1 Foam)
       (GDecl Clos "rtDelayedGetExport!" -1 4 1 Foam)
       (GDecl Clos "stdGetWordRetWord0" -1 4 1 Foam)
       (GDecl Word "textwrit_TextWriter_636558258" -1 4 1 Foam)
@@ -159,43 +160,55 @@
           (Set (Lex 0 23) (Bool 0))
           (Def
             (Lex 0 1 SingleInteger)
-            (CCall Word (Glo 10 rtLazyDomFrInit) (Loc 0) (SInt 0)))
+            (CCall
+              Word
+              (Glo 11 domainWithLayout!)
+              (CCall Word (Glo 10 rtLazyDomFrInit) (Loc 0) (SInt 0))
+              (Word 1288)))
           (Def (Lex 0 14 dom) (Lex 0 1 SingleInteger))
           (Def
             (Lex 0 13 integer)
             (CCall
               Clos
-              (Glo 12 stdGetWordRetWord0)
+              (Glo 13 stdGetWordRetWord0)
               (CCall
                 Word
-                (Glo 11 rtDelayedGetExport!)
+                (Glo 12 rtDelayedGetExport!)
                 (Lex 0 14 dom)
                 (SInt 477900237)
                 (SInt 2130877288))))
           (Def
             (Lex 0 4 TextWriter)
-            (CCall Word (Glo 10 rtLazyDomFrInit) (Loc 1) (SInt 0)))
+            (CCall
+              Word
+              (Glo 11 domainWithLayout!)
+              (CCall Word (Glo 10 rtLazyDomFrInit) (Loc 1) (SInt 0))
+              (Word 1288)))
           (Def (Lex 0 15 dom) (Lex 0 4 TextWriter))
           (Def
             (Lex 0 11 print)
             (CCall
               Word
-              (Glo 14 lazyGetExport!)
+              (Glo 15 lazyGetExport!)
               (Lex 0 15 dom)
               (SInt 828947258)
               (SInt 182752316)))
           (Def
             (Lex 0 3 String)
-            (CCall Word (Glo 10 rtLazyDomFrInit) (Loc 2) (SInt 0)))
+            (CCall
+              Word
+              (Glo 11 domainWithLayout!)
+              (CCall Word (Glo 10 rtLazyDomFrInit) (Loc 2) (SInt 0))
+              (Word 1288)))
           (Def (Lex 0 16 dom) (Lex 0 3 String))
           (Def
             (Lex 0 7 string)
             (CCall
               Clos
-              (Glo 12 stdGetWordRetWord0)
+              (Glo 13 stdGetWordRetWord0)
               (CCall
                 Word
-                (Glo 11 rtDelayedGetExport!)
+                (Glo 12 rtDelayedGetExport!)
                 (Lex 0 16 dom)
                 (SInt 585283853)
                 (SInt -1916843600))))
@@ -203,10 +216,10 @@
             (Lex 0 8 <<)
             (CCall
               Clos
-              (Glo 17 stdGetWordWordRetWord0)
+              (Glo 18 stdGetWordWordRetWord0)
               (CCall
                 Word
-                (Glo 11 rtDelayedGetExport!)
+                (Glo 12 rtDelayedGetExport!)
                 (Lex 0 16 dom)
                 (SInt 51492426)
                 (SInt -421540838))))
@@ -214,22 +227,26 @@
             (Lex 0 12 <<)
             (CCall
               Clos
-              (Glo 17 stdGetWordWordRetWord0)
+              (Glo 18 stdGetWordWordRetWord0)
               (CCall
                 Word
-                (Glo 11 rtDelayedGetExport!)
+                (Glo 12 rtDelayedGetExport!)
                 (Lex 0 14 dom)
                 (SInt 51492426)
                 (SInt 1430340162))))
           (Def
             (Lex 0 2 Character)
-            (CCall Word (Glo 10 rtLazyDomFrInit) (Loc 3) (SInt 0)))
+            (CCall
+              Word
+              (Glo 11 domainWithLayout!)
+              (CCall Word (Glo 10 rtLazyDomFrInit) (Loc 3) (SInt 0))
+              (Word 1288)))
           (Def (Lex 0 17 dom) (Lex 0 2 Character))
           (Def
             (Lex 0 10 newline)
             (CCall
               Word
-              (Glo 14 lazyGetExport!)
+              (Glo 15 lazyGetExport!)
               (Lex 0 17 dom)
               (SInt 493486801)
               (SInt 803414590)))
@@ -237,22 +254,26 @@
             (Lex 0 9 <<)
             (CCall
               Clos
-              (Glo 17 stdGetWordWordRetWord0)
+              (Glo 18 stdGetWordWordRetWord0)
               (CCall
                 Word
-                (Glo 11 rtDelayedGetExport!)
+                (Glo 12 rtDelayedGetExport!)
                 (Lex 0 17 dom)
                 (SInt 51492426)
                 (SInt 936629095))))
           (Def
             (Lex 0 0 Boolean)
-            (CCall Word (Glo 10 rtLazyDomFrInit) (Loc 4) (SInt 0)))
+            (CCall
+              Word
+              (Glo 11 domainWithLayout!)
+              (CCall Word (Glo 10 rtLazyDomFrInit) (Loc 4) (SInt 0))
+              (Word 1288)))
           (Def (Lex 0 18 dom) (Lex 0 0 Boolean))
           (Def
             (Lex 0 6 true)
             (CCall
               Word
-              (Glo 14 lazyGetExport!)
+              (Glo 15 lazyGetExport!)
               (Lex 0 18 dom)
               (SInt 11137124)
               (SInt 740244383)))
@@ -260,7 +281,7 @@
             (Lex 0 5 false)
             (CCall
               Word
-              (Glo 14 lazyGetExport!)
+              (Glo 15 lazyGetExport!)
               (Lex 0 18 dom)
               (SInt 13900568)
               (SInt 740244383)))
@@ -293,8 +314,8 @@
             (Lex 0 1)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 56))))
           (Set (Loc 0) (RNew 5))
-          (Set (RElt 5 (Loc 0) 0) (Lex 0 0))
-          (Set (RElt 5 (Loc 0) 1) (Lex 0 1))
+          (Set (RElt 5 (Loc 0) 0) (NonAssoc (Lex 0 0)))
+          (Set (RElt 5 (Loc 0) 1) (NonAssoc (Lex 0 1)))
           (Set
             (Lex 0 2)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 50))))
@@ -302,9 +323,9 @@
             (Lex 0 3)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 51))))
           (Set (Loc 1) (RNew 5))
-          (Set (RElt 5 (Loc 1) 0) (Lex 0 2))
-          (Set (RElt 5 (Loc 1) 1) (Lex 0 3))
-          (If (Cast Bool (Par 0 flag)) 0)
+          (Set (RElt 5 (Loc 1) 0) (NonAssoc (Lex 0 2)))
+          (Set (RElt 5 (Loc 1) 1) (NonAssoc (Lex 0 3)))
+          (If (Cast Bool (NonAssoc (Par 0 flag))) 0)
           (Set (Loc 2) (Cast Word (Loc 1)))
           (Label 1)
           (Return (Loc 2))
@@ -339,8 +360,8 @@
             (Lex 0 1)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 56))))
           (Set (Loc 0) (RNew 5))
-          (Set (RElt 5 (Loc 0) 0) (Lex 0 0))
-          (Set (RElt 5 (Loc 0) 1) (Lex 0 1))
+          (Set (RElt 5 (Loc 0) 0) (NonAssoc (Lex 0 0)))
+          (Set (RElt 5 (Loc 0) 1) (NonAssoc (Lex 0 1)))
           (Set
             (Lex 0 2)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 50))))
@@ -348,9 +369,9 @@
             (Lex 0 3)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 51))))
           (Set (Loc 1) (RNew 5))
-          (Set (RElt 5 (Loc 1) 0) (Lex 0 2))
-          (Set (RElt 5 (Loc 1) 1) (Lex 0 3))
-          (If (Cast Bool (Par 0 flag)) 0)
+          (Set (RElt 5 (Loc 1) 0) (NonAssoc (Lex 0 2)))
+          (Set (RElt 5 (Loc 1) 1) (NonAssoc (Lex 0 3)))
+          (If (Cast Bool (NonAssoc (Par 0 flag))) 0)
           (Set
             (Lex 0 4)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 50))))
@@ -358,8 +379,8 @@
             (Lex 0 5)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 51))))
           (Set (Loc 3) (RNew 5))
-          (Set (RElt 5 (Loc 3) 0) (Lex 0 4))
-          (Set (RElt 5 (Loc 3) 1) (Lex 0 5))
+          (Set (RElt 5 (Loc 3) 0) (NonAssoc (Lex 0 4)))
+          (Set (RElt 5 (Loc 3) 1) (NonAssoc (Lex 0 5)))
           (Set (Loc 2) (Cast Word (Loc 3)))
           (Label 1)
           (Return (Loc 2))
@@ -394,8 +415,8 @@
             (Lex 0 1)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 56))))
           (Set (Loc 0) (RNew 5))
-          (Set (RElt 5 (Loc 0) 0) (Lex 0 0))
-          (Set (RElt 5 (Loc 0) 1) (Lex 0 1))
+          (Set (RElt 5 (Loc 0) 0) (NonAssoc (Lex 0 0)))
+          (Set (RElt 5 (Loc 0) 1) (NonAssoc (Lex 0 1)))
           (Set
             (Lex 0 2)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 50))))
@@ -403,9 +424,9 @@
             (Lex 0 3)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 51))))
           (Set (Loc 1) (RNew 5))
-          (Set (RElt 5 (Loc 1) 0) (Lex 0 2))
-          (Set (RElt 5 (Loc 1) 1) (Lex 0 3))
-          (If (Cast Bool (Par 0 flag)) 0)
+          (Set (RElt 5 (Loc 1) 0) (NonAssoc (Lex 0 2)))
+          (Set (RElt 5 (Loc 1) 1) (NonAssoc (Lex 0 3)))
+          (If (Cast Bool (NonAssoc (Par 0 flag))) 0)
           (Set (Loc 2) (Cast Word (Loc 1)))
           (Label 1)
           (Return (Loc 2))
@@ -417,8 +438,8 @@
             (Lex 0 5)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 56))))
           (Set (Loc 3) (RNew 5))
-          (Set (RElt 5 (Loc 3) 0) (Lex 0 4))
-          (Set (RElt 5 (Loc 3) 1) (Lex 0 5))
+          (Set (RElt 5 (Loc 3) 0) (NonAssoc (Lex 0 4)))
+          (Set (RElt 5 (Loc 3) 1) (NonAssoc (Lex 0 5)))
           (Set (Loc 2) (Cast Word (Loc 3)))
           (Goto 1))))
     (Def
@@ -450,8 +471,8 @@
             (Lex 0 1)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 56))))
           (Set (Loc 0) (RNew 5))
-          (Set (RElt 5 (Loc 0) 0) (Lex 0 0))
-          (Set (RElt 5 (Loc 0) 1) (Lex 0 1))
+          (Set (RElt 5 (Loc 0) 0) (NonAssoc (Lex 0 0)))
+          (Set (RElt 5 (Loc 0) 1) (NonAssoc (Lex 0 1)))
           (Set
             (Lex 0 2)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 50))))
@@ -459,9 +480,9 @@
             (Lex 0 3)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 51))))
           (Set (Loc 1) (RNew 5))
-          (Set (RElt 5 (Loc 1) 0) (Lex 0 2))
-          (Set (RElt 5 (Loc 1) 1) (Lex 0 3))
-          (If (Cast Bool (Par 0 flag)) 0)
+          (Set (RElt 5 (Loc 1) 0) (NonAssoc (Lex 0 2)))
+          (Set (RElt 5 (Loc 1) 1) (NonAssoc (Lex 0 3)))
+          (If (Cast Bool (NonAssoc (Par 0 flag))) 0)
           (Set
             (Lex 0 4)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 50))))
@@ -469,8 +490,8 @@
             (Lex 0 5)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 51))))
           (Set (Loc 3) (RNew 5))
-          (Set (RElt 5 (Loc 3) 0) (Lex 0 4))
-          (Set (RElt 5 (Loc 3) 1) (Lex 0 5))
+          (Set (RElt 5 (Loc 3) 0) (NonAssoc (Lex 0 4)))
+          (Set (RElt 5 (Loc 3) 1) (NonAssoc (Lex 0 5)))
           (Set (Loc 2) (Cast Word (Loc 3)))
           (Label 1)
           (Return (Loc 2))
@@ -482,8 +503,8 @@
             (Lex 0 7)
             (CCall Word (Lex 1 13 integer) (Cast Word (Arr Char 56))))
           (Set (Loc 4) (RNew 5))
-          (Set (RElt 5 (Loc 4) 0) (Lex 0 6))
-          (Set (RElt 5 (Loc 4) 1) (Lex 0 7))
+          (Set (RElt 5 (Loc 4) 0) (NonAssoc (Lex 0 6)))
+          (Set (RElt 5 (Loc 4) 1) (NonAssoc (Lex 0 7)))
           (Set (Loc 2) (Cast Word (Loc 4)))
           (Goto 1))))
     (Def
@@ -522,7 +543,7 @@
                     (CCall
                       Word
                       (Lex 1 8 <<)
-                      (CCall Word (Glo 15 lazyForceImport) (Lex 1 11 print))
+                      (CCall Word (Glo 16 lazyForceImport) (Lex 1 11 print))
                       (CCall Word (Lex 1 7 string) (Cast Word (Arr Char 40))))
                     (Loc 0))
                   (CCall Word (Lex 1 7 string) (Cast Word (Arr Char 44 32))))
@@ -552,13 +573,13 @@
                     (CCall
                       Word
                       (Lex 1 8 <<)
-                      (CCall Word (Glo 15 lazyForceImport) (Lex 1 11 print))
+                      (CCall Word (Glo 16 lazyForceImport) (Lex 1 11 print))
                       (CCall Word (Lex 1 7 string) (Cast Word (Arr Char 40))))
                     (Loc 1))
                   (CCall Word (Lex 1 7 string) (Cast Word (Arr Char 44 32))))
                 (Loc 0))
               (CCall Word (Lex 1 7 string) (Cast Word (Arr Char 41))))
-            (CCall Word (Glo 15 lazyForceImport) (Lex 1 10 newline)))
+            (CCall Word (Glo 16 lazyForceImport) (Lex 1 10 newline)))
           (Return (Values)))))
     (Def
       (Const 6 main)
@@ -584,12 +605,12 @@
               Word
               (Const 1 buggedCC)
               (Env 1)
-              (CCall Word (Glo 15 lazyForceImport) (Lex 1 6 true)))
+              (CCall Word (Glo 16 lazyForceImport) (Lex 1 6 true)))
             (OCall
               Word
               (Const 1 buggedCC)
               (Env 1)
-              (CCall Word (Glo 15 lazyForceImport) (Lex 1 5 false))))
+              (CCall Word (Glo 16 lazyForceImport) (Lex 1 5 false))))
           (OCall
             NOp
             (Const 5 pprint)
@@ -598,12 +619,12 @@
               Word
               (Const 2 buggedCM)
               (Env 1)
-              (CCall Word (Glo 15 lazyForceImport) (Lex 1 6 true)))
+              (CCall Word (Glo 16 lazyForceImport) (Lex 1 6 true)))
             (OCall
               Word
               (Const 2 buggedCM)
               (Env 1)
-              (CCall Word (Glo 15 lazyForceImport) (Lex 1 5 false))))
+              (CCall Word (Glo 16 lazyForceImport) (Lex 1 5 false))))
           (OCall
             NOp
             (Const 5 pprint)
@@ -612,12 +633,12 @@
               Word
               (Const 3 buggedMC)
               (Env 1)
-              (CCall Word (Glo 15 lazyForceImport) (Lex 1 6 true)))
+              (CCall Word (Glo 16 lazyForceImport) (Lex 1 6 true)))
             (OCall
               Word
               (Const 3 buggedMC)
               (Env 1)
-              (CCall Word (Glo 15 lazyForceImport) (Lex 1 5 false))))
+              (CCall Word (Glo 16 lazyForceImport) (Lex 1 5 false))))
           (OCall
             NOp
             (Const 5 pprint)
@@ -626,12 +647,12 @@
               Word
               (Const 4 buggedMM)
               (Env 1)
-              (CCall Word (Glo 15 lazyForceImport) (Lex 1 6 true)))
+              (CCall Word (Glo 16 lazyForceImport) (Lex 1 6 true)))
             (OCall
               Word
               (Const 4 buggedMM)
               (Env 1)
-              (CCall Word (Glo 15 lazyForceImport) (Lex 1 5 false))))
+              (CCall Word (Glo 16 lazyForceImport) (Lex 1 5 false))))
           (Return (Values)))))
     (Def
       (Const 7 string-init)
@@ -651,9 +672,9 @@
         (Seq
           (If (Lex 1 19) 0)
           (Set (Lex 1 19) (Bool 1))
-          (CCall NOp (Glo 20 string))
+          (CCall NOp (Glo 21 string))
           (Label 0)
-          (Return (Glo 16 string_String_905549850)))))
+          (Return (Glo 17 string_String_905549850)))))
     (Def
       (Const 8 char-init)
       (Prog
@@ -672,9 +693,9 @@
         (Seq
           (If (Lex 1 20) 0)
           (Set (Lex 1 20) (Bool 1))
-          (CCall NOp (Glo 21 char))
+          (CCall NOp (Glo 22 char))
           (Label 0)
-          (Return (Glo 18 char_Character_700429360)))))
+          (Return (Glo 19 char_Character_700429360)))))
     (Def
       (Const 9 textwrit-init)
       (Prog
@@ -693,9 +714,9 @@
         (Seq
           (If (Lex 1 21) 0)
           (Set (Lex 1 21) (Bool 1))
-          (CCall NOp (Glo 22 textwrit))
+          (CCall NOp (Glo 23 textwrit))
           (Label 0)
-          (Return (Glo 13 textwrit_TextWriter_636558258)))))
+          (Return (Glo 14 textwrit_TextWriter_636558258)))))
     (Def
       (Const 10 boolean-init)
       (Prog
@@ -714,9 +735,9 @@
         (Seq
           (If (Lex 1 22) 0)
           (Set (Lex 1 22) (Bool 1))
-          (CCall NOp (Glo 23 boolean))
+          (CCall NOp (Glo 24 boolean))
           (Label 0)
-          (Return (Glo 19 boolean_Boolean_545813426)))))
+          (Return (Glo 20 boolean_Boolean_545813426)))))
     (Def
       (Const 11 sinteger-init)
       (Prog
@@ -735,7 +756,7 @@
         (Seq
           (If (Lex 1 23) 0)
           (Set (Lex 1 23) (Bool 1))
-          (CCall NOp (Glo 24 sinteger))
+          (CCall NOp (Glo 25 sinteger))
           (Label 0)
           (Return (Glo 9 sinteger_SingleInteger_810416892)))))
     (Def (Glo 0 ifcross0) (Clos (Env 0) (Const 0 ifcross0)))

@@ -261,8 +261,8 @@ static int doexpand0(FILE *fpout, char *s, int verbose, int exmacro)
 				getarg(name, &(s[NASPAGE]));
 				killLastChar(name, '}');
 				strcpy(macroname, name);
-				sprintf(macrosig, "\\nsignature{%s}",name);
-				sprintf(macroconst, "\\alsignature{%s}",name);
+				snprintf(macrosig, sizeof macrosig, "\\nsignature{%s}",name);
+				snprintf(macroconst, sizeof macroconst, "\\alsignature{%s}",name);
 				if (verbose)
 					fprintf(stderr,"\\name --> %s\n", name);
 				fprintf(fpout, "\\alhtmltarget{%s}{%s}\n",
@@ -292,8 +292,8 @@ static int doexpand0(FILE *fpout, char *s, int verbose, int exmacro)
 				killLastChar(name2, '}');
 				strcpy(macrothis, name2);
 				if (!shortthis) strcpy(macroshortthis, name2);
-				sprintf(macroasexp, "\\alfunc{%s}", name2);
-				sprintf(macroastarget,
+				snprintf(macroasexp, sizeof macroasexp, "\\alfunc{%s}", name2);
+				snprintf(macroastarget, sizeof macroastarget,
 						"\\alhtmltarget{%s}", name2);
 				if (verbose) {
 					fprintf(stderr, "\\shortthis --> %s\n",

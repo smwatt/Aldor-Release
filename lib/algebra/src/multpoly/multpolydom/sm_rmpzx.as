@@ -15,6 +15,10 @@ macro {
         SUP == SparseUnivariatePolynomial;
 }
 
+-- Historical documentation: SparseIntegerMultivariatePolynomial: Marc Moreno Maza;
+-- 08/07/01; created.
++++: Multivariate polynomials over the integers with variables in $V$, using a sparse
++++: recursive representation based on SparseUnivariatePolynomial.
 SparseIntegerMultivariatePolynomial(V: VariableType):
 -- Join(Parsable,Algebra Integer,CommutativeRing,CopyableType)
    RecursiveMultivariatePolynomialCategory0(Z, V) with {
@@ -27,29 +31,3 @@ SparseIntegerMultivariatePolynomial(V: VariableType):
         ++ is raised if one coeffcient of `p' does not have
         ++ degree zero w.r.t. `v'. 
 } == RecursiveMultivariatePolynomial0(SUP, Z, V) add { }
-
-
-#if ALDOC
-\thistype{SparseIntegerMultivariatePolynomial}
-\History{Marc Moreno Maza}{08/07/01}{created}
-\Usage{import from \this~(V)}
-\Params{
-{\em V} & \altype{VariableType} & The variables\\
-}
-\Descr{\this~(V) provides a basic domain for 
-multivariate polynomials with coefficients over the \altype{Integer} ring and variables 
-in {\em V}. The representation is sparse and recursive by means of {\em SUP}.
-}
-\begin{exports}
-\category{\altype{RecursiveMultivariatePolynomialCategory0}(Z,V)} \\
-\alexp{univariate}: & \% $\to$ SUP(\%)  
-         & Convert to univariate w.r.t. the greatest variable  \\
-\alexp{multivariate}: & (SUP(\%), V) $\to$ \%  
-         & Convert to multivariate with given variable  \\
-\end{exports}
-\begin{aswhere}
-Z &==& \altype{Integer} \\
-SUP &==& \altype{SparseUnivariatePolynomial}\\
-\end{aswhere}
-#endif
-

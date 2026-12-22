@@ -11,57 +11,19 @@
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{FloatType}
-\History{Manuel Bronstein}{26/7/99}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of types representing floats.}
-\begin{exports}
-\category{\altype{InputType}}\\
-\category{\altype{OrderedArithmeticType}}\\
-\category{\altype{OutputType}}\\
-\category{\altype{SerializableType}}\\
-\alexp{$/$}: & (\%, \%) $\to$ \% & division\\
-\alexp{coerce}: & \altype{MachineInteger} $\to$ \% & conversion to a float\\
-\alexp{fraction}: & \% $\to$ \% & fractional part\\
-\alexp{truncate}: & \% $\to$ \altype{AldorInteger} & truncation\\
-\end{exports}
-#endif
 
+-- Historical documentation: FloatType: Manuel Bronstein; 26/7/99; created.
++++: Types representing floating-point values.
 define FloatType:Category ==
 	Join(OrderedArithmeticType,InputType,OutputType,SerializableType) with {
+	+++: Returns the quotient $x/y$.
 	/: (%, %) -> %;
-#if ALDOC
-\alpage{$/$}
-\Usage{$x / y$}
-\Signature{(\%,\%)}{\%}
-\Params{ {\em x,y} & \% & floats\\ }
-\Retval{Returns the quotient of $x$ by $y$.}
-#endif
 	coerce: Z -> %;
-#if ALDOC
-\alpage{coerce}
-\Usage{n::\%}
-\Signature{\altype{MachineInteger}}{\%}
-\Params{ {\em n} & \altype{MachineInteger} & a machine integer\\ }
-\Retval{Returns n converted to a float.}
-#endif
 	float: Literal -> %;
+	+++: Returns $x-{truncate}(x)$.
 	fraction: % -> %;
+	+++: Returns the integer $n$ such that $n x ≥ 0$ and $|n| ≤ |x| < |n|+1$.
 	truncate: % -> AldorInteger;
-#if ALDOC
-\alpage{fraction,truncate}
-\altarget{fraction}
-\altarget{truncate}
-\Usage{fraction~x\\ truncate~x}
-\Signatures{
-fraction: & \% $\to$ \%\\
-truncate: & \% $\to$ \altype{AldorInteger}\\
-}
-\Params{ {\em x} & \% & a float\\ }
-\Retval{truncate($x$) returns $n$ such that $n x \ge 0$ and
-$|n| \le |x| < |n| + 1$, while fraction($x$) returns $x - \mbox{truncate}(x)$.}
-#endif
 	default {
 	commutative?:Boolean		== true;
 	local value(c:Character):Z	== ord(c)::Z - 48;

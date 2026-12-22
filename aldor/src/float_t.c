@@ -135,15 +135,15 @@ testSFloParts(FiSFlo sf, BInt integer, FiSFlo frac)
         MutString s;
         String sign;
 
-        sprintf(strOrig, "%f", sf);
-        sprintf(strFrac, "%f", frac);
+        snprintf(strOrig, sizeof strOrig, "%f", sf);
+        snprintf(strFrac, sizeof strFrac, "%f", frac);
         s = strFrac + (frac < 0 ? 3 : 2);
 
         sign = "";
         if ((-1.0 < sf && sf < 0.0) || (sf == 0.0 && strOrig[0] == '-'))
                 sign = "-";
 
-        sprintf(strNew, "%s%s.%s", sign, bintToString(integer), s);
+        snprintf(strNew, sizeof strNew, "%s%s.%s", sign, bintToString(integer), s);
 
         if (strEqual(strOrig, strNew))
                 return true;
@@ -161,15 +161,15 @@ testDFloParts(FiDFlo df, BInt integer, FiDFlo frac)
         MutString s;
         String sign;
 
-        sprintf(strOrig, "%f", df);
-        sprintf(strFrac, "%f", frac);
+        snprintf(strOrig, sizeof strOrig, "%f", df);
+        snprintf(strFrac, sizeof strFrac, "%f", frac);
         s = strFrac + (frac < 0 ? 3 : 2);
 
         sign = "";
         if ((-1.0 < df && df < 0.0) || (df == 0.0 && strOrig[0] == '-'))
                 sign = "-";
 
-        sprintf(strNew, "%s%s.%s", sign, bintToString(integer), s);
+        snprintf(strNew, sizeof strNew, "%s%s.%s", sign, bintToString(integer), s);
 
         if (strEqual(strOrig, strNew))
                 return true;

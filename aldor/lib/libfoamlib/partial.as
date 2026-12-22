@@ -15,7 +15,7 @@
 
 #include "foamlib.as"
 
-Partial(T: Type): with {
+Partial(T: DataType): with {
 	failed : %;
 	failed?: % -> Boolean;
 	coerce:  T -> %;
@@ -28,18 +28,24 @@ Partial(T: Type): with {
 }
 == add {
 	macro Rep == Pointer;
-	macro Rec == Record(val:T);
+	macro Stored == Word$Machine;
+	macro Rec == Record(val:Stored);
+	import { Data__Adapt: T -> Stored; Data__Extract: Stored -> T; } from Builtin;
 	import from Rep, Rec, String;
 
 	failed? (p: %): Boolean          == nil? rep p;
 	failed: %                        == per nil;
-	coerce(v: T): %                  == [v]$Rec pretend %;
+	coerce(v: T): %                  == [Data__Adapt v]$Rec pretend %;
 	[v: T]: %                        == v::%;
 	(p: %) case (f: String): Boolean == failed? p;
 	(p: %) case (S: Type): Boolean   == not failed? p;
 	coerce(p: %): T                  == retract p;
 	retract(p: %): T == {
 		failed? p => error "cannot retract failed";
-		(p pretend Rec).val
+		Data__Extract((p pretend Rec).val)
 	}
 }
+
+-- Same canonical constructor/cache through the historical bootstrap ABI.
+import { Data__ExportAlias: (String, Word$Machine) -> (); } from Builtin;
+Data__ExportAlias("partial__Partial__487807205", Partial pretend Word$Machine);

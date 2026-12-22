@@ -118,7 +118,7 @@ extern void             otTransferFoamInfo      (SymeList, Foam);
                                  foamTag(foam) == FOAM_Glo)
 
 /* Note that foamTag(foam) is always >= FOAM_DATA_START */
-# define otIsFoamConst(foam)    (foamTag(foam) < FOAM_DATA_LIMIT)
+# define otIsFoamConst(foam)    (foamIsScalarLiteralTag(foamTag(foam)))
 
 # define otDereferenceCast(foam)   \
         while (foamTag(foam) == FOAM_Cast) foam = foam->foamCast.expr;

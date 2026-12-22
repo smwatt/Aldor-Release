@@ -2,54 +2,57 @@
   (DFmt
     (DDecl
       Globals
-      (GDecl Clos "pack1" -1 4 0 Init)
-      (GDecl Clos "noOperation" -1 4 1 Foam)
-      (GDecl Word "pack1_DoubleFloat_136663861" -1 4 0 Foam)
-      (GDecl Clos "pack1_main_778822608" -1 4 0 Foam)
-      (GDecl Clos "pack1_times_132148378" -1 4 0 Foam)
-      (GDecl Word "pack1_GenericType_583029453" -1 4 0 Foam)
-      (GDecl Word "pack1_Packable_435410541" -1 4 0 Foam)
-      (GDecl Clos "pack1_Raw_967545652" -1 4 0 Foam)
-      (GDecl Word "pack1_DoubleFloat_899263646" -1 4 0 Foam)
-      (GDecl Clos "runtime" -1 4 1 Init)
-      (GDecl Clos "rtCacheExplicitMake" -1 4 1 Foam)
-      (GDecl Clos "rtCacheCheck" -1 4 1 Foam)
-      (GDecl Clos "domainHash!" -1 4 1 Foam)
-      (GDecl Clos "rtSingleParamNameFn" -1 4 1 Foam)
-      (GDecl Clos "domainAddNameFn!" -1 4 1 Foam)
-      (GDecl Clos "domainAddHash!" -1 4 1 Foam)
-      (GDecl Clos "domainAddExports!" -1 4 1 Foam)
-      (GDecl Clos "domainMakeDispatch" -1 4 1 Foam)
-      (GDecl Word "lang_Type_394624008" -1 4 1 Foam)
-      (GDecl Clos "rtLazyDomFrInit" -1 4 1 Foam)
-      (GDecl Clos "domainAddDefaults!" -1 4 1 Foam)
-      (GDecl Clos "domainMakeDummy" -1 4 1 Foam)
-      (GDecl Word "machine_Machine_915715331" -1 4 1 Foam)
-      (GDecl Clos "domainGetExport!" -1 4 1 Foam)
-      (GDecl Clos "domainResolve!" -1 4 1 Foam)
-      (GDecl Clos "domainMake" -1 4 1 Foam)
-      (GDecl Clos "rtCacheAdd" -1 4 1 Foam)
-      (GDecl Clos "rtConstSIntFn" -1 4 1 Foam)
-      (GDecl Clos "categoryAddExports!" -1 4 1 Foam)
-      (GDecl Word "axlcat_BasicType_952865127" -1 4 1 Foam)
-      (GDecl Clos "rtLazyCatFrInit" -1 4 1 Foam)
-      (GDecl Clos "categoryAddParents!" -1 4 1 Foam)
-      (GDecl Clos "rtDelayedGetExport!" -1 4 1 Foam)
-      (GDecl Clos "stdGetWordRetWord0" -1 4 1 Foam)
-      (GDecl Clos "rtConstNameFn" -1 4 1 Foam)
-      (GDecl Clos "categoryMake" -1 4 1 Foam)
-      (GDecl Word "dfloat_DoubleFloat_701519844" -1 4 1 Foam)
-      (GDecl Clos "extendFill!" -1 4 1 Foam)
-      (GDecl Clos "extendMake" -1 4 1 Foam)
-      (GDecl Word "textwrit_TextWriter_636558258" -1 4 1 Foam)
-      (GDecl Clos "lazyGetExport!" -1 4 1 Foam)
-      (GDecl Clos "lazyForceImport" -1 4 1 Foam)
-      (GDecl Clos "rtAddStrings" -1 4 1 Foam)
-      (GDecl Clos "lang" -1 4 1 Init)
-      (GDecl Clos "machine" -1 4 1 Init)
-      (GDecl Clos "textwrit" -1 4 1 Init)
-      (GDecl Clos "dfloat" -1 4 1 Init)
-      (GDecl Clos "axlcat" -1 4 1 Init))
+      (GDecl Clos "pack1" 0 4 0 Init)
+      (GDecl Clos "noOperation" 0 4 1 Foam)
+      (GDecl Word "pack1_DoubleFloat_136663861" 0 4 0 Foam)
+      (GDecl Clos "pack1_main_778822608" 0 4 0 Foam)
+      (GDecl Clos "pack1_times_132148378" 0 4 0 Foam)
+      (GDecl Word "pack1_GenericType_583029453" 0 4 0 Foam)
+      (GDecl Word "pack1_Packable_435410541" 0 4 0 Foam)
+      (GDecl Clos "pack1_Raw_967545652" 0 4 0 Foam)
+      (GDecl Word "pack1_DoubleFloat_899263646" 0 4 0 Foam)
+      (GDecl Clos "runtime" 0 4 1 Init)
+      (GDecl Clos "rtCacheExplicitMake" 0 4 1 Foam)
+      (GDecl Clos "rtCacheCheck" 0 4 1 Foam)
+      (GDecl Clos "domainWithLayout!" 0 4 1 Foam)
+      (GDecl Clos "domainHash!" 0 4 1 Foam)
+      (GDecl Clos "rtSingleParamNameFn" 0 4 1 Foam)
+      (GDecl Clos "domainAddNameFn!" 0 4 1 Foam)
+      (GDecl Clos "domainAddHash!" 0 4 1 Foam)
+      (GDecl Clos "domainAddExports!" 0 4 1 Foam)
+      (GDecl Clos "domainMakeDispatch" 0 4 1 Foam)
+      (GDecl Word "lang_Type_394624008" 0 4 1 Foam)
+      (GDecl Clos "rtLazyDomFrInit" 0 4 1 Foam)
+      (GDecl Clos "domainAddDefaults!" 0 4 1 Foam)
+      (GDecl Clos "domainMakeDummy" 0 4 1 Foam)
+      (GDecl Word "machine_Machine_241146323" 0 4 1 Foam)
+      (GDecl Clos "domainGetExport!" 0 4 1 Foam)
+      (GDecl Clos "domainResolve!" 0 4 1 Foam)
+      (GDecl Clos "domainMake" 0 4 1 Foam)
+      (GDecl Clos "rtCacheAdd" 0 4 1 Foam)
+      (GDecl Clos "rtConstSIntFn" 0 4 1 Foam)
+      (GDecl Clos "categoryAddExports!" 0 4 1 Foam)
+      (GDecl Word "axlcat_BasicType_952865127" 0 4 1 Foam)
+      (GDecl Clos "rtLazyCatFrInit" 0 4 1 Foam)
+      (GDecl Clos "categoryAddParents!" 0 4 1 Foam)
+      (GDecl Clos "rtConstNameFn" 0 4 1 Foam)
+      (GDecl Clos "categoryMake" 0 4 1 Foam)
+      (GDecl Clos "rtDelayedGetExport!" 0 4 1 Foam)
+      (GDecl Clos "stdGetWordRetWord0" 0 4 1 Foam)
+      (GDecl Word "dfloat_DoubleFloat_701519844" 0 4 1 Foam)
+      (GDecl Clos "extendFill!" 0 4 1 Foam)
+      (GDecl Clos "extendMake" 0 4 1 Foam)
+      (GDecl Word "textwrit_TextWriter_636558258" 0 4 1 Foam)
+      (GDecl Clos "lazyGetExport!" 0 4 1 Foam)
+      (GDecl Clos "lazyForceImport" 0 4 1 Foam)
+      (GDecl Word "char_Character_700429360" 0 4 1 Foam)
+      (GDecl Clos "rtAddStrings" 0 4 1 Foam)
+      (GDecl Clos "lang" 0 4 1 Init)
+      (GDecl Clos "machine" 0 4 1 Init)
+      (GDecl Clos "char" 0 4 1 Init)
+      (GDecl Clos "textwrit" 0 4 1 Init)
+      (GDecl Clos "dfloat" 0 4 1 Init)
+      (GDecl Clos "axlcat" 0 4 1 Init))
     (DDecl
       Consts
       (Decl Prog "pack1" -1 4)
@@ -69,9 +72,11 @@
       (Decl Prog "raw" -1 4)
       (Decl Prog "box" -1 4)
       (Decl Prog "extend0" -1 4)
+      (Decl Prog "extend1" -1 4)
       (Decl Prog "main" -1 4)
       (Decl Prog "lang-init" -1 4)
       (Decl Prog "machine-init" -1 4)
+      (Decl Prog "char-init" -1 4)
       (Decl Prog "textwrit-init" -1 4)
       (Decl Prog "dfloat-init" -1 4)
       (Decl Prog "axlcat-init" -1 4))
@@ -99,7 +104,8 @@
       (Decl Clos "box" -1 4)
       (Decl Clos "raw" -1 4)
       (Decl Clos "RawType" -1 4)
-      (Decl SInt "" -1 4))
+      (Decl SInt "" -1 4)
+      (Decl Word "dom" -1 4))
     (DDecl Multis)
     (DDecl LocalEnv)
     (DDecl Records)
@@ -115,6 +121,7 @@
       (Decl Word "DFlo" -1 4)
       (Decl Word "dom" -1 4)
       (Decl Word "dom" -1 4)
+      (Decl Bool "" -1 4)
       (Decl Bool "" -1 4)
       (Decl Bool "" -1 4)
       (Decl Bool "" -1 4)
@@ -135,12 +142,13 @@
         NOp
         0
         8832
-        1281
-        541
+        1435
+        681
         0
         (DDecl Params)
         (DDecl
           Locals
+          (Decl Clos "" -1 4)
           (Decl Clos "" -1 4)
           (Decl Clos "" -1 4)
           (Decl Clos "" -1 4)
@@ -155,15 +163,15 @@
         (Seq
           (CCall NOp (Glo 9 runtime))
           (Set (Glo 0 pack1) (Glo 1 noOperation))
-          (Def (Loc 0) (Clos (Env 0) (Const 18 lang-init)))
-          (Def (Loc 1) (Clos (Env 0) (Const 19 machine-init)))
+          (Def (Loc 0) (Clos (Env 0) (Const 19 lang-init)))
+          (Def (Loc 1) (Clos (Env 0) (Const 20 machine-init)))
           (Set (Lex 0 6) (Cast Word (Nil)))
           (Def (Glo 7 pack1_Raw_967545652) (Clos (Env 0) (Const 1 Raw)))
           (Set
             (PRef 0 (CProg (Glo 7 pack1_Raw_967545652)))
             (SInt 316165989))
-          (Def (Loc 2) (Clos (Env 0) (Const 22 axlcat-init)))
-          (Def (Loc 3) (Clos (Env 0) (Const 21 dfloat-init)))
+          (Def (Loc 2) (Clos (Env 0) (Const 24 axlcat-init)))
+          (Def (Loc 3) (Clos (Env 0) (Const 23 dfloat-init)))
           (Def
             (Glo 4 pack1_times_132148378)
             (Clos (Env 0) (Const 9 times)))
@@ -171,110 +179,147 @@
             (Glo 2 pack1_DoubleFloat_136663861)
             (CCall
               Word
-              (Glo 25 domainMake)
-              (Clos (Env 0) (Const 10 addLevel0))))
+              (Glo 12 domainWithLayout!)
+              (CCall
+                Word
+                (Glo 26 domainMake)
+                (Clos (Env 0) (Const 10 addLevel0)))
+              (Word 1288)))
           (Def
             (Glo 8 pack1_DoubleFloat_899263646)
-            (CCall Word (Glo 38 extendMake) (Clos (Env 0) (Const 16 extend0))))
-          (Def (Loc 4) (Clos (Env 0) (Const 20 textwrit-init)))
-          (Def (Glo 3 pack1_main_778822608) (Clos (Env 0) (Const 17 main)))
+            (CCall Word (Glo 39 extendMake) (Clos (Env 0) (Const 16 extend0))))
+          (Def (Loc 4) (Clos (Env 0) (Const 22 textwrit-init)))
+          (Def (Loc 5) (Clos (Env 0) (Const 21 char-init)))
+          (Def (Glo 3 pack1_main_778822608) (Clos (Env 0) (Const 18 main)))
           (Set (Lex 0 10) (Bool 0))
           (Set (Lex 0 11) (Bool 0))
           (Set (Lex 0 12) (Bool 0))
           (Set (Lex 0 13) (Bool 0))
           (Set (Lex 0 14) (Bool 0))
-          (Set (Loc 5) (ANew Word (SInt 4)))
-          (Set (Loc 6) (ANew Word (SInt 4)))
-          (Set (AElt SInt (SInt 0) (Loc 5)) (SInt 632091307))
+          (Set (Lex 0 15) (Bool 0))
+          (Set (Loc 6) (ANew Word (Bits32 4 0 0 0)))
+          (Set (Loc 7) (ANew Word (Bits32 4 0 0 0)))
+          (Set (AElt SInt (Bits32 0 0 0 0) (Loc 6)) (SInt 632091307))
           (Set
-            (AElt Word (SInt 0) (Loc 6))
+            (AElt Word (Bits32 0 0 0 0) (Loc 7))
             (Arr Char 82 97 119 84 121 112 101))
-          (Set (AElt SInt (SInt 1) (Loc 5)) (SInt 316169058))
-          (Set (AElt Word (SInt 1) (Loc 6)) (Arr Char 82 101 112))
-          (Set (AElt SInt (SInt 2) (Loc 5)) (SInt 315131268))
-          (Set (AElt Word (SInt 2) (Loc 6)) (Arr Char 98 111 120))
-          (Set (AElt SInt (SInt 3) (Loc 5)) (SInt 318263173))
-          (Set (AElt Word (SInt 3) (Loc 6)) (Arr Char 114 97 119))
-          (Set (Loc 7) (RNew 7))
-          (Set (RElt 7 (Loc 7) 0) (SInt 4))
-          (Set (RElt 7 (Loc 7) 1) (SInt 4))
-          (Set (RElt 7 (Loc 7) 2) (Cast Word (Loc 5)))
+          (Set (AElt SInt (Bits32 1 0 0 0) (Loc 6)) (SInt 316169058))
+          (Set
+            (AElt Word (Bits32 1 0 0 0) (Loc 7))
+            (Arr Char 82 101 112))
+          (Set (AElt SInt (Bits32 2 0 0 0) (Loc 6)) (SInt 315131268))
+          (Set
+            (AElt Word (Bits32 2 0 0 0) (Loc 7))
+            (Arr Char 98 111 120))
+          (Set (AElt SInt (Bits32 3 0 0 0) (Loc 6)) (SInt 318263173))
+          (Set
+            (AElt Word (Bits32 3 0 0 0) (Loc 7))
+            (Arr Char 114 97 119))
           (Set (Loc 8) (RNew 7))
           (Set (RElt 7 (Loc 8) 0) (SInt 4))
           (Set (RElt 7 (Loc 8) 1) (SInt 4))
           (Set (RElt 7 (Loc 8) 2) (Cast Word (Loc 6)))
+          (Set (Loc 9) (RNew 7))
+          (Set (RElt 7 (Loc 9) 0) (SInt 4))
+          (Set (RElt 7 (Loc 9) 1) (SInt 4))
+          (Set (RElt 7 (Loc 9) 2) (Cast Word (Loc 7)))
           (CCall
             NOp
-            (Glo 42 rtAddStrings)
-            (Cast Word (Loc 7))
-            (Cast Word (Loc 8)))
+            (Glo 44 rtAddStrings)
+            (Cast Word (Loc 8))
+            (Cast Word (Loc 9)))
           (Def
             (Lex 0 1 Type)
-            (CCall Word (Glo 19 rtLazyDomFrInit) (Loc 0) (SInt 0)))
+            (CCall
+              Word
+              (Glo 12 domainWithLayout!)
+              (CCall Word (Glo 20 rtLazyDomFrInit) (Loc 0) (SInt 0))
+              (Word 1288)))
           (Def
             (Lex 0 2 Machine)
-            (CCall Word (Glo 19 rtLazyDomFrInit) (Loc 1) (SInt 0)))
+            (CCall
+              Word
+              (Glo 12 domainWithLayout!)
+              (CCall Word (Glo 20 rtLazyDomFrInit) (Loc 1) (SInt 0))
+              (Word 1288)))
           (Def (Lex 0 8 dom) (Lex 0 2 Machine))
           (Def
             (Lex 0 7 DFlo)
             (CCall
               Word
-              (Glo 23 domainGetExport!)
-              (Lex 0 8 dom)
-              (SInt 298204937)
-              (SInt 547382598)))
+              (Glo 12 domainWithLayout!)
+              (CCall
+                Word
+                (Glo 24 domainGetExport!)
+                (Lex 0 8 dom)
+                (SInt 298204937)
+                (SInt 547382598))
+              (Word 1031)))
           (Def
             (Lex 0 3 BasicType)
-            (CCall Word (Glo 30 rtLazyCatFrInit) (Loc 2) (SInt 0)))
+            (CCall Word (Glo 31 rtLazyCatFrInit) (Loc 2) (SInt 0)))
           (Def
             (Glo 6 pack1_Packable_435410541)
             (CCall
               Clos
-              (Glo 35 categoryMake)
+              (Glo 34 categoryMake)
               (Clos (Env 0) (Const 4 Packable))
-              (CCall SInt (Glo 27 rtConstSIntFn) (SInt 624227419))
+              (CCall SInt (Glo 28 rtConstSIntFn) (SInt 624227419))
               (CCall
                 Word
-                (Glo 34 rtConstNameFn)
+                (Glo 33 rtConstNameFn)
                 (Arr Char 80 97 99 107 97 98 108 101))))
           (Def
             (Glo 5 pack1_GenericType_583029453)
             (CCall
               Clos
-              (Glo 35 categoryMake)
+              (Glo 34 categoryMake)
               (Clos (Env 0) (Const 5 GenericType))
-              (CCall SInt (Glo 27 rtConstSIntFn) (SInt 787317730))
+              (CCall SInt (Glo 28 rtConstSIntFn) (SInt 787317730))
               (CCall
                 Word
-                (Glo 34 rtConstNameFn)
+                (Glo 33 rtConstNameFn)
                 (Arr Char 71 101 110 101 114 105 99 84 121 112 101))))
           (Def
             (Lex 0 0 DoubleFloat)
-            (CCall Word (Glo 19 rtLazyDomFrInit) (Loc 3) (SInt 0)))
+            (CCall
+              Word
+              (Glo 12 domainWithLayout!)
+              (CCall Word (Glo 20 rtLazyDomFrInit) (Loc 3) (SInt 0))
+              (Word 1288)))
           (Def
             (Lex 0 4 TextWriter)
-            (CCall Word (Glo 19 rtLazyDomFrInit) (Loc 4) (SInt 0)))
+            (CCall
+              Word
+              (Glo 12 domainWithLayout!)
+              (CCall Word (Glo 20 rtLazyDomFrInit) (Loc 4) (SInt 0))
+              (Word 1288)))
           (Def (Lex 0 9 dom) (Lex 0 4 TextWriter))
           (Def
             (Lex 0 5 print)
             (CCall
               Word
-              (Glo 40 lazyGetExport!)
+              (Glo 41 lazyGetExport!)
               (Lex 0 9 dom)
               (SInt 828947258)
               (SInt 182752316)))
-          (OCall NOp (Const 17 main) (Env 0))
+          (CCall
+            Word
+            (Glo 12 domainWithLayout!)
+            (CCall Word (Glo 20 rtLazyDomFrInit) (Loc 5) (SInt 0))
+            (Word 1288))
+          (OCall NOp (Const 18 main) (Env 0))
           (Return (Values)))))
     (Def
       (Const 1 Raw)
       (Prog
         0
-        4
+        2
         Word
         4
         1673
-        191
-        85
+        202
+        125
         0
         (DDecl Params (Decl Word "T" -1 4))
         (DDecl
@@ -287,13 +332,22 @@
         (DEnv 9 17)
         (Seq
           (Set (Lex 0 0 T) (Par 0 T))
-          (Set (Loc 0) (ANew Word (SInt 1)))
+          (Set (Loc 0) (ANew Word (Bits32 1 0 0 0)))
           (Set (Loc 1) (RNew 5))
           (Set (RElt 5 (Loc 1) 0) (SInt 1))
           (Set (RElt 5 (Loc 1) 1) (Loc 0))
-          (If (BCall PtrIsNil (Cast Ptr (Lex 1 6))) 3)
+          (If
+            (Cast
+              Bool
+              (BCall
+                Bits1_Not
+                (Cast Bits1 (BCall PtrIsNil (Cast Ptr (Lex 1 6))))))
+            1)
+          (Set
+            (Lex 1 6)
+            (CCall Word (Glo 10 rtCacheExplicitMake) (SInt 15)))
           (Label 1)
-          (Set (AElt Word (SInt 0) (Loc 0)) (Lex 0 0 T))
+          (Set (AElt Word (Bits32 0 0 0 0) (Loc 0)) (Lex 0 0 T))
           (Set
             (Values (Loc 2) (Loc 3))
             (MFmt
@@ -304,27 +358,27 @@
                 (Lex 1 6)
                 (Cast Word (Loc 1)))))
           (If (Loc 3) 0)
+          (CCall Word (Glo 12 domainWithLayout!) (Lex 0 0 T) (Word -1288))
           (Set
             (Loc 2)
             (CCall
               Word
-              (Glo 25 domainMake)
-              (Clos (Env 0) (Const 2 addLevel0))))
+              (Glo 12 domainWithLayout!)
+              (CCall
+                Word
+                (Glo 26 domainMake)
+                (Clos (Env 0) (Const 2 addLevel0)))
+              (Word 1288)))
           (Set
             (Loc 2)
             (CCall
               Word
-              (Glo 26 rtCacheAdd)
+              (Glo 27 rtCacheAdd)
               (Lex 1 6)
               (Cast Word (Loc 1))
               (Loc 2)))
           (Label 0)
-          (Return (Loc 2))
-          (Label 3)
-          (Set
-            (Lex 1 6)
-            (CCall Word (Glo 10 rtCacheExplicitMake) (SInt 15)))
-          (Goto 1))))
+          (Return (Loc 2)))))
     (Def
       (Const 2 addLevel0)
       (Prog
@@ -333,7 +387,7 @@
         Clos
         0
         1673
-        125
+        128
         81
         0
         (DDecl Params (Decl Word "domain" -1 4))
@@ -343,21 +397,28 @@
         (Seq
           (CCall
             Word
-            (Glo 14 domainAddNameFn!)
+            (Glo 15 domainAddNameFn!)
             (Par 0 domain)
             (CCall
               Word
-              (Glo 13 rtSingleParamNameFn)
+              (Glo 14 rtSingleParamNameFn)
               (Arr Char 82 97 119)
               (Lex 1 0 T)))
           (CCall
             Word
-            (Glo 15 domainAddHash!)
+            (Glo 16 domainAddHash!)
             (Par 0 domain)
-            (BCall
-              AldorHash32Combine
-              (CCall SInt (Glo 12 domainHash!) (Lex 1 0 T))
-              (SInt 316165989)))
+            (Cast
+              SInt
+              (BCall
+                Int32ToInt64
+                (BCall
+                  Nat32_Mul
+                  (BCall
+                    Bits32_Xor
+                    (Cast Bits32 (CCall SInt (Glo 13 domainHash!) (Lex 1 0 T)))
+                    (Bits32 101 79 216 18))
+                  (Bits32 147 1 0 1)))))
           (Return (Clos (Env 0) (Const 3 addLevel1))))))
     (Def
       (Const 3 addLevel1)
@@ -367,8 +428,8 @@
         Word
         0
         1163
-        105
-        101
+        108
+        121
         0
         (DDecl
           Params
@@ -388,13 +449,17 @@
         (DFluid)
         (DEnv 4 4 4 17)
         (Seq
-          (Set (Loc 0) (ANew SInt (SInt 1)))
-          (Set (Loc 1) (ANew SInt (SInt 1)))
-          (Set (Loc 2) (ANew Word (SInt 1)))
+          (Set (Loc 0) (ANew SInt (Bits32 1 0 0 0)))
+          (Set (Loc 1) (ANew SInt (Bits32 1 0 0 0)))
+          (Set (Loc 2) (ANew Word (Bits32 1 0 0 0)))
           (Set
             (Loc 6)
-            (CCall Word (Glo 17 domainMakeDispatch) (Par 0 domain)))
-          (Set (Loc 8 Rep) (CCall Word (Glo 21 domainMakeDummy)))
+            (CCall
+              Word
+              (Glo 12 domainWithLayout!)
+              (CCall Word (Glo 18 domainMakeDispatch) (Par 0 domain))
+              (Word 1288)))
+          (Set (Loc 8 Rep) (CCall Word (Glo 22 domainMakeDummy)))
           (Set (Loc 3) (RNew 7))
           (Set (RElt 7 (Loc 3) 0) (SInt 1))
           (Set (RElt 7 (Loc 3) 1) (SInt 1))
@@ -409,22 +474,22 @@
           (Set (RElt 7 (Loc 5) 2) (Cast Word (Loc 2)))
           (CCall
             NOp
-            (Glo 16 domainAddExports!)
+            (Glo 17 domainAddExports!)
             (Par 0 domain)
             (Loc 3)
             (Loc 4)
             (Loc 5))
           (CCall
             Word
-            (Glo 20 domainAddDefaults!)
+            (Glo 21 domainAddDefaults!)
             (Par 0 domain)
             (Lex 3 1 Type)
             (Loc 6))
           (Def (Loc 7) (Lex 3 7 DFlo))
-          (CCall NOp (Glo 24 domainResolve!) (Loc 8 Rep) (Loc 7))
-          (Set (AElt SInt (SInt 0) (Loc 0)) (SInt 316169058))
-          (Set (AElt SInt (SInt 0) (Loc 1)) (SInt 547382598))
-          (Set (AElt Word (SInt 0) (Loc 2)) (Loc 8 Rep))
+          (CCall NOp (Glo 25 domainResolve!) (Loc 8 Rep) (Loc 7))
+          (Set (AElt SInt (Bits32 0 0 0 0) (Loc 0)) (SInt 316169058))
+          (Set (AElt SInt (Bits32 0 0 0 0) (Loc 1)) (SInt 547382598))
+          (Set (AElt Word (Bits32 0 0 0 0) (Loc 2)) (Loc 8 Rep))
           (Return (Par 0 domain)))))
     (Def
       (Const 4 Packable)
@@ -434,7 +499,7 @@
         NOp
         0
         1163
-        115
+        113
         41
         0
         (DDecl Params (Decl Word "self" -1 4) (Decl Word "dom" -1 4))
@@ -446,15 +511,15 @@
           (Decl Rec "" -1 7)
           (Decl Rec "" -1 7)
           (Decl Rec "" -1 7)
-          (Decl Arr "" -1 8)
+          (Decl Word "" -1 4)
           (Decl Rec "" -1 7))
         (DFluid)
         (DEnv 4 17)
         (Seq
-          (Set (Loc 0) (ANew SInt (SInt 1)))
-          (Set (Loc 1) (ANew SInt (SInt 1)))
-          (Set (Loc 2) (ANew Word (SInt 1)))
-          (Set (Loc 6) (ANew Word (SInt 1)))
+          (Set (Loc 0) (ANew SInt (Bits32 1 0 0 0)))
+          (Set (Loc 1) (ANew SInt (Bits32 1 0 0 0)))
+          (Set (Loc 2) (ANew Word (Bits32 1 0 0 0)))
+          (Set (Loc 6) (ANew Word (Bits32 1 0 0 0)))
           (Set (Loc 3) (RNew 7))
           (Set (RElt 7 (Loc 3) 0) (SInt 1))
           (Set (RElt 7 (Loc 3) 1) (SInt 1))
@@ -469,24 +534,24 @@
           (Set (RElt 7 (Loc 5) 2) (Cast Word (Loc 2)))
           (CCall
             NOp
-            (Glo 28 categoryAddExports!)
+            (Glo 29 categoryAddExports!)
             (Par 0 self)
             (Loc 3)
             (Loc 4)
             (Loc 5))
-          (Set (AElt SInt (SInt 0) (Loc 0)) (SInt 51482908))
-          (Set (AElt SInt (SInt 0) (Loc 1)) (SInt 624227419))
-          (Set (AElt Word (SInt 0) (Loc 2)) (Par 1 dom))
+          (Set (AElt SInt (Bits32 0 0 0 0) (Loc 0)) (SInt 51482908))
+          (Set (AElt SInt (Bits32 0 0 0 0) (Loc 1)) (SInt 624227419))
+          (Set (AElt Word (Bits32 0 0 0 0) (Loc 2)) (Par 1 dom))
           (Set
-            (AElt Word (SInt 0) (Cast Word (Loc 6)))
+            (AElt Word (Bits32 0 0 0 0) (Loc 6))
             (Lex 1 3 BasicType))
           (Set (Loc 7) (RNew 7))
           (Set (RElt 7 (Loc 7) 0) (SInt 1))
           (Set (RElt 7 (Loc 7) 1) (SInt 1))
-          (Set (RElt 7 (Loc 7) 2) (Cast Word (Loc 6)))
+          (Set (RElt 7 (Loc 7) 2) (Loc 6))
           (CCall
             Word
-            (Glo 31 categoryAddParents!)
+            (Glo 32 categoryAddParents!)
             (Par 0 self)
             (Loc 7)
             (Par 1 dom))
@@ -499,7 +564,7 @@
         NOp
         0
         9865
-        231
+        229
         101
         0
         (DDecl Params (Decl Word "self" -1 4) (Decl Word "dom" -1 4))
@@ -511,7 +576,7 @@
           (Decl Rec "" -1 7)
           (Decl Rec "" -1 7)
           (Decl Rec "" -1 7)
-          (Decl Arr "" -1 8)
+          (Decl Word "" -1 4)
           (Decl Rec "" -1 7)
           (Decl Clos "" -1 4)
           (Decl SInt "" -1 4)
@@ -524,24 +589,71 @@
         (DFluid)
         (DEnv 11 4)
         (Seq
-          (Set (Loc 0) (ANew SInt (SInt 4)))
-          (Set (Loc 1) (ANew SInt (SInt 4)))
-          (Set (Loc 2) (ANew Word (SInt 4)))
+          (Set (Loc 0) (ANew SInt (Bits32 4 0 0 0)))
+          (Set (Loc 1) (ANew SInt (Bits32 4 0 0 0)))
+          (Set (Loc 2) (ANew Word (Bits32 4 0 0 0)))
           (Def (Lex 0 0 %) (Par 1 dom))
-          (Set (Lex 0 2) (CCall SInt (Glo 12 domainHash!) (Lex 0 0 %)))
-          (Set (Loc 6) (ANew Word (SInt 1)))
+          (Set (Lex 0 2) (CCall SInt (Glo 13 domainHash!) (Lex 0 0 %)))
+          (Set (Loc 6) (ANew Word (Bits32 1 0 0 0)))
           (Def (Loc 8) (Clos (Env 0) (Const 6 RawType)))
           (Def (Loc 10) (Clos (Env 0) (Const 7 raw)))
           (Def (Loc 12) (Clos (Env 0) (Const 8 box)))
           (Set
             (Loc 14)
-            (BCall AldorHash32Combine (Lex 0 2) (SInt 51489085)))
-          (Set (Loc 15) (BCall AldorHash32Combine (SInt 32236) (Loc 14)))
-          (Def (Loc 9) (BCall AldorHash32Combine (Lex 0 2) (Loc 15)))
-          (Def (Loc 11) (BCall AldorHash32Combine (SInt 316165989) (Loc 15)))
+            (Cast
+              SInt
+              (BCall
+                Int32ToInt64
+                (BCall
+                  Nat32_Mul
+                  (BCall
+                    Bits32_Xor
+                    (Cast Bits32 (Lex 0 2))
+                    (Bits32 61 169 17 3))
+                  (Bits32 147 1 0 1)))))
+          (Set
+            (Loc 15)
+            (Cast
+              SInt
+              (BCall
+                Int32ToInt64
+                (BCall
+                  Nat32_Mul
+                  (BCall Bits32_Xor (Bits32 236 125 0 0) (Cast Bits32 (Loc 14)))
+                  (Bits32 147 1 0 1)))))
+          (Def
+            (Loc 9)
+            (Cast
+              SInt
+              (BCall
+                Int32ToInt64
+                (BCall
+                  Nat32_Mul
+                  (BCall Bits32_Xor (Cast Bits32 (Lex 0 2)) (Cast Bits32 (Loc 15)))
+                  (Bits32 147 1 0 1)))))
+          (Def
+            (Loc 11)
+            (Cast
+              SInt
+              (BCall
+                Int32ToInt64
+                (BCall
+                  Nat32_Mul
+                  (BCall Bits32_Xor (Bits32 101 79 216 18) (Cast Bits32 (Loc 15)))
+                  (Bits32 147 1 0 1)))))
           (Def
             (Loc 13)
-            (BCall AldorHash32Combine (Lex 0 2) (SInt 1018286188)))
+            (Cast
+              SInt
+              (BCall
+                Int32ToInt64
+                (BCall
+                  Nat32_Mul
+                  (BCall
+                    Bits32_Xor
+                    (Cast Bits32 (Lex 0 2))
+                    (Bits32 108 208 177 60))
+                  (Bits32 147 1 0 1)))))
           (Set (Loc 3) (RNew 7))
           (Set (RElt 7 (Loc 3) 0) (SInt 4))
           (Set (RElt 7 (Loc 3) 1) (SInt 4))
@@ -556,44 +668,50 @@
           (Set (RElt 7 (Loc 5) 2) (Cast Word (Loc 2)))
           (CCall
             NOp
-            (Glo 28 categoryAddExports!)
+            (Glo 29 categoryAddExports!)
             (Par 0 self)
             (Loc 3)
             (Loc 4)
             (Loc 5))
-          (Set (AElt SInt (SInt 0) (Loc 0)) (SInt 51482908))
-          (Set (AElt SInt (SInt 0) (Loc 1)) (SInt 787317730))
-          (Set (AElt Word (SInt 0) (Loc 2)) (Lex 0 0 %))
+          (Set (AElt SInt (Bits32 0 0 0 0) (Loc 0)) (SInt 51482908))
+          (Set (AElt SInt (Bits32 0 0 0 0) (Loc 1)) (SInt 787317730))
+          (Set (AElt Word (Bits32 0 0 0 0) (Loc 2)) (Lex 0 0 %))
           (Set
-            (AElt Word (SInt 0) (Cast Word (Loc 6)))
+            (AElt Word (Bits32 0 0 0 0) (Loc 6))
             (Glo 6 pack1_Packable_435410541))
           (Set (Loc 7) (RNew 7))
           (Set (RElt 7 (Loc 7) 0) (SInt 1))
           (Set (RElt 7 (Loc 7) 1) (SInt 1))
-          (Set (RElt 7 (Loc 7) 2) (Cast Word (Loc 6)))
+          (Set (RElt 7 (Loc 7) 2) (Loc 6))
           (CCall
             Word
-            (Glo 31 categoryAddParents!)
+            (Glo 32 categoryAddParents!)
             (Par 0 self)
             (Loc 7)
             (Lex 0 0 %))
-          (Set (AElt SInt (SInt 1) (Loc 0)) (SInt 632091307))
-          (Set (AElt SInt (SInt 1) (Loc 1)) (Loc 9))
-          (Set (AElt Word (SInt 1) (Loc 2)) (Cast Word (Loc 8)))
-          (Set (AElt SInt (SInt 2) (Loc 0)) (SInt 318263173))
-          (Set (AElt SInt (SInt 2) (Loc 1)) (Loc 11))
-          (Set (AElt Word (SInt 2) (Loc 2)) (Cast Word (Loc 10)))
-          (Set (AElt SInt (SInt 3) (Loc 0)) (SInt 315131268))
-          (Set (AElt SInt (SInt 3) (Loc 1)) (Loc 13))
-          (Set (AElt Word (SInt 3) (Loc 2)) (Cast Word (Loc 12)))
+          (Set (AElt SInt (Bits32 1 0 0 0) (Loc 0)) (SInt 632091307))
+          (Set (AElt SInt (Bits32 1 0 0 0) (Loc 1)) (Loc 9))
+          (Set
+            (AElt Word (Bits32 1 0 0 0) (Loc 2))
+            (Cast Word (Loc 8)))
+          (Set (AElt SInt (Bits32 2 0 0 0) (Loc 0)) (SInt 318263173))
+          (Set (AElt SInt (Bits32 2 0 0 0) (Loc 1)) (Loc 11))
+          (Set
+            (AElt Word (Bits32 2 0 0 0) (Loc 2))
+            (Cast Word (Loc 10)))
+          (Set (AElt SInt (Bits32 3 0 0 0) (Loc 0)) (SInt 315131268))
+          (Set (AElt SInt (Bits32 3 0 0 0) (Loc 1)) (Loc 13))
+          (Set
+            (AElt Word (Bits32 3 0 0 0) (Loc 2))
+            (Cast Word (Loc 12)))
           (Set
             (Lex 0 1 raw)
             (CCall
               Clos
-              (Glo 33 stdGetWordRetWord0)
+              (Glo 36 stdGetWordRetWord0)
               (CCall
                 Word
-                (Glo 32 rtDelayedGetExport!)
+                (Glo 35 rtDelayedGetExport!)
                 (Lex 0 0 %)
                 (SInt 318263173)
                 (Loc 11))))
@@ -658,12 +776,12 @@
         301
         0
         (DDecl Params (Decl DFlo "x" -1 4) (Decl DFlo "y" -1 4))
-        (DDecl Locals (Decl DFlo "double" -1 4))
+        (DDecl Locals (Decl DFlo "promoted" -1 4))
         (DFluid)
         (DEnv 4 4)
         (Seq
-          (Set (Loc 0 double) (BCall DFloTimes (Par 0 x) (Par 1 y)))
-          (Return (Cast Word (Loc 0 double))))))
+          (Set (Loc 0 promoted) (BCall Flo64_Mul (Par 0 x) (Par 1 y)))
+          (Return (Cast Word (Loc 0 promoted))))))
     (Def
       (Const 10 addLevel0)
       (Prog
@@ -671,26 +789,26 @@
         1
         Clos
         0
-        9865
-        206
+        1673
+        221
         61
         0
         (DDecl Params (Decl Word "domain" -1 4))
         (DDecl Locals)
         (DFluid)
-        (DEnv 0 4)
+        (DEnv 0 17)
         (Seq
           (CCall
             Word
-            (Glo 14 domainAddNameFn!)
+            (Glo 15 domainAddNameFn!)
             (Par 0 domain)
             (CCall
               Word
-              (Glo 34 rtConstNameFn)
+              (Glo 33 rtConstNameFn)
               (Arr Char 68 111 117 98 108 101 70 108 111 97 116)))
           (CCall
             Word
-            (Glo 15 domainAddHash!)
+            (Glo 16 domainAddHash!)
             (Par 0 domain)
             (SInt 813025748))
           (Return (Clos (Env 0) (Const 11 addLevel1))))))
@@ -701,9 +819,9 @@
         1
         Word
         0
-        9865
-        191
-        241
+        1673
+        206
+        281
         0
         (DDecl
           Params
@@ -721,30 +839,72 @@
           (Decl SInt "" -1 4)
           (Decl SInt "" -1 4))
         (DFluid)
-        (DEnv 13 4 4)
+        (DEnv 13 4 17)
         (Seq
-          (Set (Loc 0) (ANew SInt (SInt 3)))
-          (Set (Loc 1) (ANew SInt (SInt 3)))
-          (Set (Loc 2) (ANew Word (SInt 3)))
+          (Set (Loc 0) (ANew SInt (Bits32 3 0 0 0)))
+          (Set (Loc 1) (ANew SInt (Bits32 3 0 0 0)))
+          (Set (Loc 2) (ANew Word (Bits32 3 0 0 0)))
           (Set
             (Loc 6)
-            (CCall Word (Glo 17 domainMakeDispatch) (Par 0 domain)))
+            (CCall
+              Word
+              (Glo 12 domainWithLayout!)
+              (CCall Word (Glo 18 domainMakeDispatch) (Par 0 domain))
+              (Word 1288)))
           (Def (Lex 0 3) (Par 1 hashcode))
           (Def (Lex 0 2 RawType) (Clos (Env 0) (Const 13 RawType)))
           (Def (Lex 0 1 raw) (Clos (Env 0) (Const 14 raw)))
           (Def (Lex 0 0 box) (Clos (Env 0) (Const 15 box)))
           (Def
             (Loc 7)
-            (BCall
-              AldorHash32Combine
-              (SInt 316165989)
+            (Cast
+              SInt
               (BCall
-                AldorHash32Combine
-                (SInt 32236)
-                (BCall AldorHash32Combine (Lex 0 3) (SInt 51489085)))))
+                Int32ToInt64
+                (BCall
+                  Nat32_Mul
+                  (BCall
+                    Bits32_Xor
+                    (Bits32 101 79 216 18)
+                    (Cast
+                      Bits32
+                      (Cast
+                        SInt
+                        (BCall
+                          Int32ToInt64
+                          (BCall
+                            Nat32_Mul
+                            (BCall
+                              Bits32_Xor
+                              (Bits32 236 125 0 0)
+                              (Cast
+                                Bits32
+                                (Cast
+                                  SInt
+                                  (BCall
+                                    Int32ToInt64
+                                    (BCall
+                                      Nat32_Mul
+                                      (BCall
+                                        Bits32_Xor
+                                        (Cast Bits32 (Lex 0 3))
+                                        (Bits32 61 169 17 3))
+                                      (Bits32 147 1 0 1))))))
+                            (Bits32 147 1 0 1))))))
+                  (Bits32 147 1 0 1)))))
           (Def
             (Loc 8)
-            (BCall AldorHash32Combine (Lex 0 3) (SInt 1018286188)))
+            (Cast
+              SInt
+              (BCall
+                Int32ToInt64
+                (BCall
+                  Nat32_Mul
+                  (BCall
+                    Bits32_Xor
+                    (Cast Bits32 (Lex 0 3))
+                    (Bits32 108 208 177 60))
+                  (Bits32 147 1 0 1)))))
           (Set (Loc 3) (RNew 7))
           (Set (RElt 7 (Loc 3) 0) (SInt 3))
           (Set (RElt 7 (Loc 3) 1) (SInt 3))
@@ -759,40 +919,83 @@
           (Set (RElt 7 (Loc 5) 2) (Cast Word (Loc 2)))
           (CCall
             NOp
-            (Glo 16 domainAddExports!)
+            (Glo 17 domainAddExports!)
             (Par 0 domain)
             (Loc 3)
             (Loc 4)
             (Loc 5))
           (CCall
             Word
-            (Glo 20 domainAddDefaults!)
+            (Glo 21 domainAddDefaults!)
             (Par 0 domain)
             (CCall
               Word
-              (Glo 30 rtLazyCatFrInit)
+              (Glo 31 rtLazyCatFrInit)
               (Clos (Env 0) (Const 12 lazyCategory0))
               (SInt 0))
             (Loc 6))
-          (Set (AElt SInt (SInt 0) (Loc 0)) (SInt 632091307))
+          (Set (AElt SInt (Bits32 0 0 0 0) (Loc 0)) (SInt 632091307))
           (Set
-            (AElt SInt (SInt 0) (Loc 1))
-            (BCall
-              AldorHash32Combine
-              (SInt 298204937)
+            (AElt SInt (Bits32 0 0 0 0) (Loc 1))
+            (Cast
+              SInt
               (BCall
-                AldorHash32Combine
-                (SInt 32236)
-                (BCall AldorHash32Combine (Lex 0 3) (SInt 51489085)))))
+                Int32ToInt64
+                (BCall
+                  Nat32_Mul
+                  (BCall
+                    Bits32_Xor
+                    (Bits32 9 63 198 17)
+                    (Cast
+                      Bits32
+                      (Cast
+                        SInt
+                        (BCall
+                          Int32ToInt64
+                          (BCall
+                            Nat32_Mul
+                            (BCall
+                              Bits32_Xor
+                              (Bits32 236 125 0 0)
+                              (Cast
+                                Bits32
+                                (Cast
+                                  SInt
+                                  (BCall
+                                    Int32ToInt64
+                                    (BCall
+                                      Nat32_Mul
+                                      (BCall
+                                        Bits32_Xor
+                                        (Cast Bits32 (Lex 0 3))
+                                        (Bits32 61 169 17 3))
+                                      (Bits32 147 1 0 1))))))
+                            (Bits32 147 1 0 1))))))
+                  (Bits32 147 1 0 1)))))
           (Set
-            (AElt Word (SInt 0) (Loc 2))
+            (AElt Word (Bits32 0 0 0 0) (Loc 2))
             (Cast Word (Lex 0 2 RawType)))
-          (Set (AElt SInt (SInt 1) (Loc 0)) (SInt 318263173))
-          (Set (AElt SInt (SInt 1) (Loc 1)) (Loc 7))
-          (Set (AElt Word (SInt 1) (Loc 2)) (Cast Word (Lex 0 1 raw)))
-          (Set (AElt SInt (SInt 2) (Loc 0)) (SInt 315131268))
-          (Set (AElt SInt (SInt 2) (Loc 1)) (Loc 8))
-          (Set (AElt Word (SInt 2) (Loc 2)) (Cast Word (Lex 0 0 box)))
+          (Set (AElt SInt (Bits32 1 0 0 0) (Loc 0)) (SInt 318263173))
+          (Set (AElt SInt (Bits32 1 0 0 0) (Loc 1)) (Loc 7))
+          (Set
+            (AElt Word (Bits32 1 0 0 0) (Loc 2))
+            (Cast Word (Lex 0 1 raw)))
+          (Set (AElt SInt (Bits32 2 0 0 0) (Loc 0)) (SInt 315131268))
+          (Set (AElt SInt (Bits32 2 0 0 0) (Loc 1)) (Loc 8))
+          (Set
+            (AElt Word (Bits32 2 0 0 0) (Loc 2))
+            (Cast Word (Lex 0 0 box)))
+          (Def (Lex 0 4 dom) (Lex 2 2 Machine))
+          (CCall
+            Word
+            (Glo 12 domainWithLayout!)
+            (CCall
+              Word
+              (Glo 24 domainGetExport!)
+              (Lex 0 4 dom)
+              (SInt 298204937)
+              (SInt 547382598))
+            (Word 1031))
           (Return (Par 0 domain)))))
     (Def
       (Const 12 lazyCategory0)
@@ -850,7 +1053,7 @@
         Word
         4
         9347
-        10
+        11
         21
         0
         (DDecl Params (Decl DFlo "x" -1 4))
@@ -860,7 +1063,7 @@
         (Seq
           (Set (Loc 0) (RNew 18))
           (Set (RElt 18 (Loc 0) 0) (Par 0 x))
-          (Return (Loc 0)))))
+          (Return (Cast Word (Loc 0))))))
     (Def
       (Const 16 extend0)
       (Prog
@@ -868,37 +1071,56 @@
         1
         Clos
         0
-        1163
-        39
+        1673
+        41
         21
         0
         (DDecl Params (Decl Word "domain" -1 4))
-        (DDecl Locals (Decl Arr "" -1 8) (Decl Rec "" -1 7))
+        (DDecl Locals (Decl Word "" -1 4) (Decl Rec "" -1 7))
         (DFluid)
-        (DEnv 4 17)
+        (DEnv 0 17)
         (Seq
-          (Set (Loc 0) (ANew Word (SInt 2)))
+          (Set (Loc 0) (ANew Word (Bits32 2 0 0 0)))
           (Set
-            (AElt Word (SInt 1) (Cast Word (Loc 0)))
+            (AElt Word (Bits32 1 0 0 0) (Loc 0))
             (Lex 1 0 DoubleFloat))
           (Set
-            (AElt Word (SInt 0) (Cast Word (Loc 0)))
+            (AElt Word (Bits32 0 0 0 0) (Loc 0))
             (Glo 2 pack1_DoubleFloat_136663861))
           (Set (Loc 1) (RNew 7))
           (Set (RElt 7 (Loc 1) 0) (SInt 2))
           (Set (RElt 7 (Loc 1) 1) (SInt 2))
-          (Set (RElt 7 (Loc 1) 2) (Cast Word (Loc 0)))
-          (CCall Word (Glo 37 extendFill!) (Par 0 domain) (Loc 1))
-          (Return (Par 0 domain)))))
+          (Set (RElt 7 (Loc 1) 2) (Loc 0))
+          (CCall Word (Glo 38 extendFill!) (Par 0 domain) (Loc 1))
+          (Return (Clos (Env 0) (Const 17 extend1))))))
     (Def
-      (Const 17 main)
+      (Const 17 extend1)
+      (Prog
+        0
+        1
+        NOp
+        0
+        11394
+        3
+        1
+        0
+        (DDecl
+          Params
+          (Decl Word "domain" -1 4)
+          (Decl Word "hashcode" -1 4))
+        (DDecl Locals)
+        (DFluid)
+        (DEnv 4 4 4)
+        (Seq (Return (Values)))))
+    (Def
+      (Const 18 main)
       (Prog
         0
         2
         NOp
         14
         1155
-        92
+        135
         481
         0
         (DDecl Params)
@@ -907,56 +1129,81 @@
           (Decl Clos "" -1 4)
           (Decl Clos "" -1 4)
           (Decl Clos "" -1 4)
-          (Decl Clos "" -1 4)
-          (Decl Clos "" -1 4)
-          (Decl Clos "" -1 4)
-          (Decl SInt "" -1 4)
-          (Decl Arr "" -1 1)
-          (Decl SInt "" -1 4)
           (Decl Word "" -1 4)
-          (Decl DFlo "double" -1 4)
+          (Decl Word "" -1 4)
+          (Decl Clos "" -1 4)
+          (Decl Clos "" -1 4)
+          (Decl Clos "" -1 4)
+          (Decl Word "" -1 4)
+          (Decl Bool "" -1 4)
+          (Decl Word "" -1 4)
+          (Decl Word "" -1 4)
+          (Decl DFlo "promoted" -1 4)
+          (Decl DFlo "promoted" -1 4)
+          (Decl DFlo "promoted" -1 4)
           (Decl DFlo "double" -1 4)
           (Decl DFlo "double" -1 4))
         (DFluid)
         (DEnv 4 17)
         (Seq
-          (Set (Loc 10 double) (DFlo 2.1000000000000001e0))
-          (Set (Loc 11 double) (DFlo 3.2000000000000002e0))
+          (Set (Loc 3) (Cast Word (Arr Char 50 46 49)))
+          (Set (Loc 12 promoted) (BCall ArrToDFlo (Cast Arr (Loc 3))))
+          (Set (Loc 4) (Cast Word (Arr Char 51 46 50)))
+          (Set (Loc 13 promoted) (BCall ArrToDFlo (Cast Arr (Loc 4))))
+          (Set
+            (Loc 11)
+            (CCall Word (Glo 42 lazyForceImport) (Lex 1 5 print)))
+          (Set (Loc 16 double) (Cast DFlo (Cast Word (Loc 12 promoted))))
+          (Set (Loc 15 double) (Cast DFlo (Cast Word (Loc 13 promoted))))
+          (Set
+            (Loc 14 promoted)
+            (BCall Flo64_Mul (Loc 16 double) (Loc 15 double)))
+          (Set (Loc 8) (Cast Word (ANew Char (Bits32 51 0 0 0))))
+          (Set
+            (AElt Char (Bits32 0 0 0 0) (Cast Arr (Loc 8)))
+            (Cast Char (Cast Word (Char 0))))
+          (Set
+            (AElt Char (Bits32 50 0 0 0) (Cast Arr (Loc 8)))
+            (Cast Char (Cast Word (Char 0))))
+          (Set (Loc 10) (Word 1))
+          (Label 0)
           (Set
             (Loc 9)
-            (CCall Word (Glo 41 lazyForceImport) (Lex 1 5 print)))
+            (NonAssoc (BCall SIntLE (Cast SInt (Loc 10)) (SInt 50))))
+          (If
+            (Cast
+              Bool
+              (BCall Bits1_Not (Cast Bits1 (Cast Bool (Cast Word (Loc 9))))))
+            1)
           (Set
-            (Loc 12 double)
-            (BCall DFloTimes (Loc 10 double) (Loc 11 double)))
-          (Set (Loc 7) (ANew Char (SInt 51)))
-          (Set (AElt Char (SInt 0) (Loc 7)) (Char 0))
-          (Set (AElt Char (SInt 50) (Loc 7)) (Char 0))
-          (Set (Loc 8) (SInt 1))
-          (Label 0)
-          (If (BCall SIntLE (Loc 8) (SInt 50)) 1)
-          (BCall FormatDFlo (Loc 12 double) (Loc 7) (SInt 0))
+            (AElt
+              Char
+              (NonAssoc
+                (Cast
+                  SInt
+                  (NonAssoc
+                    (BCall
+                      Nat64_Sub
+                      (NonAssoc (Cast Bits64 (Cast SInt (NonAssoc (Loc 10)))))
+                      (Bits64 1 0 0 0 0 0 0 0)))))
+              (Cast Arr (Loc 8)))
+            (Cast Char (Cast Word (Char 32))))
+          (Set (Loc 10) (Cast Word (BCall SIntNext (Cast SInt (Loc 10)))))
+          (Goto 0)
+          (Label 1)
+          (BCall FormatDFlo (Loc 14 promoted) (Cast Arr (Loc 8)) (SInt 0))
           (Set
-            (Values (Loc 3) (Loc 4) (Loc 5))
-            (MFmt 19 (CCall NOp (Cast Clos (Loc 9)))))
-          (CCall
-            Word
-            (Loc 4)
-            (Cast Word (Loc 7))
-            (Cast Word (SInt 1))
-            (Cast Word (SInt 0)))
-          (Free (Loc 7))
+            (Values (Loc 5) (Loc 6) (Loc 7))
+            (MFmt 19 (CCall NOp (Cast Clos (Loc 11)))))
+          (CCall Word (Loc 6) (Loc 8) (Word 1) (Word 0))
+          (Free (Cast Arr (Loc 8)))
           (Set
             (Values (Loc 0) (Loc 1) (Loc 2))
-            (MFmt 19 (CCall NOp (Cast Clos (Loc 9)))))
+            (MFmt 19 (CCall NOp (Cast Clos (Loc 11)))))
           (CCall NOp (Loc 0) (Cast Word (Char 10)))
-          (Return (Values))
-          (Label 1)
-          (Set (Loc 6) (BCall SIntPrev (Loc 8)))
-          (Set (AElt Char (Loc 6) (Loc 7)) (Char 32))
-          (Set (Loc 8) (BCall SIntNext (Loc 8)))
-          (Goto 0))))
+          (Return (Values)))))
     (Def
-      (Const 18 lang-init)
+      (Const 19 lang-init)
       (Prog
         0
         1
@@ -973,11 +1220,11 @@
         (Seq
           (If (Lex 1 10) 0)
           (Set (Lex 1 10) (Bool 1))
-          (CCall NOp (Glo 43 lang))
+          (CCall NOp (Glo 45 lang))
           (Label 0)
-          (Return (Glo 18 lang_Type_394624008)))))
+          (Return (Glo 19 lang_Type_394624008)))))
     (Def
-      (Const 19 machine-init)
+      (Const 20 machine-init)
       (Prog
         0
         1
@@ -994,11 +1241,11 @@
         (Seq
           (If (Lex 1 11) 0)
           (Set (Lex 1 11) (Bool 1))
-          (CCall NOp (Glo 44 machine))
+          (CCall NOp (Glo 46 machine))
           (Label 0)
-          (Return (Glo 22 machine_Machine_915715331)))))
+          (Return (Glo 23 machine_Machine_241146323)))))
     (Def
-      (Const 20 textwrit-init)
+      (Const 21 char-init)
       (Prog
         0
         1
@@ -1015,11 +1262,11 @@
         (Seq
           (If (Lex 1 12) 0)
           (Set (Lex 1 12) (Bool 1))
-          (CCall NOp (Glo 45 textwrit))
+          (CCall NOp (Glo 47 char))
           (Label 0)
-          (Return (Glo 39 textwrit_TextWriter_636558258)))))
+          (Return (Glo 43 char_Character_700429360)))))
     (Def
-      (Const 21 dfloat-init)
+      (Const 22 textwrit-init)
       (Prog
         0
         1
@@ -1036,11 +1283,11 @@
         (Seq
           (If (Lex 1 13) 0)
           (Set (Lex 1 13) (Bool 1))
-          (CCall NOp (Glo 46 dfloat))
+          (CCall NOp (Glo 48 textwrit))
           (Label 0)
-          (Return (Glo 36 dfloat_DoubleFloat_701519844)))))
+          (Return (Glo 40 textwrit_TextWriter_636558258)))))
     (Def
-      (Const 22 axlcat-init)
+      (Const 23 dfloat-init)
       (Prog
         0
         1
@@ -1057,9 +1304,30 @@
         (Seq
           (If (Lex 1 14) 0)
           (Set (Lex 1 14) (Bool 1))
-          (CCall NOp (Glo 47 axlcat))
+          (CCall NOp (Glo 49 dfloat))
           (Label 0)
-          (Return (Glo 29 axlcat_BasicType_952865127)))))
+          (Return (Glo 37 dfloat_DoubleFloat_701519844)))))
+    (Def
+      (Const 24 axlcat-init)
+      (Prog
+        0
+        1
+        Word
+        0
+        1154
+        11
+        23
+        0
+        (DDecl Params (Decl SInt "idx" -1 4))
+        (DDecl Locals)
+        (DFluid)
+        (DEnv 4 17)
+        (Seq
+          (If (Lex 1 15) 0)
+          (Set (Lex 1 15) (Bool 1))
+          (CCall NOp (Glo 50 axlcat))
+          (Label 0)
+          (Return (Glo 30 axlcat_BasicType_952865127)))))
     (Def (Glo 0 pack1) (Clos (Env 0) (Const 0 pack1)))
     (Def (Glo 2 pack1_DoubleFloat_136663861) (Cast Word (Nil)))
     (Def (Glo 3 pack1_main_778822608) (Cast Clos (Nil)))

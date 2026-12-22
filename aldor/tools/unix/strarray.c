@@ -8,6 +8,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define MAX_PATH	1000
 
@@ -15,11 +16,15 @@ FILE *
 mustOpen(char *name, char *type, char *mode)
 {
 	FILE	*f;
-	char	fn[MAX_PATH];
+	char	*fn;
+    size_t length = strlen(name) + strlen(type) + 1;
 
-	sprintf(fn, "%s%s", name, type);
+    fn = malloc(length);
+    if (!fn) { fputs("Cannot allocate output filename\n", stderr); exit(EXIT_FAILURE); }
+    snprintf(fn, length, "%s%s", name, type);
 	f = fopen(fn, mode);
 	if (!f) { fprintf(stderr, "Can't open %s.\n", fn); exit(EXIT_FAILURE); }
+    free(fn);
 	return f;
 }
 

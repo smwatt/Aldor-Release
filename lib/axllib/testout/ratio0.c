@@ -59,6 +59,7 @@ extern FiClos G_94MT_ratio0__f__778822608;
 static FiClos *pG_XIPRL_runtime;
 static FiWord *pG_C26T4_integer__Integer__244;
 static FiClos *pG_KK8CX_rtLazyDomFrInit;
+static FiClos *pG_QMH1R_domainWithLayout;
 static FiClos *pG_LD0B5_domainHash_BANG_;
 static FiClos *pG_QRAZA_rtDelayedGetExport;
 static FiClos *pG_ZZZKG_stdGetWordRetWord0;
@@ -101,8 +102,9 @@ CF0_ratio0(FiEnv e1)
         l0->X25 = 0L;
         l0->X26 = 0L;
         l0->X27 = 0L;
-        l0->X1_Integer = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T0, 
-        	0L);
+        T15 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T0, 0L);
+        l0->X1_Integer = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T15, ((FiWord)UINT64_C(1288)));
         l0->X17_dom = l0->X1_Integer;
         T15 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X17_dom, 
         	477900237L, 128860016L);
@@ -115,12 +117,15 @@ CF0_ratio0(FiEnv e1)
         fiEnvEnsure(l0->X3_Ratio->env);
         T2 = 1117343091L;
 L1:	T15 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X18_dom, 
-        	200088L, fiAldorHash32Combine((FiSInt) T2, (FiSInt) 
-        	149976849L));
+        	200088L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T2 ^ (
+        	uint64_t) (FiBits32) UINT64_C(149976849)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619)))));
         l0->X13__SLASH_ = fiCall(FiClos, (*
         	pG_DLXW8_stdGetWordWordRetWord), T15);
-        l0->X0_SingleInteger = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T3, 0L);
+        T15 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T3, 0L);
+        l0->X0_SingleInteger = fiCall(FiWord, (*
+        	pG_QMH1R_domainWithLayout), T15, ((FiWord)UINT64_C(1288)));
         l0->X19_dom = l0->X0_SingleInteger;
         l0->X9_1 = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), l0->
         	X19_dom, 200090L, 142471813L);
@@ -133,8 +138,10 @@ L1:	T15 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X18_dom,
         fiEnvEnsure(l0->X3_Ratio->env);
         T4 = -1475078997L;
 L3:	T15 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X20_dom, 
-        	200088L, fiAldorHash32Combine((FiSInt) T4, (FiSInt) 
-        	-1825427999L));
+        	200088L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T4 ^ (
+        	uint64_t) (FiBits32) UINT64_C(2469539297)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619)))));
         l0->X16__SLASH_ = fiCall(FiClos, (*
         	pG_DLXW8_stdGetWordWordRetWord), T15);
         fiEnvEnsure(l0->X3_Ratio->env);
@@ -144,27 +151,47 @@ L5:	fiEnvEnsure(l0->X3_Ratio->env);
 L7:	fiEnvEnsure(l0->X3_Ratio->env);
         T7 = -1475078997L;
 L9:	T15 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X20_dom, 
-        	200084L, fiAldorHash32Combine((FiSInt) T7, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T6, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T5, (FiSInt) 51489085L)))));
+        	200084L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T7 ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(32236) ^ (uint64_t) (FiBits32) (FiWord) fiBitsToSInt(
+        	foamc_Int32ToInt64((FiBits32) ((uint64_t) (FiBits32) ((
+        	uint64_t) (FiBits32) (FiWord) T6 ^ (uint64_t) (FiBits32) (
+        	FiWord) fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T5 ^ (
+        	uint64_t) (FiBits32) UINT64_C(51489085)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
         l0->X15__PLUS_ = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
         	T15);
-        l0->X4_TextWriter = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T8, 0L);
+        T15 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T8, 0L);
+        l0->X4_TextWriter = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T15, ((FiWord)UINT64_C(1288)));
         l0->X21_dom = l0->X4_TextWriter;
         l0->X7_print = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), 
         	l0->X21_dom, 828947258L, 182752316L);
         fiEnvEnsure(l0->X3_Ratio->env);
         T9 = 1117343091L;
 L11:	T15 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X18_dom, 
-        	51492426L, fiAldorHash32Combine((FiSInt) 182752316L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T9, (FiSInt) -1374746477L))));
+        	51492426L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(182752316) ^ (uint64_t) (FiBits32) (FiWord) 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(32236) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) (
+        	FiWord) T9 ^ (uint64_t) (FiBits32) UINT64_C(2920220819)) * (
+        	uint64_t) (FiBits32) UINT64_C(16777619))))) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
         l0->X11__LT__LT_ = fiCall(FiClos, (*
         	pG_DLXW8_stdGetWordWordRetWord), T15);
-        l0->X2_Character = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T10, 0L);
+        T15 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T10, 0L);
+        l0->X2_Character = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T15, ((FiWord)UINT64_C(1288)));
         l0->X22_dom = l0->X2_Character;
         l0->X6_newline = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), 
         	l0->X22_dom, 493486801L, 803414590L);
@@ -179,18 +206,36 @@ L13:	fiEnvEnsure(l0->X3_Ratio->env);
 L15:	fiEnvEnsure(l0->X3_Ratio->env);
         T13 = 1117343091L;
 L17:	T15 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X18_dom, 
-        	200084L, fiAldorHash32Combine((FiSInt) T13, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T12, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T11, (FiSInt) 51489085L)))));
+        	200084L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T13 ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(32236) ^ (uint64_t) (FiBits32) (FiWord) fiBitsToSInt(
+        	foamc_Int32ToInt64((FiBits32) ((uint64_t) (FiBits32) ((
+        	uint64_t) (FiBits32) (FiWord) T12 ^ (uint64_t) (FiBits32) (
+        	FiWord) fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T11 ^ (
+        	uint64_t) (FiBits32) UINT64_C(51489085)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
         l0->X12__PLUS_ = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
         	T15);
         fiEnvEnsure(l0->X3_Ratio->env);
         T14 = -1475078997L;
 L19:	T15 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X20_dom, 
-        	51492426L, fiAldorHash32Combine((FiSInt) 182752316L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T14, (FiSInt) -1374746477L))));
+        	51492426L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(182752316) ^ (uint64_t) (FiBits32) (FiWord) 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(32236) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) (
+        	FiWord) T14 ^ (uint64_t) (FiBits32) UINT64_C(2920220819)) * (
+        	uint64_t) (FiBits32) UINT64_C(16777619))))) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
         l0->X14__LT__LT_ = fiCall(FiClos, (*
         	pG_DLXW8_stdGetWordWordRetWord), T15);
         CF1_f(e0);
@@ -238,32 +283,74 @@ static struct _FiProg  tmp0_ratio0 = {
 static void
 CF1_f(FiEnv e1)
 {
-        FiWord T0_s, T1_r, T2, T3, T4;
+        FiWord T0_s, T1_r, T4, T5, T6, T7, T10, T11;
+        struct _FiClos  T3, T9;
+        FiClos T2, T8;
         PFmt6 l1;
         l1 = (PFmt6) fiEnvLevel(e1);
-        T2 = fiCall(FiWord, l1->X8_integer, (FiWord) "1111111111111111111111111111");
-        T3 = fiCall(FiWord, l1->X8_integer, (FiWord) "2222222222222222222222222222");
-        T1_r = fiCall(FiWord, l1->X13__SLASH_, T2, T3);
-        T2 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X9_1);
-        T3 = fiCall(FiWord, l1->X10_integer, (FiWord) "2");
-        T2 = fiCall(FiWord, l1->X16__SLASH_, T2, T3);
-        T3 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X9_1);
-        T4 = fiCall(FiWord, l1->X10_integer, (FiWord) "3");
-        T3 = fiCall(FiWord, l1->X16__SLASH_, T3, T4);
-        T0_s = fiCall(FiWord, l1->X15__PLUS_, T2, T3);
-        T2 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X7_print);
-        T2 = fiCall(FiWord, l1->X11__LT__LT_, T2, T1_r);
-        T3 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X6_newline);
-        fiCall(FiWord, l1->X5__LT__LT_, T2, T3);
-        T2 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X7_print);
-        T3 = fiCall(FiWord, l1->X12__PLUS_, T1_r, T1_r);
-        T2 = fiCall(FiWord, l1->X11__LT__LT_, T2, T3);
-        T3 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X6_newline);
-        fiCall(FiWord, l1->X5__LT__LT_, T2, T3);
-        T2 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X7_print);
-        T2 = fiCall(FiWord, l1->X14__LT__LT_, T2, T0_s);
-        T3 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X6_newline);
-        fiCall(FiWord, l1->X5__LT__LT_, T2, T3);
+        T2 = l1->X13__SLASH_;
+        T3 = *T2;
+        T2 = &T3;
+        T4 = fiCall(FiWord, l1->X8_integer, (FiWord) "1111111111111111111111111111");
+        T5 = T4;
+        T6 = fiCall(FiWord, l1->X8_integer, (FiWord) "2222222222222222222222222222");
+        T7 = T6;
+        T1_r = fiCall(FiWord, T2, T5, T7);
+        T2 = l1->X15__PLUS_;
+        T3 = *T2;
+        T2 = &T3;
+        T8 = l1->X16__SLASH_;
+        T9 = *T8;
+        T8 = &T9;
+        T4 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X9_1);
+        T5 = T4;
+        T6 = fiCall(FiWord, l1->X10_integer, (FiWord) "2");
+        T7 = T6;
+        T4 = fiCall(FiWord, T8, T5, T7);
+        T5 = T4;
+        T8 = l1->X16__SLASH_;
+        T9 = *T8;
+        T8 = &T9;
+        T6 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X9_1);
+        T7 = T6;
+        T10 = fiCall(FiWord, l1->X10_integer, (FiWord) "3");
+        T11 = T10;
+        T6 = fiCall(FiWord, T8, T7, T11);
+        T7 = T6;
+        T0_s = fiCall(FiWord, T2, T5, T7);
+        T2 = l1->X5__LT__LT_;
+        T3 = *T2;
+        T2 = &T3;
+        T4 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X7_print);
+        T4 = fiCall(FiWord, l1->X11__LT__LT_, T4, T1_r);
+        T5 = T4;
+        T6 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X6_newline);
+        T7 = T6;
+        fiCall(FiWord, T2, T5, T7);
+        T2 = l1->X5__LT__LT_;
+        T3 = *T2;
+        T2 = &T3;
+        T8 = l1->X11__LT__LT_;
+        T9 = *T8;
+        T8 = &T9;
+        T4 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X7_print);
+        T5 = T4;
+        T6 = fiCall(FiWord, l1->X12__PLUS_, T1_r, T1_r);
+        T7 = T6;
+        T4 = fiCall(FiWord, T8, T5, T7);
+        T5 = T4;
+        T6 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X6_newline);
+        T7 = T6;
+        fiCall(FiWord, T2, T5, T7);
+        T2 = l1->X5__LT__LT_;
+        T3 = *T2;
+        T2 = &T3;
+        T4 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X7_print);
+        T4 = fiCall(FiWord, l1->X14__LT__LT_, T4, T0_s);
+        T5 = T4;
+        T6 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X6_newline);
+        T7 = T6;
+        fiCall(FiWord, T2, T5, T7);
         return ;
 }
 
@@ -400,6 +487,8 @@ INIT__0_ratio0(void)
         fiImportGlobal("G_C26T4_integer__Integer__2448", 
         	pG_C26T4_integer__Integer__244);
         fiImportGlobal("G_KK8CX_rtLazyDomFrInit", pG_KK8CX_rtLazyDomFrInit);
+        fiImportGlobal("G_QMH1R_domainWithLayout_BANG_", 
+        	pG_QMH1R_domainWithLayout);
         fiImportGlobal("G_LD0B5_domainHash_BANG_", pG_LD0B5_domainHash_BANG_);
         fiImportGlobal("G_QRAZA_rtDelayedGetExport", 
         	pG_QRAZA_rtDelayedGetExport);

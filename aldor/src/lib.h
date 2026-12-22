@@ -16,6 +16,7 @@
 #define _LIB_H_
 
 #include "axlobs.h"
+#include <cstdint>
 
 /*****************************************************************************
  *
@@ -55,6 +56,9 @@ typedef enum libSectName  LibSectName;
 struct libSect {
         BPack(LibSectName) name;        /* What is stored in this section. */
         Offset             offset;      /* Offset of section from offset0. */
+        std::uint64_t      rawLength;
+        std::uint32_t      checksum;
+        unsigned           codec;
         Offset             length;      /* Length of section in bytes. */
 };
 
@@ -89,6 +93,7 @@ struct libHdr {
         ULong   verMajor;       /* Library format major version number. */
         ULong   verMinor;       /* Library format minor version number. */
         UShort  numSect;        /* Number of sections in this header. */
+        unsigned boxProfile;    /* Optional AO29.7 target representation requirement. */
 
         struct libSect  Section[LIB_HDR_LIMIT];  /* index->section map */
         UShort          Index  [LIB_HDR_LIMIT];  /* name ->index map */
@@ -141,6 +146,7 @@ struct lib {
         AbSyn           macros;
 
         struct libHdr   hdr;
+        UShort **       localSymes;     /* Optional local import metadata by constant. */
 };
 
 /*****************************************************************************
@@ -159,7 +165,7 @@ typedef struct libStats *LibStats;
 extern Lib      libNew                  (FileName, UByte, FILE *, Offset);
 extern Offset   libExternalPayloadOffset(FILE *, Offset);
 extern FILE *   libExternalMutableImage (FileName);
-extern Lib      libExtract              (FileName, FILE *, Offset);
+extern Lib      libExtract              (FileName, FILE *, Offset, Offset = -1);
 extern Lib      libRead                 (FileName);
 extern Lib      libWrite                (FileName);
 extern void     libClose                (Lib);
@@ -175,7 +181,9 @@ extern  Lib     libFrString             (MutString);
 #define         libToStringStatic(lib)  ((lib)->name).unparseStaticWithout()
 #define         libToStringShort(lib)   ((lib)->name).name()
 
-extern SymeList libPutSymes             (Lib, SymeList, Foam);
+namespace aldor::documentation { struct Document; }
+extern SymeList libPutSymes             (Lib, SymeList, Foam, const aldor::documentation::Document * = nullptr);
+extern aldor::documentation::Document *libGetDocumentation(Lib);
 extern SymeList libGetSymes             (Lib);
 extern SymeList libGetAllSymes          (Lib);
 extern TForm    libGetSymeType          (Lib, int);
@@ -196,12 +204,13 @@ extern Foam     libGetFoamConstant      (Lib, int);
 extern Foam     libGetProgHdr           (Lib, int);
 
 extern void     libPutMacros            (Lib, AbSyn);
+extern void     libPrepareMacros        (Lib, AbSyn);
 extern AbSyn    libGetMacros            (Lib);
 extern void     libPutFileId            (Lib, MutString);
 extern MutString   libGetFileId            (Lib);
 extern Lib      libGetHeader            (Lib);
 extern void     libGetFoamUnitBuffer    (Lib);
-extern void     libGetUnitBuffer        (Lib);
+extern Buffer   libGetUnitBuffer        (Lib);
 
 extern bool     libHasSyme              (Lib, Syme);
 extern bool     libCheckSymeNumber      (Lib, Syme, UShort);

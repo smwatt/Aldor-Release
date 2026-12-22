@@ -72,6 +72,9 @@ extern String comsgString     (Msg);                /* Shared. */
 extern void     comsgInit         (void);
 extern void     comsgFini         (void);
 extern int      comsgErrorCount   (void);
+/* Run a speculative semantic query with private diagnostics. Returns its first
+ * error text (owned by caller), or NULL. Fatal query diagnostics are contained. */
+extern MutString comsgProbe(void (*action)(void *), void *context);
                         /*
                          * comsgInit initializes the list.
                          * comsgFini finalizes message structures

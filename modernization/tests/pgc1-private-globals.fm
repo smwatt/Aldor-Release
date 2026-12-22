@@ -1,0 +1,18 @@
+; Private native caches must be registered even without an exported value root.
+(Unit
+ (DFmt
+  (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init)
+   (GDecl Box "boxed" -1 4 0 Foam))
+  (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "integer" -1 4)
+   (Decl Prog "format" -1 4))
+  (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0) (Prog 0 1 NOp 0 8192 0 0 0 (DDecl Params) (DDecl Locals)
+   (DFluid) (DEnv 4) (Seq (Return (Values)))))
+  (Def (Const 1) (Prog 0 1 BInt 4 0 0 0 0 (DDecl Params) (DDecl Locals)
+   (DFluid) (DEnv 4) (Seq (Return (BInt 123456789012345678901234567890)))))
+  (Def (Const 2) (Prog 0 1 Word 4 0 0 0 0 (DDecl Params) (DDecl Locals)
+   (DFluid) (DEnv 4) (Seq (Return (RRFmt (Values (SInt 1) (SInt 8)))))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))
+  (Def (Glo 1) (BCall BoxBits128
+   (Bits128 42 0 0 0 0 0 0 0 2 0 0 0 0 0 0 0)))))

@@ -104,6 +104,8 @@ enum symeField {
         SYFI_HashNum,                   /* Runtime hash code */
         SYFI_ExtraBits,                 /* More syme bits */
         SYFI_ExtendNo,                  /* Source-order extension generation */
+        SYFI_DataCarrier,               /* Concrete DataType physical carrier */
+        SYFI_DataValueABI,              /* Typed domain-table value transport */
     SYME_FIELD_LIMIT
 };
 
@@ -337,7 +339,7 @@ extern Lib              symeConstLib            (Syme);
 #define symeOrigin(s)           ((void *)  symeGetField(s, SYFI_Origin))
 #define symeLibrary(s)          ((Lib)      symeGetField(s, SYFI_Library))
 #define symeArchive(s)          ((Archive)  symeGetField(s, SYFI_Archive))
-#define symeBuiltin(s)          ((FoamBValTag) symeGetField(s, SYFI_Builtin))
+#define symeBuiltin(s)          ((AInt) symeGetField(s, SYFI_Builtin))
 #define symeForeign(s)          ((ForeignOrigin) symeGetField(s, SYFI_Foreign))
 #define symeFoam(s)             (Foam::fromPacked(symeGetField(s, SYFI_Foam)))
 #define symeExtension(s)        ((Syme)     symeGetField(s, SYFI_Extension))
@@ -386,6 +388,7 @@ extern Lib              symeConstLib            (Syme);
 #define                 symeString(s)           (symeId(s)).string()
 
 extern bool             symeTop                 (Syme);
+extern bool             symeLegacyMachineDeclaration (Syme);
 extern Hash             symeNameCode            (Syme);
 extern Hash             symeTypeCode            (Syme);
 extern void             symeAddHash             (Syme, Hash);
@@ -431,6 +434,10 @@ extern void             symeSetConstNumX        (Syme, AInt);
 
 #define symeSetExtension(s,v)           symeSetField(s, SYFI_Extension, v)
 #define symeSetExtendNo(s,v)             symeSetField(s, SYFI_ExtendNo, v)
+#define symeDataCarrier(s)               ((FoamTag) symeGetFieldFn(s, SYFI_DataCarrier))
+#define symeSetDataCarrier(s,v)          symeSetField(s, SYFI_DataCarrier, v)
+#define symeDataValueABI(s)              symeGetFieldFn(s, SYFI_DataValueABI)
+#define symeSetDataValueABI(s,v)          symeSetField(s, SYFI_DataValueABI, v)
 /*#define       symeSetExtension(s,v)           symeXSetExtension(s, v)*/
 
 #define symeSetCondition(s,v)           symeSetField(s, SYFI_Condition, v)
@@ -496,7 +503,7 @@ extern Syme             symeNewHas              (Symbol,TForm,StabLevel);
 extern Syme             symeNewImport   (Symbol,TForm,StabLevel,TForm);
 extern Syme             symeNewLibrary  (Symbol,TForm,StabLevel,Lib);
 extern Syme             symeNewArchive  (Symbol,TForm,StabLevel,Archive);
-extern Syme             symeNewBuiltin  (Symbol,TForm,StabLevel,FoamBValTag);
+extern Syme             symeNewBuiltin  (Symbol,TForm,StabLevel,AInt);
 extern Syme             symeNewForeign  (Symbol,TForm,StabLevel,ForeignOrigin);
 
 /*
@@ -540,10 +547,14 @@ extern int              symeShowFullyToFile    (FILE*, Syme s);
 #define         SYME_XBIT_IMPLICIT      0x0001  /* Implicit */
 #define         SYME_XBIT_MULTICOND     0x0002  /* Multi-value cond */
 #define         SYME_XBIT_RETIRED       0x0004  /* Aborted interactive meaning */
+#define         SYME_XBIT_MACHINE       0x0008  /* Proven machine-interface origin */
+#define         SYME_XBIT_MACHINE_NEW   0x0010  /* Modern machine-interface origin */
 
 #define symeGetXBit(s,b)        (symeExtraBits(s) & (b))
 #define symeSetXBit(s,b)        symeSetExtraBits(s, symeExtraBits(s) | (b));
 #define symeClrXBit(s,b)        symeSetExtraBits(s, symeExtraBits(s) & ~(b));
+#define symeMachineInterface(s) symeGetXBit(s, SYME_XBIT_MACHINE)
+#define symeModernMachineInterface(s) symeGetXBit(s, SYME_XBIT_MACHINE_NEW)
 #define symePutXBit(s,x,b)      ((x) ? symeSetXBit(s,b) : symeClrXBit(s,b))
 
 

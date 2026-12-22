@@ -27,7 +27,7 @@ store2Rand(void)
         store2RandState = store2RandState * 1664525UL + 1013904223UL;
         return (int) (store2RandState & 0x7fffffffUL);
 }
- 
+
 struct tree {
         int             argc;
         int             refc;
@@ -93,7 +93,9 @@ testStore2(void)
         }
 
         bF = stoBytesAlloc - stoBytesFree - stoBytesGc;
-        (void) bF; (void) bO; (void) grossBytes;
+        (void) bF;
+        (void) bO;
+        (void) grossBytes;
         /* Abandoned roots are reclaimed by GC, not by treeFree(), so the
          * diagnostic treeBytes counter is intentionally not an invariant. */
         printf("Forest checks: OK\n");

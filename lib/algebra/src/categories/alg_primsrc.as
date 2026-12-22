@@ -4,24 +4,19 @@ macro {
 	SingleInteger == MachineInteger;
 }
 
-+++ `SourceOfPrimes' asserts that we have a source of prime
-+++ elements given by the `getPrime' and `nextPrime' operations
-+++ such that the following holds: if `nextPrime(x)' returns  `[y]'
-+++ then `y' is a prime such that `sizeLess?(x,x*y)' holds
-+++ and `associates?(x,y)' is `false'. For the purpose of [1]
-+++ this source of primes needs to be `large enough'. However we
-+++ do not want to force every domain satisfying `SourceOfPrimes'
-+++ to implement a `prime?' operation which will be able to conclude
-+++ in any case. This is why some of the operations exported here
-+++ are `partial operations'.
-+++ Date Created: 04/06/99
-+++ Date Last Update: 05/11/99
-+++ Keywords: euclidean domain,  modular algorithms.
-+++ References:
-+++ [1] `On the Genericity of the Modular Polynomial GCD Algorithm'
-+++      by E.Kaltofen and M.Monagan
-+++      in proceedings ISSAC'99.
+-- Date Created: 04/06/99
+-- Date Last Update: 05/11/99
+-- Keywords: euclidean domain,  modular algorithms.
                                                                                 
+-- Historical documentation: SourceOfPrimes: Marc Moreno Maza; 1999; created.
++++: Domains with a partial primality test and a finite or infinite source of prime
++++: elements. If nextPrime applied to $x$ returns $[y]$, then $y$ is prime,
++++: sizeLess? holds for $(x,xy)$, and $x,y$ are not associates. The source must be
++++: large enough for the modular algorithm in Kaltofen and Monagan, “On the Genericity
++++: of the Modular Polynomial GCD Algorithm”, ISSAC 1999.
++++:
++++: Primality testing need not decide every case; operations that cannot conclude return
++++: a partial result.
 define SourceOfPrimes: Category ==  CommutativeRing with {
         prime?: % -> Partial(Boolean);
           ++ `prime?(x)' returns `[true] if `u' can be checked to
@@ -51,23 +46,3 @@ define SourceOfPrimes: Category ==  CommutativeRing with {
 	}
 
 }
-
-#if ALDOC
-\thistype{SourceOfPrimes}
-\History{Marc Moreno Maza}{1999}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category  of domains supporting a (partial) primality test
-       and a source of primes (which may finite or infinite).}
-\begin{exports}
-\category{\altype{CommutativeRing}} \\
-\alexp{prime?}: & \% $\to$ \astype{Partial} Boolean & Primality test \\
-\alexp{prime?}: & \% $\to$  Boolean & Primality test \\
-\alexp{getPrime}: () $\to$ \astype{Partial} \% & Prime source seed \\
-\alexp{nextPrime}: () $\to$ \astype{Partial} \% & Prime source next \\
-\end{exports}
-\begin{exports}[if \% has \altype{EuclideanDomain}  then]
-\alexp{getPrimeOfSize}: () $\to$ \astype{Partial} \% & Prime source seed \\
-\end{exports}
-
-
-#endif

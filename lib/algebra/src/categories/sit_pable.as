@@ -15,47 +15,17 @@ macro {
 	LEAF	== ExpressionTreeLeaf;
 }
 
-#if ALDOC
-\thistype{Parsable}
-\History{Manuel Bronstein}{30/08/99}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of types that convert
-expression trees into themselves whenever possible.}
-\begin{exports}
-\category{\altype{InputType}}\\
-\alexp{eval}: & \altype{ExpressionTree} $\to$ \altype{Partial} \% &
-Interpret a tree\\
-\alexp{eval}: & \altype{ExpressionTreeLeaf} $\to$ \altype{Partial} \% &
-Interpret a leaf\\
-\alexp{eval}:
-& (\altype{MachineInteger}, \altype{List} \altype{ExpressionTree})
-$\to$ \altype{Partial} \% & Interpret a node\\
-\end{exports}
-#endif
 
+-- Historical documentation: Parsable: Manuel Bronstein; 30/08/99; created.
++++: Types that convert expression trees into themselves whenever possible.
 define Parsable: Category == InputType with {
+	+++: Returns the value of the expression tree in this type when evaluation is possible.
 	eval:	TREE -> Partial %;
+	+++: Returns the value of the leaf in this type when evaluation is possible.
 	eval:	LEAF -> Partial %;
+	+++: Returns the value of $op(e_1,…,e_n)$ in this type when evaluation is
+	+++: possible; $op$ is an operator code from include/algebrauid.as.
 	eval:	(MachineInteger, List TREE) -> Partial %;
-#if ALDOC
-\alpage{eval}
-\Usage{\name~e\\ \name~t\\ \name(op,[$e_1,\dots,e_n$])}
-\Signatures{
-\name: & \altype{ExpressionTree} $\to$ \altype{Partial} \%\\
-\name: & \altype{ExpressionTreeLeaf} $\to$ \altype{Partial} \%\\
-\name: & (\altype{MachineInteger}, \altype{List} \altype{ExpressionTree})
-$\to$ \altype{Partial} \%\\
-}
-\Params{
-{\em e},$e_i$ & \altype{ExpressionTree} & Expression trees\\
-{\em t} & \altype{ExpressionTreeLeaf} & A leaf\\
-{\em op} & \altype{MachineInteger} & Code for an operator\\
-}
-\Retval{\name(e) and \name(t) return the result of evaluating the
-given tree or leaf in the type, while \name(op,[$e_1,\dots,e_n$])
-returns the result of evaluating $op(e_1,\dots,e_n)$ in the type,
-where $op$ is a code from {\tt include/algebrauid.as}.}
-#endif
 	default {
 		eval(t:TREE):Partial % == {
 			TRACE("parsable::eval ", t);

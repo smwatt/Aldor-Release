@@ -41,7 +41,7 @@ Symbol
 Symbol::generate()
 {
         static char gs[40];
-        sprintf(gs, "GenSym #%ld", (long) ++genSymCount);
+        snprintf(gs, sizeof gs, "GenSym #%ld", (long) ++genSymCount);
         return intern(gs);
 }
 
@@ -96,7 +96,7 @@ Symbol::print(FILE *fout) const
 void
 Symbol::map(void (*symfun)(Symbol))
 {
-        for (Table<String, Symbol>::Iterator it(symbolPool);
-             it.more(); it.step())
+        for (Table<String, Symbol>::Iterator it(symbolPool); it.more();
+             it.step())
                 symfun(it.value());
 }

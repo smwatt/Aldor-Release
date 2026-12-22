@@ -1,7 +1,7 @@
 --------------------------- sit_linelim.as ----------------------------------
 -- Copyright (c) Thom Mulders 1996
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it �INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1996
 -----------------------------------------------------------------------------
 
@@ -12,327 +12,166 @@ macro {
 	ARR == PrimitiveArray;
 }
 
-#if ALDOC
-\thistype{LinearEliminationCategory}
-\History{Thom Mulders}{8 July 96}{created}
-\Usage{\this(R,M): Category}
-\Params{
-{\em R} & \altype{CommutativeRing} & A coefficient ring\\
-{\em M} & \altype{MatrixCategory} R& A matrix type over R\\
-}
-\Descr{\this~is a common category for linear elimination computations.
-The category provides operations for computating a row echelon form
-(REF) of a matrix and the first dependence relation among vectors.}
-\begin{exports}
-\alexp{extendedRowEchelon}:
-& M $\to$ (M,Z $\to$ Z,Z,ARR Z,Z,M) & REF of a matrix\\
-\alexp{extendedRowEchelon!}:
-& M $\to$ (Z $\to$ Z,Z,ARR Z,Z,M) & REF of a matrix\\
-\alexp{extendedRowEchelonForm}: & M $\to$ (M,M) & REF of a matrix\\
-\alexp{maxInvertibleSubmatrix}:
-& M $\to$ (\altype{Array} Z, \altype{Array} Z) & Maximal minor\\
-\alexp{maxInvertibleSubmatrix!}:
-& M $\to$ (\altype{Array} Z, \altype{Array} Z) & Maximal minor\\
-\alexp{pivot}: & (M, Z $\to$ Z, Z, Z) $\to$ Z & Select a pivot\\
-\alexp{rowEchelon}: & M $\to$ (M,Z $\to$ Z,Z,ARR Z,Z) & REF of a matrix\\
-\alexp{rowEchelon!}: & M $\to$ (Z $\to$ Z,Z,ARR Z,Z) & REF of a matrix\\
-                     & (M, M) $\to$ (Z $\to$ Z,Z,ARR Z,Z) & \\
-\alexp{rowEchelonForm}: & M $\to$ M & REF of a matrix\\
-\alexp{span}: & M $\to$ \altype{Array} Z & Span of a matrix\\
-\alexp{span!}: & M $\to$ \altype{Array} Z & Span of a matrix\\
-\end{exports}
-\begin{exports}[if \emph{R} has \altype{IntegralDomain} then]
-\alexp{denominators}:
-& (M,Z $\to$ Z,Z,ARR Z) $\to$ ARR R & Maximal denominators\\ 
-\alexp{dependence}:
-& (Generator V,Z) $\to$ (M,Z $\to$ Z,Z,R) & First linear dependence\\
-\alexp{deter}: & (M,Z $\to$ Z,Z,Z) $\to$ R & Determinant\\
-\alexp{determinant}: & M $\to$ R & Determinant\\
-\alexp{determinant!}: & M $\to$ R & Determinant\\
-\alexp{rank!}: & M $\to$ Z & Rank of a matrix\\
-\alexp{rank}: & M $\to$ Z & Rank of a matrix\\
-\end{exports}
-\begin{alwhere}
-Z & == & \altype{MachineInteger}\\
-ARR & == & \altype{PrimitiveArray}\\
-V & == & \altype{Vector} R\\
-\end{alwhere}
-#endif
 
+-- Historical documentation: LinearEliminationCategory: Thom Mulders; 8 July 96; created.
++++: LinearEliminationCategory is a common category for linear elimination computations.
++++: The category provides operations for computing a row echelon form (REF) of a matrix
++++: and the first dependence relation among vectors.
++++:
++++: Z denotes MachineInteger; ARR denotes PrimitiveArray; V denotes Vector R.
++++:
++++: Arguments: $R$: a coefficient ring; $M$: a matrix type over R.
 define LinearEliminationCategory(R:CommutativeRing, M:MatrixCategory R):
 	Category == with {
 	if R has IntegralDomain then {
+		+++: (a,p,r,st) must be the representation of a REF computed by rowEchelon,
+		+++: extendedRowEchelon or their bang-versions. When d is returned then for
+		+++: $st(i)<j<st(i+1)$ we have that $d(i)$ times the $j$-th column of the REF
+		+++: is a linear combination of the first $i$ leading columns of the REF. (The
+		+++: $i$-th column is called leading if $i$ is a stair)
+		+++:
+		+++: $a$ denotes a matrix in REF form. $p$ denotes a permutation of the rows of
+		+++: a. $r$ denotes the number of stairs of the REF. ${st}$ denotes the stairs of
+		+++: the REF.
 		denominators: (M,I->I,I,ARR I) -> ARR R;
-#if ALDOC
-\alpage{denominators}
-\Usage{\name(a,p,r,st)}
-\Signature{(M,Z $\to$ Z,Z, \altype{PrimitiveArray} Z)}
-{\altype{PrimitiveArray} R}
-\begin{aswhere}
-Z & == & \altype{MachineInteger}\\
-\end{aswhere}
-\Params{
-{\em a} & M & A matrix in REF form\\
-{\em p} & \altype{MachineInteger} $\to$ \altype{MachineInteger} &
-A permutation of the rows of {\em a}\\
-{\em r} & \altype{MachineInteger} & The number of stairs of the REF\\
-{\em st} & \altype{PrimitiveArray} \altype{MachineInteger} &
-The stairs of the REF\\
-}
-\Descr{
-{\em (a,p,r,st)} must be the representation of a REF computed by
-\alexp{rowEchelon}, \alexp{extendedRowEchelon} or their bang-versions. When
-{\em d} is returned then for $st(i)<j<st(i+1)$ we have that $d(i)$ times the
-$j$-th column of the REF is a linear combination of the first $i$
-leading columns of the REF. (The $i$-th column is called leading if
-$i$ is a stair) 
-}
-#endif
+		+++: dependence(gen,n) computes the first dependence among the vectors generated. First
+		+++: means that dependence(gen,n) stops as soon as a dependence relation exists among
+		+++: the vectors generated so far. dependence(gen,n) returns a matrix a, a permutation
+		+++: p, the length r of a relation and the maximal denominator d needed for a
+		+++: dependence relation. After applying p to the rows of a one gets a matrix whose
+		+++: first $r-1$ columns form an upper-triangular matrix. $d$ times the last
+		+++: column of $a$ is a linear combination of the first $r-1$ columns of $a$.
+		+++: A dependence relation between the columns of $a$ is also a dependence relation
+		+++: between the vectors generated.
+		+++:
+		+++: ${gen}$ denotes a generator of vectors. $n$ denotes the dimension of the
+		+++: vectors generated.
 		dependence: (Generator Vector R,I) -> (M,I -> I,I,R);
-#if ALDOC
-\alpage{dependence}
-\Usage{\name(gen,n)}
-\Signature{(\altype{Generator} \altype{Vector} R,Z)}{(M,Z $\to$ Z,Z,R)}
-\begin{aswhere}
-Z & == & \altype{MachineInteger}\\
-\end{aswhere}
-\Params{
-{\em gen} & \altype{Generator} \altype{Vector} R & A generator of vectors\\
-{\em n} & \altype{MachineInteger} & The dimension of the vectors generated\\
-}
-\Descr{
-\name(gen,n) computes the first dependence among the vectors
-generated. First means that \name(gen,n) stops as soon as a dependence
-relation exists among the vectors generated so far. \name(gen,n)
-returns a matrix {\em a}, a permutation {\em p}, the length {\em r} of a
-relation and the maximal denominator {\em d} needed for a dependence
-relation. After applying {\em p} to the rows of {\em a} one gets a
-matrix whose first $r-1$ columns form an upper-triangular
-matrix. $d$ times the last column of $a$ is a linear combination of
-the first $r-1$ columns of $a$. A dependence relation between the
-columns of $a$ is also a dependence relation between the vectors
-generated. 
-}
-#endif
+		+++: (a,p,r,d) must be the representation of a REF computed by rowEchelon,
+		+++: extendedRowEchelon or their bang-versions. The determinant of the original matrix
+		+++: is returned.
+		+++:
+		+++: $a$ denotes a matrix in REF form. $p$ denotes a permutation of the rows of
+		+++: a. $r$ denotes the number of stairs of the REF. $d$ denotes the sign of p.
 		deter: (M,I->I,I,I) -> R;
-#if ALDOC
-\alpage{deter}
-\Usage{\name(a,p,r,d)}
-\Signature{(M,Z $\to$ Z,Z,Z,Z)}{R}
-\begin{aswhere}
-Z & == & \altype{MachineInteger}\\
-\end{aswhere}
-\Params{
-{\em a} & M & A matrix in REF form\\
-{\em p} & \altype{MachineInteger} $\to$ \altype{MachineInteger} &
-A permutation of the rows of {\em a}\\
-{\em r} & \altype{MachineInteger} & The number of stairs of the REF\\
-{\em d} & \altype{MachineInteger} & The sign of p\\
-}
-\Descr{
-{\em (a,p,r,d)} must be the representation of a REF computed by
-\alexp{rowEchelon}, \alexp{extendedRowEchelon} or their bang-versions. The
-determinant of the original matrix is returned. 
-}
-#endif
+		+++: Returns the determinant of $a$.
 		determinant: M -> R;
+		+++: Returns the determinant of $a$. Computes in place without copying the input,
+		+++: modifying its entries.
 		determinant!: M -> R;
-#if ALDOC
-\alpage{determinant}
-\altarget{\name!}
-\Usage{\name~a\\ \name!~a}
-\Signature{M}{R}
-\Params{ {\em a} & M & A matrix whose determinant has to be computed\\ }
-\Retval{ Returns the determinant of {\em a}.  }
-\Remarks{\name!~does not make a copy of $a$, but performs all the
-computations in--place, modifying the entries of $a$.}
-#endif
 	}
+	+++: Returns $(c,p,r,st,d,w)$ describing a REF of $a$ and its transformation
+	+++: matrix. A row echelon form (REF) has rank $r$ and stairs $j_1<\cdots<j_r$
+	+++: such that $b(i,j_i)≠0$, $b(i,j)=0$ for $j<j_i$, and $b(i,j)=0$ for
+	+++: $i>r$. It is a REF of $a$ when $u a=b$ for a nonsingular $u$.
+	+++:
+	+++: The permutation $p$ locates the rows: the REF entry $(i,j)$ is stored at
+	+++: $(p(i),j)$ for $j≥ j_i$; other entries may have arbitrary values. The
+	+++: array $st$ contains the stairs, with $st(i)=m+1$ for $i>r$, where
+	+++: $m$ is the number of columns. The value $d$ is the sign of $p$. The REF
+	+++: is stored in $c$, and $u(i,j)$ is stored at $w(p(i),j)$.
+	+++:
+	+++: See extendedRowEchelonForm.
 	extendedRowEchelon: M -> (M,I->I,I,ARR I,I,M);
+	+++: Returns $(p,r,st,d,w)$ describing a REF computed in place in $a$, without
+	+++: making a copy. A row echelon form (REF) has rank $r$ and stairs
+	+++: $j_1<\cdots<j_r$ such that $b(i,j_i)≠0$, $b(i,j)=0$ for $j<j_i$, and
+	+++: $b(i,j)=0$ for $i>r$. It is a REF of $a$ when $u a=b$ for a
+	+++: nonsingular $u$.
+	+++:
+	+++: The permutation $p$ locates the rows: the REF entry $(i,j)$ is stored at
+	+++: $(p(i),j)$ for $j≥ j_i$; other entries may have arbitrary values. The
+	+++: array $st$ contains the stairs, with $st(i)=m+1$ for $i>r$, where
+	+++: $m$ is the number of columns. The value $d$ is the sign of $p$. The REF
+	+++: is stored in $a$, and $u(i,j)$ is stored at $w(p(i),j)$.
 	extendedRowEchelon!: M -> (I->I,I,ARR I,I,M);
-#if ALDOC
-\alpage{extendedRowEchelon}
-\altarget{\name!}
-\Usage{\name~a\\ \name!~a}
-\Signatures{
-\name: & M $\to$ (M,Z $\to$ Z,Z,\altype{PrimitiveArray} Z,Z,M)\\
-\name!: & M $\to$ (Z $\to$ Z,Z,\altype{PrimitiveArray} Z,Z,M)\\
-}
-\begin{aswhere}
-Z & == & \altype{MachineInteger}\\
-\end{aswhere}
-\Params{
-{\em a} & M & A matrix whose REF and corresponding transformation matrix\\
-& &  have to be computed\\
-}
-\Descr{
-We say that a matrix $a$ is in REF if there are $r$ (the rank) and
-$j_1<j_2<\cdots<j_r$ (the stairs) such that $a(i,j_i)\neq 0$,
-$a(i,j)=0$ for $j<j_i$ and $a(i,j)=0$ for $i>r$.
-
-We say that a matrix $b$ is a REF of the matrix $a$ if $b$ is in REF
-and there exists a non-singular matrix $u$ such that $ua=b$.
-
-\bigskip
-\name~a computes a REF of {\em a} in {\em a}. It returns {\em (c,p,r,st,d,w)}
-where {\em c} is a matrix, {\em p} is a permutation, {\em r} is the
-number of stairs, {\em st} are the stairs,
-{\em d} is the sign of {\em p} and {\em w} is a matrix.
-For $i > r$, {\em st(i)} is set to $m+1$ where $m$ is the number of columns
-of {\em a}.
-For $j\ge j_i$ the entry $(i,j)$ of the REF is stored as entry
-$(p(i),j)$ in {\em c}. The other entries of {\em c} may have random
-values.
-The entry $(i,j)$ of the transformation matrix {\em u} is stored as
-entry $(p(i),j)$ in {\em w}.
-}
-\Remarks{\name!~does not make a copy of $a$, but performs all the
-computations in--place, storing the final result in $a$.}
-\alseealso{\alexp{extendedRowEchelonForm}}
-#endif
+	+++: We say that a matrix $a$ is in REF if there are $r$ (the rank) and
+	+++: $j_1<j_2<\cdots<j_r$ (the stairs) such that $a(i,j_i)≠ 0$, $a(i,j)=0$
+	+++: for $j<j_i$ and $a(i,j)=0$ for $i>r$.
+	+++:
+	+++: We say that a matrix $b$ is a REF of the matrix $a$ if $b$ is in REF and
+	+++: there exists a non-singular matrix $u$ such that $ua=b$.
+	+++:
+	+++: Returns a REF b of a and the transformation matrix u such that $ua=b$.
+	+++:
+	+++: See extendedRowEchelon.
+	+++:
+	+++: $a$ denotes a matrix whose REF has to be computed.
 	extendedRowEchelonForm: M -> (M,M);
-#if ALDOC
-\alpage{extendedRowEchelonForm}
-\Usage{\name~a}
-\Signature{M}{(M,M)}
-\Params{ {\em a} & M & A matrix whose REF has to be computed}
-\Descr{
-We say that a matrix $a$ is in REF if there are $r$ (the rank) and
-$j_1<j_2<\cdots<j_r$ (the stairs) such that $a(i,j_i)\neq 0$,
-$a(i,j)=0$ for $j<j_i$ and $a(i,j)=0$ for $i>r$.
-
-We say that a matrix $b$ is a REF of the matrix $a$ if $b$ is in REF
-and there exists a non-singular matrix $u$ such that $ua=b$.
-}
-\Retval{Returns a REF {\em b} of {\em a} and the transformation matrix
-{\em u} such that $ua=b$.}
-\alseealso{\alexp{extendedRowEchelon}}
-#endif
+	+++: Returns $([r_1,…,r_r],[c_1,…,c_r])$, where $r$ is the rank and the
+	+++: submatrix at the intersections of these rows and columns is invertible.
+	+++:
+	+++: See rank, span.
 	maxInvertibleSubmatrix: M -> (Array I, Array I);
+	+++: Returns row and column indices of an invertible submatrix of size equal to the
+	+++: rank. Computes in place without copying the input, modifying its entries.
 	maxInvertibleSubmatrix!: M -> (Array I, Array I);
-#if ALDOC
-\alpage{maxInvertibleSubmatrix}
-\altarget{\name!}
-\Usage{\name~a\\ \name!~a}
-\Signature{M}{(\altype{Array} \altype{MachineInteger},
-\altype{Array} \altype{MachineInteger})}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns $([r_1,\dots,r_r], [c_1,\dots,c_r])$
-where $r$ is the rank of {\em a}
-and the submatrix of $a$ formed by the intersections of the rows $r_i$
-and $c_i$ is invertible.}
-\Remarks{\name!~does not make a copy of $a$, but performs all the
-computations in--place, modifying the entries of $a$.}
-\alseealso{\alexp{rank},\alexp{span}}
-#endif
+	+++: Z denotes MachineInteger.
+	+++:
+	+++: Returns the row index of an appropriate pivot for column $c$ at row $r$ or
+	+++: below. The matrix considered is $a$ with its rows permuted by $p$.
+	+++:
+	+++: Arguments: $p$: a permutation; $c$: a column index; $r$: a row index.
 	pivot: (M, I -> I, I, I) -> I;
-#if ALDOC
-\alpage{pivot}
-\Usage{\name(a, p, c, r)}
-\Signature{(M,Z $\to$ Z, Z, Z)}{Z}
-\begin{aswhere}
-Z & == & \altype{MachineInteger}\\
-\end{aswhere}
-\Params{
-{\em a} & M & A matrix\\
-{\em p} &\altype{MachineInteger} $\to$ \altype{MachineInteger} & A permutation\\
-{\em c} & \altype{MachineInteger} & A column index\\
-{\em r} & \altype{MachineInteger} & A row index\\
-}
-\Retval{Returns the row index of the an appropriate pivot for column $c$
-at row $r$ or below. The matrix considered is $a$ with its rows permuted
-by $p$.}
-#endif
 	if R has IntegralDomain then {
+		+++: Returns the rank of $a$.
+		+++:
+		+++: See span.
 		rank: M -> I;
+		+++: Returns the rank of $a$. Computes in place without copying the input, modifying
+		+++: its entries.
 		rank!: M -> I;
-#if ALDOC
-\alpage{rank}
-\altarget{\name!}
-\Usage{\name~a\\ \name!~a}
-\Signature{M}{\altype{MachineInteger}}
-\Params{ {\em a} & M & A matrix whose rank has to be computed }
-\Retval{ Returns the rank of {\em a}.  }
-\Remarks{\name!~does not make a copy of $a$, but performs all the
-computations in--place, modifying the entries of $a$.}
-\alseealso{\alexp{span}}
-#endif
 	}
+	+++: Returns $(c,p,r,st,d)$ describing a REF of $a$. A row echelon form (REF) has
+	+++: rank $r$ and stairs $j_1<\cdots<j_r$ such that $b(i,j_i)≠0$,
+	+++: $b(i,j)=0$ for $j<j_i$, and $b(i,j)=0$ for $i>r$. It is a REF of $a$
+	+++: when $u a=b$ for a nonsingular $u$.
+	+++:
+	+++: The permutation $p$ locates the rows: the REF entry $(i,j)$ is stored at
+	+++: $(p(i),j)$ for $j≥ j_i$; other entries may have arbitrary values. The
+	+++: array $st$ contains the stairs, with $st(i)=m+1$ for $i>r$, where
+	+++: $m$ is the number of columns. The value $d$ is the sign of $p$. The REF
+	+++: is stored in $c$.
+	+++:
+	+++: See rowEchelonForm.
 	rowEchelon: M -> (M,I->I,I,ARR I,I);
+	+++: Returns $(p,r,st,d)$ describing a REF computed in place in $a$, without
+	+++: making a copy. A row echelon form (REF) has rank $r$ and stairs
+	+++: $j_1<\cdots<j_r$ such that $b(i,j_i)≠0$, $b(i,j)=0$ for $j<j_i$, and
+	+++: $b(i,j)=0$ for $i>r$. It is a REF of $a$ when $u a=b$ for a
+	+++: nonsingular $u$.
+	+++:
+	+++: The permutation $p$ locates the rows: the REF entry $(i,j)$ is stored at
+	+++: $(p(i),j)$ for $j≥ j_i$; other entries may have arbitrary values. The
+	+++: array $st$ contains the stairs, with $st(i)=m+1$ for $i>r$, where
+	+++: $m$ is the number of columns. The value $d$ is the sign of $p$. The REF
+	+++: is stored in $a$.
 	rowEchelon!: M -> (I->I,I,ARR I,I);
+	+++: Computes a REF in place in $a$ and applies the same elementary transformations
+	+++: to $b$ in place. Returns $(p,r,st,d)$ with the same permutation, rank,
+	+++: stair-array and sign conventions as the one-matrix form of rowEchelon!.
 	rowEchelon!: (M, M) -> (I->I,I,ARR I,I);
-#if ALDOC
-\alpage{rowEchelon}
-\altarget{\name!}
-\Usage{\name~a\\ \name!~a\\ \name!(a, b)}
-\Signatures{
-\name: & M $\to$ (M,Z $\to$ Z,Z,\altype{PrimitiveArray} Z,Z)\\
-\name!: & M $\to$ (Z $\to$ Z,Z,\altype{PrimitiveArray} Z,Z)\\
-\name!: & (M, M) $\to$ (Z $\to$ Z,Z,\altype{PrimitiveArray} Z,Z)\\
-}
-\begin{aswhere}
-Z & == & \altype{MachineInteger}\\
-\end{aswhere}
-\Params{
-{\em a} & M & A matrix whose REF has to be computed\\
-{\em b} & M & A matrix to transform in the same way than $a$\\
-}
-\Descr{
-We say that a matrix $a$ is in REF if there are $r$ (the rank) and
-$j_1<j_2<\cdots<j_r$ (the stairs) such that $a(i,j_i)\neq 0$,
-$a(i,j)=0$ for $j<j_i$ and $a(i,j)=0$ for $i>r$.
-
-We say that a matrix $b$ is a REF of the matrix $a$ if $b$ is in REF
-and there exists a non-singular matrix $u$ such that $ua=b$.
-
-\bigskip
-\name~a computes a REF of {\em a}. It returns {\em (c,p,r,st,d)}
-where {\em c} is a matrix, {\em p} is a permutation, {\em r} is the
-number of stairs, {\em st} are the stairs and {\em d} is the sign of {\em p}.
-For $i > r$, {\em st(i)} is set to $m+1$ where $m$ is the number of columns
-of {\em a}.
-For $j\ge j_i$ the entry $(i,j)$ of the REF is stored as entry
-$(p(i),j)$ in {\em c}. The other entries of {\em c} may have random values.\\
-\name!(a, b) does the same than \name!(a) but applies all the elementary
-transformations applied to $a$ also to $b$.
-}
-\Remarks{\name!~does not make a copy of $a$, but performs all the
-computations in--place, storing the final result in $a$.
-In addition, \name!(a, b) performs all the computations relative to $b$
-in $b$.}
-\alseealso{\alexp{rowEchelonForm}}
-#endif
+	+++: We say that a matrix $a$ is in REF if there are $r$ (the rank) and
+	+++: $j_1<j_2<\cdots<j_r$ (the stairs) such that $a(i,j_i)≠ 0$, $a(i,j)=0$
+	+++: for $j<j_i$ and $a(i,j)=0$ for $i>r$.
+	+++:
+	+++: We say that a matrix $b$ is a REF of the matrix $a$ if $b$ is in REF and
+	+++: there exists a non-singular matrix $u$ such that $ua=b$.
+	+++:
+	+++: Returns a REF of a.
+	+++:
+	+++: See rowEchelon!.
+	+++:
+	+++: $a$ denotes a matrix whose REF has to be computed.
 	rowEchelonForm: M -> M;
-#if ALDOC
-\alpage{rowEchelonForm}
-\Usage{\name~a}
-\Signature{M}{M}
-\Params{ {\em a} & M & A matrix whose REF has to be computed}
-\Descr{
-We say that a matrix $a$ is in REF if there are $r$ (the rank) and
-$j_1<j_2<\cdots<j_r$ (the stairs) such that $a(i,j_i)\neq 0$,
-$a(i,j)=0$ for $j<j_i$ and $a(i,j)=0$ for $i>r$.
-
-We say that a matrix $b$ is a REF of the matrix $a$ if $b$ is in REF
-and there exists a non-singular matrix $u$ such that $ua=b$.
-}
-\Retval{Returns a REF of {\em a}.}
-\alseealso{\alexp{rowEchelon!}}
-#endif
+	+++: Returns $[c_1,…,c_r]$, where $r$ is the rank and columns
+	+++: $c_1,…,c_r$ generate the span of $a$.
+	+++:
+	+++: See maxInvertibleSubmatrix, rank.
 	span: M -> Array I;
+	+++: Returns indices of columns forming a basis for the span of $a$. Computes in
+	+++: place without copying the input, modifying its entries.
 	span!: M -> Array I;
-#if ALDOC
-\alpage{span}
-\altarget{\name!}
-\Usage{\name~a\\ \name!~a}
-\Signature{M}{\altype{Array} \altype{MachineInteger}}
-\Params{ {\em a} & M & A matrix whose span has to be computed}
-\Retval{ Returns $[c_1,\dots,c_r]$ where $r$ is the rank of {\em a}
-and the span of $a$ is generated by its columns $c_1,\dots,c_r$.}
-\Remarks{\name!~does not make a copy of $a$, but performs all the
-computations in--place, modifying the entries of $a$.}
-\alseealso{\alexp{maxInvertibleSubmatrix},\alexp{rank}}
-#endif
 	default {
 		span(a:M):Array I == span! copy a;
 

@@ -15,12 +15,12 @@
 #ifndef _VERSION_H_
 #define _VERSION_H_
 
-/* Public release identity. */
+/* Compiler identity; development increments do not publish a release. */
 #define ALDOR_VERSION_MAJOR 1
 #define ALDOR_VERSION_MINOR 5
-#define ALDOR_VERSION_MICRO 1
+#define ALDOR_VERSION_MICRO 11
 #define ALDOR_VERSION_SUFFIX ""
-#define ALDOR_VERSION_STRING "1.5.1"
+#define ALDOR_VERSION_STRING "1.5.11"
 
 /*
  * Version of the program. The edit number is for internal purposes

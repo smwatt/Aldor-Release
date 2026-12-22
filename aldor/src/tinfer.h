@@ -18,6 +18,11 @@
 #include "axlobs.h"
 
 extern TForm    typeInferAs(Stab, AbSyn, TForm);
+extern TPoss tiMapConstructorCandidates(Stab, AbSyn, AbSyn, Length, AbSynGetter,
+                                        TPoss);
+extern TPoss tiApplicationCandidates(Stab, AbSyn, AbSyn, Length, AbSynGetter,
+                                     TPoss, TForm * = nullptr);
+extern int      tiMapConstructorKind(TForm);
                         /*
                          * Infer the type of the given abstract syntax tree, in
                          * a context which requires a value of the given type.
@@ -75,8 +80,12 @@ extern void             tiTfPopDefinee          (void);
 extern bool             tiTfDoDefault           (Sefo);
 extern SymeList         tiAddSymes              (Stab, AbSyn, TForm, TForm, SymeList *);
 extern TForm            tiGetTForm              (Stab, AbSyn);
+extern TForm            tiOperandValueType      (TForm);
+extern TPoss            tiPreferredTPoss        (AbSyn);
+extern TPoss            tiProductTPoss          (AbSyn, bool, TForm = nullptr);
 extern Syme             tiGetMeaning            (Stab, AbSyn, TForm);
 extern Syme             tiGetExtendee           (Stab, AbSyn, TForm);
+extern TForm            tiIdType                (AbSyn, Syme);
 extern bool             tiUnaryToRaw            (Stab, AbSyn, TForm);
 extern bool             tiRawToUnary            (Stab, AbSyn, TForm);
 extern TForm            tiDefineFilter          (AbSyn, TForm);

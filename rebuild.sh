@@ -11,6 +11,12 @@
 # Copyright (C) 2026 Stephen M. Watt.
 #
 set -uo pipefail
+export ALDOR_TEST_LEVEL=${ALDOR_TEST_LEVEL:-routine}
+case "$ALDOR_TEST_LEVEL" in
+    routine|full|stress) ;;
+    *) echo "ALDOR_TEST_LEVEL must be routine, full or stress." >&2; exit 2 ;;
+esac
+matrix_started=$SECONDS
 
 script_ref=${BASH_SOURCE[0]}
 case "$script_ref" in
@@ -45,12 +51,22 @@ usage() {
 Usage: bash rebuild.sh [help|--help|-h] [build.sh arguments ...]
 
 With no arguments, perform a complete clean build and test ("all").
+ALDOR_TEST_LEVEL=routine (default), full or stress selects regression depth.
+All levels retain the primary suites. Full adds comprehensive optimizer and
+sanitized compiler checks; stress also repeats shared hosted sweeps and scaling.
+Installed v1.5.1 timing runs once after the matrix. Override its installation
+with ALDOR_BENCH_BASELINE_SUPPORT_ROOT; unavailable timing never builds a replacement.
 
-By default rebuild.sh builds once with each supported native compiler family
-available on PATH:
+By default rebuild.sh builds each available native compiler family for
+LoBox first, then repeats those compiler families for NanBox.
+The GCC entries require GCC 15 (with matching C/C++ drivers), even if an
+older GCC is the generic gcc on PATH.  To test another GCC version, provide
+ALDOR_TOOLCHAIN=gcc with explicit ALDOR_CC and ALDOR_CXX overrides:
 
-  Unix/macOS/Linux   GNU GCC and Clang, when both are available
-  Cygwin             GNU GCC and Clang, when available
+  Unix/macOS/Linux   GCC/LoBox, Clang/LoBox, GCC/NanBox, Clang/NanBox
+  Cygwin             the same matrix for available GCC/Clang families
+
+When only one compiler family is available, two Box builds are made.
 
 The names "gcc" and "clang" below mean compiler *families*, not executable
 spellings.  rebuild.sh identifies the front end from compiler predefined
@@ -61,9 +77,15 @@ identified compiler family is never silently suppressed merely because that
 probe fails: if no viable pair in the family is found, the first coherent pair
 is still built so the failure is recorded in its normal Aldor build log.
 
-Each toolchain gets a separate clean build root:
+Each compiler/Box combination gets its own clean build root:
 
-  build/aldor-<version>-<os>-<arch>-<toolchain>
+  build/aldor-<version>-<os>-<arch>-<toolchain>-<lobox|nanbox>
+
+Only the selected configuration's exact root is cleaned; other build
+directories (including saved evidence) are never removed by a glob.
+Set ALDOR_MATRIX_ROOT to place fresh configuration roots and delivery artifacts
+under a private directory. In that mode an existing configuration is rejected,
+so retained installations and previous acceptance evidence are preserved.
 
 Each build root contains exactly one build log (build.log) and one test log
 (test.log).  The logs contain their own host/date/toolchain headers and timing
@@ -72,15 +94,18 @@ footers.  Build and test write no log files outside build/.
 After each successful complete "all" run, rebuild.sh also writes release
 handoff artifacts under the workspace delivery/ directory:
 
-  aldor-<version>-<os>-<arch>-<toolchain>.tgz
-  aldor-<version>-<os>-<arch>-<toolchain>-build.log
-  aldor-<version>-<os>-<arch>-<toolchain>-test.log
+  aldor-<version>-<os>-<arch>-<toolchain>-<lobox|nanbox>.tgz
+  aldor-<version>-<os>-<arch>-<toolchain>-<lobox|nanbox>-build.log
+  aldor-<version>-<os>-<arch>-<toolchain>-<lobox|nanbox>-test.log
 
 The .tgz contains the complete per-toolchain build directory, including its
 build.log and test.log.  Delivery packaging failure makes that toolchain fail.
 
-Set ALDOR_TOOLCHAIN to select exactly one tested native compiler family instead
-of the automatic set.  Currently enabled selections are gcc, clang, and native.
+Set ALDOR_TOOLCHAIN to select one native compiler family instead of automatic
+selection (gcc, clang, or native). Both Box representations are still built.
+Set ALDOR_BOX_REP=LoBox or ALDOR_BOX_REP=NanBox to select just one Box
+representation. ALDOR_BOX_REP=both (the rebuild default) selects both.
+Each child build receives a concrete LoBox or NanBox setting.
 
 The source portability layer recognizes future Windows environments for
 mingw-gcc, mingw-clang, and msvc, but rebuild.sh deliberately does not attempt
@@ -117,6 +142,11 @@ else
     aldor_version=unknown
 fi
 workspace=$(cd -P -- "$here/.." 2>/dev/null && pwd -P) || exit 2
+matrix_root="$workspace/build"
+if [ -n "${ALDOR_MATRIX_ROOT:-}" ]; then
+    mkdir -p "$ALDOR_MATRIX_ROOT" || exit 2
+    matrix_root=$(cd -P -- "$ALDOR_MATRIX_ROOT" && pwd -P) || exit 2
+fi
 source "$here/source-revision.sh"
 host_raw=$(hostname -s 2>/dev/null || hostname 2>/dev/null || printf unknown)
 host=$(sanitize_component "$host_raw")
@@ -277,6 +307,10 @@ find_compiler_pair() {
 
     case "$family" in
         gcc)
+            # Use GCC 15 explicitly; do not let a generic gcc select GCC 14.
+            try_pair gcc gcc-mp-15 g++-mp-15 && return 0
+            try_pair gcc gcc-15 g++-15 && return 0
+            try_pair gcc gcc15 g++15 && return 0
             try_pair gcc gcc g++ && return 0
             for ((v=30; v>=4; v--)); do
                 try_pair gcc "gcc-$v" "g++-$v" && return 0
@@ -459,6 +493,10 @@ find_viable_compiler_pair() {
 
     case "$family" in
         gcc)
+            # Prefer explicitly named GCC 15 over generic gcc/g++.
+            try_viable_pair gcc gcc-mp-15 g++-mp-15 && return 0
+            try_viable_pair gcc gcc-15 g++-15 && return 0
+            try_viable_pair gcc gcc15 g++15 && return 0
             try_viable_pair gcc gcc g++ && return 0
             for ((v=30; v>=4; v--)); do
                 try_viable_pair gcc "gcc-$v" "g++-$v" && return 0
@@ -596,23 +634,46 @@ else
     esac
 fi
 
+# Require GCC 15 for the default rebuild matrix.  Explicit C/C++ compiler
+# overrides remain available for intentionally testing other GCC releases.
+# A GCC 14 fallback would silently misrepresent musttail acceptance.
+if [ "$requested" != native ]; then
+    for i in "${!toolchains[@]}"; do
+        if [ "${toolchains[$i]}" = gcc ]; then
+            case "${releases[$i]}" in
+                15.*) ;;
+                *)
+                    if [ "$requested" = gcc ] && [ -n "${ALDOR_CC:-}" ] && [ -n "${ALDOR_CXX:-}" ]; then
+                        printf 'Explicit GCC override: %s %s (%s)\n' \
+                            "${ccs[$i]}" "${cxxs[$i]}" "${releases[$i]}"
+                    else
+                        echo "rebuild.sh requires GCC 15 for the GCC matrix entries." >&2
+                        echo "Detected: ${ccs[$i]}/${cxxs[$i]} (GCC ${releases[$i]})." >&2
+                        echo "Install GCC 15 (for MacPorts, gcc15) or explicitly override both ALDOR_CC and ALDOR_CXX." >&2
+                        exit 2
+                    fi
+                    ;;
+            esac
+        fi
+    done
+fi
+
+# Expand the matrix here; build-fns.sh itself accepts only a concrete Box.
+case "${ALDOR_BOX_REP:-both}" in
+    both|Both|BOTH) box_reps=(LoBox NanBox) ;;
+    LoBox|1)        box_reps=(LoBox) ;;
+    NanBox|2)       box_reps=(NanBox) ;;
+    *)
+        echo "ALDOR_BOX_REP must be LoBox, NanBox, or both for rebuild.sh." >&2
+        exit 2
+        ;;
+esac
+
 if [ "$#" -eq 0 ]; then
     set -- all
 fi
 
-# Release archives must reflect committed sources, not an edited working tree.
-# Ordinary 'build' and diagnostic invocations remain free to use local edits.
-if [ "${1:-}" = all ] && command -v git >/dev/null 2>&1; then
-    git_top=$(git -C "$workspace" rev-parse --show-toplevel 2>/dev/null || true)
-    if [ -n "$git_top" ] && [ "$(cd -P -- "$git_top" && pwd -P)" = "$workspace" ]; then
-        if ! git -C "$workspace" diff --quiet -- ||
-           ! git -C "$workspace" diff --cached --quiet --; then
-            echo "Refusing release rebuild from modified tracked sources." >&2
-            echo "Commit changes, then build from the immutable release tag." >&2
-            exit 2
-        fi
-    fi
-fi
+# Rebuild the current working tree; release qualification belongs to release tools.
 
 case "${1:-}" in
     build|all) detailed_context=1 ;;
@@ -626,13 +687,17 @@ if [ $detailed_context -eq 1 ]; then
         printf ' %s' "$tc"
     done
     printf '\n'
+    printf 'Selected Box representations:'
+    printf ' %s' "${box_reps[@]}"
+    printf '\n'
 fi
 
 deliver_build() {
     local stem delivery build_name tmp_prefix
 
-    stem="aldor-${aldor_version}-${os_name}-${arch_name}-${tc}"
+    stem="aldor-${aldor_version}-${os_name}-${arch_name}-${tc}-${box_suffix}"
     delivery="$workspace/delivery"
+    if [ -n "${ALDOR_MATRIX_ROOT:-}" ]; then delivery="$matrix_root/delivery"; fi
     build_name=${build_root##*/}
 
     if [ ! -f "$build_root/build.log" ] || [ ! -f "$build_root/test.log" ]; then
@@ -673,7 +738,7 @@ deliver_build() {
           "${tmp_prefix}-test.log"
 
     if ! tar -czf "${tmp_prefix}.tgz" \
-            -C "$workspace/build" "$build_name"; then
+            -C "${build_root%/*}" "$build_name"; then
         rm -f "${tmp_prefix}.tgz" \
               "${tmp_prefix}-build.log" \
               "${tmp_prefix}-test.log"
@@ -710,67 +775,85 @@ deliver_build() {
     return 0
 }
 
-# A rebuild describes what this host can build now.  Remove stale
-# configuration directories for this version/OS/architecture before
-# recreating the toolchains detected below.
+# Clean only the specific selected configuration. Never remove other
+# build roots: they may contain prior validation evidence.
 build_parent="$workspace/build"
 mkdir -p "$build_parent"
-rm -rf "$build_parent"/aldor-"${aldor_version}"-"${os_name}"-"${arch_name}"-*
 
 overall=0
 passed=()
 failed=()
-for i in "${!toolchains[@]}"; do
-    tc=${toolchains[$i]}
-    cc=${ccs[$i]}
-    cxx=${cxxs[$i]}
-    release=${releases[$i]}
-    target=${targets[$i]}
-    preflight=${preflights[$i]}
-    sdk=${sdks[$i]}
-    sdk_mode=${sdk_modes[$i]}
-    sdk_try=${sdk_attempts[$i]}
-    cxx_compat=${cxx_compat_flags[$i]}
-    cxx_compat_mode=${cxx_compat_modes[$i]}
-    build_root="$workspace/build/aldor-${aldor_version}-${os_name}-${arch_name}-${tc}"
+completed_roots=()
+shared_host=1
+# Box-major traversal: finish both compiler families for LoBox before
+# proceeding to NanBox. Compiler discovery still determines GCC/Clang order.
+for box_rep in "${box_reps[@]}"; do
+    case "$box_rep" in
+        LoBox) box_suffix=lobox ;;
+        NanBox) box_suffix=nanbox ;;
+        *) echo "Internal error: bad Box representation." >&2; exit 2 ;;
+    esac
 
-    run_toolchain() {
+    for i in "${!toolchains[@]}"; do
+        tc=${toolchains[$i]}
+        cc=${ccs[$i]}
+        cxx=${cxxs[$i]}
+        release=${releases[$i]}
+        target=${targets[$i]}
+        preflight=${preflights[$i]}
+        sdk=${sdks[$i]}
+        sdk_mode=${sdk_modes[$i]}
+        sdk_try=${sdk_attempts[$i]}
+        cxx_compat=${cxx_compat_flags[$i]}
+        cxx_compat_mode=${cxx_compat_modes[$i]}
+        profile="$tc/$box_rep"
+        build_root="$matrix_root/aldor-${aldor_version}-${os_name}-${arch_name}-${tc}-${box_suffix}"
+
         if [ $detailed_context -eq 1 ]; then
             printf '\n============================================================\n'
-            printf 'Rebuild toolchain: %s\n' "$tc"
-            printf 'C compiler:        %s\n' "$cc"
-            printf 'C++ compiler:      %s\n' "$cxx"
+            printf 'Rebuild configuration: %s\n' "$profile"
+            printf 'C compiler:           %s\n' "$cc"
+            printf 'C++ compiler:         %s\n' "$cxx"
             if [ "$release" != unknown ] && [ -n "$release" ]; then
-                printf 'Verified release:  %s %s\n' "$tc" "$release"
+                printf 'Verified release:     %s %s\n' "$tc" "$release"
             fi
             if [ "$target" != unknown ] && [ -n "$target" ]; then
-                printf 'Verified target:   %s\n' "$target"
+                printf 'Verified target:      %s\n' "$target"
             fi
-            printf 'Host preflight:    %s\n' "$preflight"
+            printf 'Host preflight:       %s\n' "$preflight"
             if [ "$system" = Darwin ] && [ "$tc" = gcc ]; then
                 if [ -n "$sdk" ]; then
                     printf 'Selected SDK for Aldor: %s\n' "$sdk"
                 else
                     printf 'Selected SDK for Aldor: compiler default\n'
                 fi
-                printf 'SDK selection:     %s\n' "$sdk_mode"
-                printf 'C++ compatibility: %s\n' "$cxx_compat_mode"
-                [ -z "$sdk_try" ] || printf 'SDK probe results: %s\n' "$sdk_try"
+                printf 'SDK selection:        %s\n' "$sdk_mode"
+                printf 'C++ compatibility:    %s\n' "$cxx_compat_mode"
+                [ -z "$sdk_try" ] || printf 'SDK probe results:    %s\n' "$sdk_try"
                 [ -z "${MACOSX_DEPLOYMENT_TARGET:-}" ] || \
-                    printf 'Deployment target: %s\n' "$MACOSX_DEPLOYMENT_TARGET"
+                    printf 'Deployment target:    %s\n' "$MACOSX_DEPLOYMENT_TARGET"
             fi
-            printf 'Architecture:      %s\n' "$arch_raw"
-            printf 'Build root:        %s\n' "$build_root"
-            printf 'Build log:         %s/build.log\n' "$build_root"
-            printf 'Test log:          %s/test.log\n' "$build_root"
+            printf 'Architecture:         %s\n' "$arch_raw"
+            printf 'Build root:           %s\n' "$build_root"
+            printf 'Build log:            %s/build.log\n' "$build_root"
+            printf 'Test log:             %s/test.log\n' "$build_root"
             printf '============================================================\n'
         fi
 
-        # Preserve rebuild.sh's clean-root semantics for every toolchain while
-        # isolating each invocation's environment from the next one.
-        rm -rf "$build_root"
+        # Only this exact configuration root is destructive.
+        case "${1:-}" in
+          all|build)
+            if [ -n "${ALDOR_MATRIX_ROOT:-}" ] && [ -e "$build_root" ]; then
+                echo "Refusing to overwrite private matrix configuration: $build_root" >&2
+                exit 2
+            fi
+            rm -rf -- "$build_root" || exit $?
+            ;;
+          *) : ;; # Testing an installation must never delete it first.
+        esac
         (
             export ALDOR_TOOLCHAIN="$tc"
+            export ALDOR_BOX_REP="$box_rep"
             export ALDOR_CC="$cc"
             export ALDOR_CXX="$cxx"
             export CC="$cc"
@@ -790,25 +873,178 @@ for i in "${!toolchains[@]}"; do
             fi
             export ALDORROOT="$build_root"
             export ALDORTMP="$build_root/tmp"
+            export ALDOR_TEST_SHARED_HOST="$shared_host"
+            export ALDOR_TEST_FIRST_COMPILER=0 ALDOR_TEST_FIRST_BOX=0
+            [ "$box_rep" != "${box_reps[0]}" ] || export ALDOR_TEST_FIRST_COMPILER=1
+            [ "$i" -ne 0 ] || export ALDOR_TEST_FIRST_BOX=1
+            export ALDOR_TEST_PAIRED_BOX_PENDING=0
+            [ "${#box_reps[@]}" -ne 2 ] || export ALDOR_TEST_PAIRED_BOX_PENDING=1
             bash "$here/build.sh" "$@"
         )
-    }
-
-    run_toolchain "$@"
-    status=$?
-
-    if [ "$status" -eq 0 ] && [ "${1:-}" = all ]; then
-        deliver_build
         status=$?
-    fi
+        completed_roots+=("$build_root")
+        shared_host=0
 
-    if [ "$status" -eq 0 ]; then
-        passed+=("$tc")
-    else
-        failed+=("$tc:$status")
-        [ $overall -ne 0 ] || overall=$status
-    fi
+        if [ "$status" -eq 0 ] && [ "${1:-}" = all ]; then
+            deliver_build
+            status=$?
+        fi
+
+        if [ "$status" -eq 0 ]; then
+            passed+=("$profile")
+        else
+            failed+=("$profile:$status")
+            [ $overall -ne 0 ] || overall=$status
+        fi
+    done
 done
+
+if [ "${1:-}" = all ]; then
+    paired_started=$SECONDS
+    # LoBox is built before its NaNBox mate exists. Close that deliberately
+    # deferred check in both directions using only this session's installations.
+    if [ "${#box_reps[@]}" -eq 2 ]; then
+        for build_root in "${completed_roots[@]}"; do
+            case "$build_root" in
+              *-lobox) opposite_root=${build_root%-lobox}-nanbox ;;
+              *-nanbox) opposite_root=${build_root%-nanbox}-lobox ;;
+            esac
+            if [ ! -r "$build_root/.aldor-build-profile" ] || [ ! -r "$opposite_root/.aldor-build-profile" ]; then
+                echo "Paired Box validation unavailable: $build_root / $opposite_root" >&2
+                failed+=("${build_root##*/}/paired-box:missing-profile")
+                [ "$overall" -ne 0 ] || overall=1
+                continue
+            fi
+            cc=$(sed -n 's/^cc=//p' "$build_root/.aldor-build-profile")
+            cxx=$(sed -n 's/^cxx=//p' "$build_root/.aldor-build-profile")
+            box_rep=$(sed -n 's/^boxing=//p' "$build_root/.aldor-build-profile")
+            case "$box_rep" in
+              1) box_rep=LoBox ;;
+              2) box_rep=NanBox ;;
+              *) echo "Invalid Box profile: $build_root" >&2
+                 failed+=("${build_root##*/}/paired-box:invalid-profile")
+                 overall=1; continue ;;
+            esac
+            ALDORROOT="$build_root" ALDOR_OPPOSITE_BOX_ROOT="$opposite_root" \
+              HOST_CC="$cc" HOST_CXX="$cxx" ALDOR_BOX_REP="$box_rep" \
+              python3 "$here/modernization/primitive-regressions.py" run "$build_root" "$here" \
+              --suite b41-7a-host-environment --level "$ALDOR_TEST_LEVEL"
+            paired_status=$?
+            if ! mkdir -p "$build_root/modernization-validation" ||
+               ! printf '%s\n' "$paired_status" > "$build_root/modernization-validation/paired-box.status"; then
+                paired_status=1
+            fi
+            if [ "$paired_status" -ne 0 ]; then
+                failed+=("${build_root##*/}/paired-box:$paired_status")
+                [ "$overall" -ne 0 ] || overall=$paired_status
+            fi
+        done
+    fi
+    paired_seconds=$((SECONDS-paired_started))
+    timing_out=$(mktemp -d "$matrix_root/relative-timing.XXXXXX") || exit 2
+    baseline_root=${ALDOR_BENCH_BASELINE_SUPPORT_ROOT:-/Users/smwatt/bin/aldor/arm64/v1.5.1}
+    timing_started=$SECONDS
+    bash "$here/modernization/benchmark/run-generated-code-benchmark.sh" \
+        "$baseline_root" "$timing_out" "${completed_roots[@]}"
+    timing_status=$?
+    [ "$timing_status" -eq 0 ] || { failed+=("installed-timing:$timing_status"); [ "$overall" -ne 0 ] || overall=$timing_status; }
+    python3 - "$timing_out" "$((SECONDS-matrix_started))" "$((SECONDS-timing_started))" "$paired_seconds" "$workspace" "$aldor_version" "$os_name" "$arch_name" "${completed_roots[@]}" <<'PY'
+import datetime,hashlib,importlib.util,json,pathlib,re,shutil,sys,tempfile
+out=pathlib.Path(sys.argv[1]);elapsed=int(sys.argv[2]);timing=int(sys.argv[3]);paired=int(sys.argv[4])
+record=json.loads((out/'results.json').read_text()) if (out/'results.json').exists() else {}
+bench={r['root']:r for r in record.get('rows',[])}
+lines=['Selected native matrix acceptance/timing summary',
+ 'Configuration | Build s | Test s | Primary P/D/E/I/recorded | Wrapper gates P/F/S/I/D | Primitive assertions P/F/S/I | Failed primitive suites | Compiler ratio | Program ratio']
+census_module=None
+helper=pathlib.Path('modernization/test-census.py')
+if helper.is_file():
+ spec=importlib.util.spec_from_file_location('matrix_census',helper)
+ census_module=importlib.util.module_from_spec(spec);spec.loader.exec_module(census_module)
+build_total=test_total=0
+primitive_failures=[]
+for path in sys.argv[9:]:
+ root=pathlib.Path(path)
+ def seconds(name):
+  p=root/name
+  if not p.exists():return None
+  matches=re.search(r'Elapsed seconds:\s*(\d+)\s*\nExit status:\s*\d+\s*\Z',p.read_text())
+  return int(matches[1]) if matches else None
+ b,t=seconds('build.log'),seconds('test.log');build_total+=b or 0;test_total+=t or 0
+ census=root/'modernization-validation/primary-test-census.out'
+ match=re.search(r'primary registered=(\d+) recorded=(\d+)',census.read_text()) if census.exists() else None
+ primary=(match[2]+'/'+match[1]) if match else 'NOT RUN'
+ if census_module:
+  try:
+   actual=census_module.read_actual(root)
+   good=sum(r[4]=='OK' for r in actual)
+   different=sum(r[4]=='DIFFERENT' for r in actual)
+   errors=sum(r[4] in ('ERROR','ERROR_COMPILE','ERROR_RUN') for r in actual)
+   incomplete=len(actual)-good-different-errors
+   primary=f'{good}/{different}/{errors}/{incomplete}/{len(actual)}'
+  except (OSError,ValueError):primary='INCOMPLETE'
+ counts=dict(P=0,F=0,S=0,I=0,D=0)
+ for f in (root/'modernization-validation').glob('*.status'):
+  value=f.read_text().strip();counts['P' if value=='0' else 'S' if value=='SKIP' else 'I' if value=='INCOMPLETE' else 'D' if value=='DEFERRED' else 'F']+=1
+ level_file=root/'modernization-validation/test-level'
+ level=level_file.read_text().strip() if level_file.is_file() else 'full'
+ primitive_file=root/'modernization-validation/primitive-regressions'/('routine-results.json' if level=='routine' else 'results.json')
+ primitive='INCOMPLETE'
+ failed_suites='INCOMPLETE'
+ try:
+  data=json.loads(primitive_file.read_text())
+  totals=data['totals']
+  primitive='/'.join(str(totals[k]) for k in ('PASS','FAIL','SKIP','INCOMPLETE'))
+  failures={}
+  for item in data['rows']:
+   if item['failed'] or item.get('incomplete',0):
+    count=failures.setdefault(item['suite'],dict(rows=0,failed=0,incomplete=0))
+    count['rows']+=1
+    count['failed']+=item['failed']
+    count['incomplete']+=item.get('incomplete',0)
+  failed_suites=str(len(failures))
+  for suite,count in sorted(failures.items()):
+   primitive_failures.append(f"  {root.name}/{suite}: failed assertions={count['failed']}, incomplete={count['incomplete']}, exceptional rows={count['rows']}")
+ except (OSError,ValueError,KeyError,TypeError) as error:
+  primitive_failures.append(f'  {root.name}: INCOMPLETE primitive results: {error}')
+ ratios=bench.get(str(root.resolve()),{}).get('ratios',{})
+ fmt=lambda key:('%.3f'%ratios[key]) if key in ratios else 'N/A'
+ lines.append(f"{root.name} | {b if b is not None else 'INCOMPLETE'} | {t if t is not None else 'INCOMPLETE'} | {primary} | "+'/'.join(str(counts[k]) for k in 'PFSID')+' | '+primitive+' | '+failed_suites+' | '+fmt('compiler')+' | '+fmt('execution'))
+lines += [f'Total compilation: {build_total}s; testing: {test_total+paired}s (including {paired}s paired-Box checks); timing phase: {timing}s; total elapsed: {elapsed}s',
+ 'Historical baseline: installed v1.5.1 at '+record.get('baseline_root','unavailable'),
+ 'Timing availability: '+record.get('baseline_availability','unavailable')+'; ratios=current/historical, lower is faster.',
+ 'Primary columns separate PASS, DIFFERENT, ERROR and INCOMPLETE; registration completeness is a separate mandatory census gate.',
+ 'Wrapper statuses and primitive assertion totals are separate views; do not add them together. Shared gates run only in their selected world.',
+ 'Detailed counts, skips, failures and timing commands: '+str(out)]
+lines += ['Primitive failure categories:']+(primitive_failures or ['  none'])
+text='\n'.join(lines)+'\n';(out/'four-world-summary.txt').write_text(text);print(text,end='')
+# Scratch products are disposable; the concise numerical/provenance record is not.
+workspace=pathlib.Path(sys.argv[5]);version,os_name,arch=sys.argv[6:9]
+stamp=datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+pending=workspace/'benchmark-results/pending';pending.mkdir(parents=True,exist_ok=True)
+prefix=f'aldor-{version}-vs-1.5.1-{os_name}-{arch}-sm-dmp0-{stamp}-'
+saved=pathlib.Path(tempfile.mkdtemp(prefix=prefix,dir=pending))
+for name in ('results.json','timings.tsv','four-world-summary.txt'):
+ if (out/name).is_file():shutil.copyfile(out/name,saved/name)
+source=workspace/'distro/modernization/benchmark/sm_dmp0-benchmark.as'
+if source.is_file():shutil.copyfile(source,saved/'benchmark.as')
+identities=[]
+for path in sys.argv[9:]:
+ root=pathlib.Path(path);seal=root/'.aldor-build-identity.json'
+ identity=json.loads(seal.read_text()) if seal.is_file() else {}
+ profile=root/'.aldor-build-profile'
+ identities.append(dict(root=str(root),source_revision=identity.get('source_revision'),
+  build_identity_sha256=hashlib.sha256(seal.read_bytes()).hexdigest() if seal.is_file() else None,
+  profile=profile.read_text() if profile.is_file() else None))
+metadata=dict(recorded_utc=stamp,source_builds=identities,scratch_directory=str(out),
+ files={p.name:hashlib.sha256(p.read_bytes()).hexdigest()for p in saved.iterdir()},
+ disposition='Unreviewed numerical record. Review and move outside pending before committing; no binaries copied.')
+(saved/'provenance.json').write_text(json.dumps(metadata,indent=2)+'\n')
+print('Persistent timing record (review before committing): '+str(saved))
+
+PY
+    summary_status=$?
+    [ "$summary_status" -eq 0 ] || { [ "$overall" -ne 0 ] || overall=$summary_status; }
+fi
 
 if [ $detailed_context -eq 1 ]; then
     printf '\nAldor rebuild summary\n'

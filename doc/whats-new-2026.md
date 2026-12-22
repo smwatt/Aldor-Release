@@ -1,5 +1,10 @@
 # What's New in Aldor 2026
 
+This is a modernization overview and historical planning account. For the
+cumulative accepted user-visible language and interoperability changes, with
+implemented/pending distinctions, see [Aldor 1.6 changes](whats-new-1.6.md).
+Its accepted Unicode rules supersede the prospective Unicode paragraph below.
+
 Aldor in 2026 is not a new language so much as a renewed implementation and
 a clarified platform for the next stage of the language.  The immediate goal
 has been to preserve the character of Aldor while bringing its compiler,
@@ -67,10 +72,29 @@ Unicode identifiers and selected mathematical operator aliases.  The goal is
 to make mathematical source more natural without turning lexical portability
 into a moving target.
 
-Documentation syntax is also being reconsidered.  The direction is toward
-unconditional documentation comments, including lightweight structured forms,
-rather than maintaining separate conditional ALDOC paths.  This should make
-documentation ordinary source material and permit simpler downstream tools.
+Documentation is unconditional source material. Documentary attachment and
+interpretation are independent: `++++` describes the file, `+++` precedes a
+definition/declaration, and `++` follows one. These forms are plain text.
+An immediate colon (`++++:`, `+++:`, `++:`) selects interpreted documentation:
+Markdown, full TeX mathematics and references resolved by ordinary Aldor scopes
+and imports. Successive documentary lines form one block controlled by its first
+introducer; indentation does not select attachment. Literal source examples
+remain protected. Existing ordinary `--` comments are unaffected.
+
+Compiler-integrated `-Fmd` and `-Ftex` generate Markdown and LaTeX from source
+or compiled AO input, separately or together. Both formats use one semantic
+occurrence model, compiler-derived signature headings and links to uniquely
+selected available declarations. New AO files retain that view without requiring
+original source, sidecars or execution. Older supported objects explicitly warn
+when only their retained semantic information and plain comments are available.
+Mathematical Unicode receives the supported TeX typography; custom vocabulary
+remains the downstream wrapper's responsibility. Plain comments remain plain.
+
+The [documentation-generation guide](documentation-generation.md) describes the
+implemented file types, semantic references, compatibility and rendering limits.
+The [comment-language rules](language-changes-next.md) specify attachment and
+interpretation. The accepted Salli/Algebra documentary conversion and review are
+complete; the held parameter/result naming proposals are excluded.
 
 At the FOAM level, the modernization is clarifying primitive representation
 types and generic carriers.  `Item` is the provisional name for an untagged

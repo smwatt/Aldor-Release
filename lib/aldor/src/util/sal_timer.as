@@ -9,116 +9,49 @@
 
 #include "aldor"
 
-#if ALDOC
-\thistype{Timer}
-\History{Manuel Bronstein}{1/10/98}{moved from sumit to salli and adapted}
-\Usage{import from \this}
-\Descr{\this~is a type whose elements are stopwatch timers, which can be used
-to time precisely various sections of code, including garbage collection.
-The precision can be up to 1 millisecond but depends on the operating system.
-The times returned are CPU times (user + gc) used by the process that
-created the timer.}
-\begin{exports}
-\alexp{gc}:     & \%  $\to$ \altype{MachineInteger} & read a timer\\
-\alexp{read}:   & \%  $\to$ \altype{MachineInteger} & read a timer\\
-\alexp{reset!}: & \%  $\to$ \% & reset a timer to 0\\
-\alexp{start!}: & \%  $\to$ \altype{MachineInteger} & start or restart a timer\\
-\alexp{stop!}:  & \%  $\to$ \altype{MachineInteger} & stop a timer\\
-\alexp{timer}:  & () $\to$ \% & create a new timer\\
-\end{exports}
-#endif
 
 macro Z == MachineInteger;
 
+-- Historical documentation: Timer: Manuel Bronstein; 1/10/98; moved from sumit to salli
+-- and adapted.
++++: Stopwatch timers for process CPU time, including garbage collection. Precision
++++: depends on the operating system and can be as fine as one millisecond.
 Timer: with {
+	+++: Returns accumulated garbage-collection time in milliseconds over all start/stop
+	+++: cycles since creation or reset. If running, includes time since the last start
+	+++: without stopping or otherwise changing the timer.
 	gc: % -> Z;
-#if ALDOC
-\alpage{gc}
-\Signature{\%}{\altype{MachineInteger}}
-\Params{ {\em t} & \% & The timer to read\\ }
-\Descr{Reads the timer t without stopping it.}
-\Retval{Returns the total accumulated garbage collection time in
-milliseconds by all
-the start/stop cycles since t was created or last reset.
-If t is running, the garbage collection time since the last start is added in,
-and t is not stopped or affected.}
-\alseealso{\alexp{read}}
-#endif
+	+++: Returns accumulated CPU time in milliseconds over all start/stop cycles since
+	+++: creation or reset, including garbage collection. If running, includes time since
+	+++: the last start without stopping or otherwise changing the timer. Use gc to read the
+	+++: garbage-collection component.
+	+++:
+	+++: This example approximates $\sum_{i=1}^n 1/i$ for positive $n$ and returns
+	+++: computation time excluding the print operation.
+	+++:
+	+++: ~~~aldor
+	+++: timeHarmonic(n:MachineInteger):MachineInteger == {
+	+++:         import from MachineInteger, SingleFloat, Timer, Character, TextWriter;
+	+++:         t := timer();
+	+++:         m:SingleFloat := 1;
+	+++:         start! t;
+	+++:         for i in 2..n repeat m := m + 1 / (i::SingleFloat);
+	+++:         stop! t;
+	+++:         stdout << "H" << n << " = " << m << newline;
+	+++:         read t;
+	+++: }
+	+++: ~~~
 	read:   %  -> Z;
-#if ALDOC
-\alpage{read}
-\Usage{\name~t}
-\Signature{\%}{\altype{MachineInteger}}
-\Params{ {\em t} & \% & The timer to read\\ }
-\Descr{Reads the timer t without stopping it.}
-\Retval{Returns the total accumulated time in milliseconds by all
-the start/stop cycles since t was created or last reset.
-This times includes any eventual garbage collection time
-(see \alexp{gc} to extract this information).
-If t is running, the time since the last start is added in,
-and t is not stopped or affected.}
-\begin{asex}
-The following function takes a positive \altype{MachineInteger} $n$ as input,
-computes and prints a machine approximation of $\sum_{i=1}^n 1/i$,
-and returns the CPU time needed to compute it,
-but not the time needed to print it.
-\begin{ttyout}
-timeHarmonic(n:MachineInteger):MachineInteger == {
-        import from MachineInteger, SingleFloat, Timer, Character, TextWriter;
-        t := timer();
-        m:SingleFloat := 1;
-        start! t;
-        for i in 2..n repeat m := m + 1 / (i::SingleFloat);
-        stop! t;
-        stdout << "H" << n << " = " << m << newline;
-        read t;
-}
-\end{ttyout}
-\end{asex}
-\alseealso{\alexp{gc}, \alexp{start!}, \alexp{stop!}}
-#endif
+	+++: Resets accumulated times to zero, stops the timer if running, and returns it.
 	reset!: %  -> %;
-#if ALDOC
-\alpage{reset!}
-\Usage{\name~t}
-\Signature{\%}{\%}
-\Params{ {\em t} & \% & The timer to reset\\ }
-\Descr{Resets the timer t to 0 and stops it if it is running.}
-\Retval{Returns the timer t after it is reset.}
-#endif
+	+++: Starts or restarts the timer without clearing accumulated time. If already running,
+	+++: has no effect and returns $0$; otherwise returns the absolute start time.
 	start!: %  -> Z;
-#if ALDOC
-\alpage{start!}
-\Usage{\name~t}
-\Signature{\%}{\altype{MachineInteger}}
-\Params{ {\em t} & \% & The timer to start\\ }
-\Descr{Starts or restarts t, without resetting it to 0,
-It has no effect on t if it is already running.}
-\Retval{Returns 0 if t was already running, the absolute time at which
-the start/restart was done otherwise.}
-\alseealso{\alexp{read}, \alexp{stop!}}
-#endif
+	+++: Stops the timer without clearing accumulated time. Returns milliseconds elapsed
+	+++: since the last restart, or $0$ if it was not running.
 	stop!:  %  -> Z;
-#if ALDOC
-\alpage{stop!}
-\Usage{\name~t}
-\Signature{\%}{\altype{MachineInteger}}
-\Params{ {\em t} & \% & The timer to stop\\ }
-\Descr{Stops t without resetting it to 0.
-It has no effect on t if it is not running.}
-\Retval{Returns the elapsed time in milliseconds since the last time t
-was restarted, 0 if t was not running.}
-\alseealso{\alexp{read}, \alexp{start!}}
-#endif
+	+++: Creates a stopped timer with accumulated time zero.
 	timer:  () -> %;
-#if ALDOC
-\alpage{timer}
-\Usage{\name()}
-\Signature{()}{\%}
-\Descr{Creates a timer, set to 0 and stopped.}
-\Retval{Returns the timer that has been created.}
-\alseealso{\alexp{reset!}}
-#endif
 } == add {
         -- time     = total accumulated time since created or reset
         -- start    = absolute time of last start

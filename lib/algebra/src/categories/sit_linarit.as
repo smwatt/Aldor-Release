@@ -6,49 +6,22 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{LinearArithmeticType}
-\History{Manuel Bronstein}{14/2/2000}{created}
-\Usage{\this~R:Category}
-\Params{
-{\em R} & \altype{ExpressionType} & The coefficient domain\\
-        & \altype{AdditiveType} &\\
-}
-\Descr{\this~R is the category of arithmetic types containing linear
-combinations of their elements with coefficients in R.}
-\Remarks{Use \altype{Algebra} instead
-if R is always meant to be a \altype{Ring}.}
-\begin{exports}
-\category{\altype{ArithmeticType}}\\
-\category{\altype{ExpressionType}}\\
-\category{\altype{LinearCombinationType} R}\\
-\alalias{\this}{**}{$\land$}:
-& (\%, \altype{Integer}) $\to$ \% & exponentiation\\
-\alexp{coerce}: & R $\to$ \% & Natural embedding\\
-\end{exports}
-#endif
 
+-- Historical documentation: LinearArithmeticType: Manuel Bronstein; 14/2/2000; created.
++++: LinearArithmeticType R is the category of arithmetic types containing linear
++++: combinations of their elements with coefficients in R.
++++:
++++: Use Algebra instead if R is always meant to be a Ring.
++++:
++++: $R$ denotes the coefficient domain.
 define LinearArithmeticType(R:Join(AdditiveType, ExpressionType)): Category ==
 	Join(ArithmeticType, ExpressionType, LinearCombinationType R) with {
+		+++: Returns $x^n$ for the element $x$ and exponent $n$.
 		^: (%, Integer) -> %;
-#if ALDOC
-\alpage{**}
-\Usage{$x\land n$}
-\Signatures{$\land$: (\%,\altype{Integer}) $\to$ \%}
-\Params{
-{\em x} & \% & an element of the type\\
-{\em n} & \altype{Integer} & an exponent\\
-}
-\Retval{Returns $x$ to the power $n$.}
-#endif
+		+++: Returns $r \cdot 1$.
+		+++:
+		+++: $r$ denotes an element of the base type.
 		coerce: R -> %;
-#if ALDOC
-\alpage{coerce}
-\Usage{\name~r}
-\Signature{R}{\%}
-\Params{ {\em r} & R & An element of the base type\\ }
-\Retval{Returns $r \cdot 1$.}
-#endif
 
 	default {
 		coerce(r:R):% == r * 1;

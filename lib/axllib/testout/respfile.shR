@@ -7,11 +7,11 @@
 Exec: aldor -laxllib -K9 -vO empty.as
 == Non-empty response files
 Exec: aldor -laxllib -v triv1.as
-Exec: aldor -lm -laxllib -Grun -v triv1.as
+Exec: aldor -Clib=m -laxllib -Grun -v triv1.as
 == Multiple response files
-Exec: aldor -laxllib -v -lm -G run -D HiSteve -U HowdySam triv1.as
+Exec: aldor -laxllib -v -Clib=m -G run -D HiSteve -U HowdySam triv1.as
 == Nested response files
-Exec: aldor -laxllib -v -lm -Grun -D HiSteve -U HowdySam triv1.as
+Exec: aldor -laxllib -v -Clib=m -Grun -D HiSteve -U HowdySam triv1.as
 == "a" inside a bad argument does not imply a response file
 `-T' is not an option.  Type `aldor -help' for help.
 == ALDORARGS environment variable

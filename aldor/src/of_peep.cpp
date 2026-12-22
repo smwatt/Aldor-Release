@@ -36,6 +36,7 @@ local Foam peepIf               (Foam);
 local Foam peepSelect           (Foam);
 local Foam peepCCall            (Foam);
 local Foam peepEEnsure          (Foam);
+local Foam peepNonAssoc         (Foam);
 
 #ifdef PeepEnv
 local Foam peepEElt             (Foam);
@@ -54,11 +55,61 @@ local Foam      peepBinaryBCall (Foam);
 local Foam      peepNegate      (Foam);
 
 static Foam     peepProgram = 0;
+static bool                         peepBitsProgram = false;
+static const aldor::scalar::Target *peepControlTarget = nullptr;
+
+// Retain the old nontrapping logical/reflexive comparisons. Arithmetic and
+// conversions need the semantic folder's proofs, not the old algebra table.
+static bool
+peepSafeControlOperand(Foam f)
+{
+        using aldor::scalar::Operation;
+        int tag = foamTag(f);
+        if (tag == FOAM_Bool) {
+                bool value;
+                return foamBoolConstantValue(f, value);
+        }
+        if (foamIsScalarLiteralTag(tag) || tag == FOAM_Loc || tag == FOAM_Par ||
+            tag == FOAM_Glo || tag == FOAM_Lex || tag == FOAM_Const)
+                return true;
+        if (tag == FOAM_NonAssoc)
+                return peepSafeControlOperand(f->foamNonAssoc.expr);
+        if (tag != FOAM_BCall ||
+            aldor::scalar::usesFloatingPoint(f->foamBCall.op))
+                return false;
+        switch (aldor::scalar::operation(f->foamBCall.op)) {
+        case Operation::EQ:
+        case Operation::NE:
+        case Operation::LT:
+        case Operation::LE:
+        case Operation::GT:
+        case Operation::GE:
+        case Operation::IsZero:
+        case Operation::IsNeg:
+        case Operation::IsPos:
+                break;
+        case Operation::Not:
+        case Operation::And:
+        case Operation::Or:
+        case Operation::Zero:
+        case Operation::One:
+                if (foamBuiltinResultType(f) != FOAM_Bool)
+                        return false;
+                break;
+        default:
+                return false;
+        }
+        foamIter(f, arg, {
+                if (!peepSafeControlOperand(*arg))
+                        return false;
+        });
+        return true;
+}
 
 #define peepNoSideFx(foam)      (!foamHasSideEffect(foam))
 
 Foam
-peepUnit(Foam unit,bool foldfloats)
+peepUnit(Foam unit,bool foldfloats,const aldor::scalar::Target *controlTarget)
 {
         int     i;
         Foam    defs, def, rhs;
@@ -78,7 +129,7 @@ peepUnit(Foam unit,bool foldfloats)
                 rhs = def->foamDef.rhs;
 
                 if (foamTag(rhs) == FOAM_Prog)
-                        def->foamDef.rhs = peepProg(rhs,foldfloats);
+                        def->foamDef.rhs = peepProg(rhs,foldfloats,controlTarget);
         }
 
         assert(foamAudit(unit));
@@ -99,9 +150,18 @@ peepExpr(Foam expr, bool *changed)
         FoamTag tag = foamTag(expr);
         Foam    newExpr = expr;
 
-        foamIter(expr, arg, peepAux(arg));
+        // In the opt-in path, cfoldnew owns condition computation. Do not let
+        // old algebra manufacture a constant from a refused/unknown operand
+        // (notably strict floating x/x). B41.4 owns replacement algebra.
+        if (!peepControlTarget || (tag != FOAM_If && tag != FOAM_Select) ||
+            peepSafeControlOperand(tag == FOAM_If ? expr->foamIf.test
+                                                  : expr->foamSelect.op))
+                foamIter(expr, arg, peepAux(arg));
 
         switch (tag) {
+        case FOAM_NonAssoc:
+                newExpr = peepNonAssoc(expr);
+                break;
         case FOAM_BCall:
                 newExpr = peepBCall(expr);
                 break;
@@ -176,6 +236,10 @@ peepAux(Foam *arg)
 local Foam
 peepBCall(Foam bcall)
 {
+        // These identities belong only to the historical builtin inventory.
+        if (bcall->foamBCall.op < FOAM_BVAL_START ||
+            bcall->foamBCall.op >= FOAM_BVAL_LIMIT)
+                return bcall;
         FoamBValTag     tag = (FoamBValTag) bcall->foamBCall.op;
         Foam            *argv = bcall->foamBCall.argv;
         Foam            foam = bcall;
@@ -246,28 +310,80 @@ peepBCall(Foam bcall)
         return foam;
 }
 
+// A value reference or opaque call is atomic only until a later pass
+// substitutes/inlines its producer. Keep that barrier, so the replacement
+// remains below it. Literals cannot expose a compound computation later.
+local Foam
+peepNonAssoc(Foam foam)
+{
+        Foam child = foamArgv(foam)[0].code;
+        if (foamTag(child) == FOAM_NonAssoc)
+                return child;
+        /* Casts of concrete literals cannot acquire an arithmetic producer
+         * through later substitution either. Keep the casts themselves, but
+         * do not let their grouping prevent historical constant propagation
+         * and immediate-export recognition. References and computations
+         * still retain their boundary. */
+        Foam literal = child;
+        while (foamTag(literal) == FOAM_Cast)
+                literal = literal->foamCast.expr;
+        switch (foamTag(literal)) {
+        case FOAM_Nil:
+        case FOAM_Char:
+        case FOAM_Bool:
+        case FOAM_Byte:
+        case FOAM_HInt:
+        case FOAM_SInt:
+        case FOAM_SFlo:
+        case FOAM_DFlo:
+        case FOAM_Word:
+        case FOAM_BInt:
+        case FOAM_Int8:
+        case FOAM_Int16:
+        case FOAM_Int32:
+        case FOAM_Int64:
+        case FOAM_Int128:
+        case FOAM_Bits1:
+        case FOAM_Bits2:
+        case FOAM_Bits4:
+        case FOAM_Bits8:
+        case FOAM_Bits16:
+        case FOAM_Bits32:
+        case FOAM_Bits64:
+        case FOAM_Bits128:
+                return child;
+        default:
+                return foam;
+        }
+}
+
 local Foam
 peepCast(Foam cast)
 {
+        /* Width changes and bitcasts are observable; retain their composition. */
+        if (peepBitsProgram) return cast;
         FoamTag castTag = (FoamTag) cast->foamCast.type;
         Foam expr = cast->foamCast.expr;
-        Foam foam = cast;
-
-        if (peepHasTag(FOAM_Cast, expr)) {
-                while (peepHasTag(FOAM_Cast, expr)) {
-                        expr = expr->foamCast.expr;
-                }
-                foam = foamNewCast(castTag, expr);
-        }
-
+        /* Keep intermediate representation conversions, including the opaque
+         * Gar Word transport. Equal producer/outer tags alone are insufficient. */
         if (peepFoamExprType(expr) == castTag)
                 return expr;
-        return foam;
+        return cast;
 }
 
 local Foam 
 peepIf(Foam foam)
 {
+        if (peepControlTarget) {
+                bool value;
+                if (!aldor::scalar::conditionValue(foam->foamIf.test, value))
+                        return foam;
+                Foam result =
+                        value ? foamNewGoto(foam->foamIf.label) : foamNewNOp();
+                foamPos(result) = foamPos(foam);
+                foamFree(foam->foamIf.test);
+                return result;
+        }
         if (peepIsTheBool(true, foam->foamIf.test))
                 return foamNewGoto(foam->foamIf.label);
         if (peepIsTheBool(false, foam->foamIf.test))
@@ -278,8 +394,21 @@ peepIf(Foam foam)
 local Foam 
 peepSelect(Foam foam)
 {
+        if (peepControlTarget) {
+                unsigned index;
+                if (!aldor::scalar::selectIndex(foam->foamSelect.op,
+                                                foamArgc(foam) - 1, index,
+                                                *peepControlTarget))
+                        return foam;
+                Foam result = foamNewGoto(foam->foamSelect.argv[index]);
+                foamPos(result) = foamPos(foam);
+                foamFree(foam->foamSelect.op);
+                return result;
+        }
         if (foamTag(foam->foamSelect.op) == FOAM_SInt) {
-                int idx = foam->foamSelect.op->foamSInt.SIntData;
+                // Check before host-int narrowing or destination-vector access.
+                AInt idx = foam->foamSelect.op->foamSInt.SIntData;
+                if (idx < 0 || idx >= foamArgc(foam)-1) return foam;
                 return foamNewGoto(foam->foamSelect.argv[idx]);
         }
         return foam;
@@ -355,8 +484,11 @@ peepFoamExprType(Foam foam)
 {
         FoamTag tag = foamTag(foam);
 
-        if (tag<FOAM_DATA_LIMIT) 
+        if(tag==FOAM_NonAssoc)
+                return peepFoamExprType(foamArgv(foam)[0].code);
+        if (foamIsScalarLiteralTag(tag))
                 return tag;
+        if (foamIsNewBuiltin(foam)) return foamBuiltinResultType(foam);
         
         switch (foamTag(foam)) {
           case FOAM_AElt:
@@ -364,6 +496,8 @@ peepFoamExprType(Foam foam)
           case FOAM_PCall:
                 return (FoamTag) foam->foamPCall.type;
           case FOAM_BCall:
+              if (foam->foamBCall.op < FOAM_BVAL_START ||
+                  foam->foamBCall.op >= FOAM_BVAL_LIMIT) return FOAM_NOp;
               return (FoamTag) foamBValInfo(foam->foamBCall.op).retType;
           case FOAM_CCall:
               return (FoamTag) foam->foamCCall.type;
@@ -692,7 +826,7 @@ static FoamBVals foamBValOpInfoTableSlow[] = {
 
 local Foam      peepMakeUnaryOp         (BValOp, FoamTag, Foam);
 local Foam      peepMakeBinaryOp        (BValOp, FoamTag, Foam, Foam);
-local FoamBValInfo      peepFindOpInfo  (FoamBValTag);
+local FoamBValInfo      peepFindOpInfo  (AInt);
 local FoamBValTag       peepFindFoamOp  (BValOp, FoamTag);
 local Foam      peepAdditiveOp          (FoamTag, BValOp, Foam, Foam);
 local Foam      peepTimesOp             (FoamTag, BValOp, Foam, Foam);
@@ -753,7 +887,7 @@ peepBinaryBCall(Foam bcall)
         Foam            l = bcall->foamBCall.argv[0];
         Foam            r = bcall->foamBCall.argv[1];
         Foam            arg = NULL, new_;
-        FoamBValTag     op = (FoamBValTag) bcall->foamBCall.op;
+        AInt           op = bcall->foamBCall.op;
         FoamTag         type;
         FoamBValInfo    bopInfo = peepFindOpInfo(op);
         BValOp          bop, newOp = OpNone;
@@ -811,14 +945,14 @@ local Foam
 peepUnaryBCall(Foam bcall)
 {
         Foam            arg = bcall->foamBCall.argv[0];
-        FoamBValTag     op  = (FoamBValTag) bcall->foamBCall.op;
+        AInt           op  = bcall->foamBCall.op;
         FoamBValInfo    bopInfo, inInfo;
 
         if (foamTag(arg) != FOAM_BCall) 
                 return bcall;
         
         bopInfo = peepFindOpInfo(op);
-        inInfo = peepFindOpInfo((FoamBValTag) arg->foamBCall.op);
+        inInfo = peepFindOpInfo(arg->foamBCall.op);
 
         if (bopInfo == NULL || inInfo == NULL)
                 return bcall;
@@ -836,14 +970,14 @@ peepNegate(Foam foam)
 {
         Foam        arg = foam->foamBCall.argv[0];
         Foam        new_ = foam;
-        FoamBValTag op;
+        AInt        op;
         int         argc;
         FoamBValInfo    bopInfo;
 
         if (foamTag(arg) != FOAM_BCall)
                 return foam;
 
-        op   = (FoamBValTag) arg->foamBCall.op;
+        op   = arg->foamBCall.op;
         argc =  foamBCallArgc(arg);
         bopInfo = peepFindOpInfo(op);
 
@@ -934,8 +1068,10 @@ peepMakeBinaryOp(BValOp op, FoamTag type, Foam arg0, Foam arg1)
 }
 
 local FoamBValInfo
-peepFindOpInfo(FoamBValTag op)
+peepFindOpInfo(AInt op)
 {
+        // Historical identity table; full nonlegacy selectors have no entries.
+        if (op < FOAM_BVAL_START || op >= FOAM_BVAL_LIMIT) return NULL;
         FoamBValInfo info = peepBValTbl;
 
         while (info->foamOp != FOAM_BVAL_LIMIT) {
@@ -1033,7 +1169,7 @@ peepPositive(Foam expr)
 
         switch (foamTag(expr)) {
         case FOAM_BCall:
-                info = peepFindOpInfo((FoamBValTag) expr->foamBCall.op);
+                info = peepFindOpInfo(expr->foamBCall.op);
                 if (info && info->peepOp == OpNeg) {
                         new_ =  expr->foamBCall.argv[0];
                 }
@@ -1054,11 +1190,17 @@ peepPositive(Foam expr)
 }
 
 Foam
-peepProg(Foam prog,bool foldfloats)
+peepProg(Foam prog,bool foldfloats,const aldor::scalar::Target *controlTarget)
 {       
         int     i;
         bool    changed = false;
         Foam    body = prog->foamProg.body;
+        // Retyping also invokes peepProg directly. Preserve the opt-in safety
+        // boundary there without inventing target widths; the unit scheduler
+        // supplies explicit facts for width-dependent controls.
+        aldor::scalar::Target unknownTarget{};
+        if (!controlTarget && optIsNewConstantFolderWanted())
+                controlTarget = &unknownTarget;
 
         if (foldfloats) peepBValTbl = &foamBValOpInfoTableFast[0];
         else peepBValTbl = &foamBValOpInfoTableSlow[0];
@@ -1067,6 +1209,8 @@ peepProg(Foam prog,bool foldfloats)
         optResetPeepPending(prog);
         
         peepProgram = prog;
+        peepBitsProgram = foamNeedsScalarAwarePasses(prog);
+        peepControlTarget = controlTarget;
 
         assert(foamTag(prog) == FOAM_Prog);
         assert(foamTag(body) == FOAM_Seq);
@@ -1078,6 +1222,7 @@ peepProg(Foam prog,bool foldfloats)
         if (changed)
                 optSetJFlowPending(prog);
 
+        peepControlTarget = nullptr;
         return prog;
 }
 

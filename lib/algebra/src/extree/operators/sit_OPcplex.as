@@ -7,15 +7,6 @@
 #include "algebra"
 #include "algebrauid"
 
-#if ALDOC
-\thistype{ExpressionTreeComplex}
-\History{Manuel Bronstein}{21/11/94}{created}
-\Usage{import from \this}
-\Descr{\this~is the complex operator for expression trees.}
-\begin{exports}
-\category{\altype{ExpressionTreeOperator}}\\
-\end{exports}
-#endif
 
 macro {
 	Z	== MachineInteger;
@@ -23,6 +14,8 @@ macro {
 	TREE 	== ExpressionTree;
 }
 
+-- Historical documentation: ExpressionTreeComplex: Manuel Bronstein; 21/11/94; created.
++++: ExpressionTreeComplex is the complex operator for expression trees.
 ExpressionTreeComplex:ExpressionTreeOperator == add {
 	import from String, TREE, ExpressionTreeOperatorTools;
 

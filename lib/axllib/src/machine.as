@@ -850,3 +850,13 @@ Machine: with {
 }
 
 
+
+-- B41.6: extend the legacy interface without changing its original export
+-- signature. Existing clients still resolve the original Machine global.
+extend Machine: with {
+        Bits1: Type;
+        Nat64: Type;
+} == add {
+        Bits1: Type == add;
+        Nat64: Type == add;
+}

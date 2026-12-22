@@ -17,9 +17,16 @@
 # include "comsg.h"
 
 struct SrcPosRawAccess {
-        static ULong bits(SrcPos p) noexcept { return p.bits_; }
-        static SrcPos make(ULong bits) noexcept
-                { return SrcPos(bits, SrcPos::RawTag{}); }
+        static ULong
+        bits(SrcPos p) noexcept
+        {
+                return p.bits_;
+        }
+        static SrcPos
+        make(ULong bits) noexcept
+        {
+                return SrcPos(bits, SrcPos::RawTag{});
+        }
 };
 
 #define SPOS_RAW(p)      SrcPosRawAccess::bits(p)
@@ -109,42 +116,42 @@ SrcPos::offset(int c) const noexcept
 bool
 SrcPos::equals(SrcPos q) const noexcept
 {
-    ULong p = SPOS_RAW(*this);
-    return ((p >> SPOS_CNO_SHIFT) == (SPOS_RAW(q) >> SPOS_CNO_SHIFT));
+        ULong p = SPOS_RAW(*this);
+        return ((p >> SPOS_CNO_SHIFT) == (SPOS_RAW(q) >> SPOS_CNO_SHIFT));
 }
 
 SrcPos
 SrcPos::min(SrcPos q) const noexcept
 {
-    ULong P, Q;
+        ULong P, Q;
 
-    P = SPOS_RAW(*this) >> SPOS_CNO_SHIFT;
-    Q = SPOS_RAW(q) >> SPOS_CNO_SHIFT;
+        P = SPOS_RAW(*this) >> SPOS_CNO_SHIFT;
+        Q = SPOS_RAW(q) >> SPOS_CNO_SHIFT;
 
-    return (P < Q) ? *this : q;
+        return (P < Q) ? *this : q;
 }
 
 SrcPos
 SrcPos::max(SrcPos q) const noexcept
 {
-    ULong P, Q;
+        ULong P, Q;
 
-    P = SPOS_RAW(*this) >> SPOS_CNO_SHIFT;
-    Q = SPOS_RAW(q) >> SPOS_CNO_SHIFT;
+        P = SPOS_RAW(*this) >> SPOS_CNO_SHIFT;
+        Q = SPOS_RAW(q) >> SPOS_CNO_SHIFT;
 
-    return (P > Q) ? *this : q;
+        return (P > Q) ? *this : q;
 }
 
 bool
 SrcPos::isMacroExpanded() const noexcept
 {
-    return (SPOS_RAW(*this) & SPOS_MAC_MASK) >> SPOS_MAC_SHIFT;
+        return (SPOS_RAW(*this) & SPOS_MAC_MASK) >> SPOS_MAC_SHIFT;
 }
 
 SrcPos
 SrcPos::macroExpanded() const noexcept
 {
-    return SPOS_FROM_RAW(SPOS_RAW(*this) | (1UL << SPOS_MAC_SHIFT));
+        return SPOS_FROM_RAW(SPOS_RAW(*this) | (1UL << SPOS_MAC_SHIFT));
 }
 
 int

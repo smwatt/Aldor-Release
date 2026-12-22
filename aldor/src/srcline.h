@@ -22,19 +22,32 @@
 # include <type_traits>
 
 class SrcLine {
-public:
+      public:
         SrcLine() = default;
-        constexpr SrcLine(std::nullptr_t) noexcept : rep_(nullptr) {}
+        constexpr SrcLine(std::nullptr_t) noexcept : rep_(nullptr)
+        {
+        }
 
         static SrcLine create(SrcPos, int indent, MutString text);
         static SrcLine createSysCmd(SrcPos, int indent, MutString text,
                                     bool isHandled);
-        static SrcLine fromPointer(void * p) noexcept
-                { return SrcLine(reinterpret_cast<Rep *>(p)); }
+        static SrcLine
+        fromPointer(void *p) noexcept
+        {
+                return SrcLine(reinterpret_cast<Rep *>(p));
+        }
         static const SrcLine nil;
 
-        bool      isNull() const noexcept { return rep_ == nullptr; }
-        explicit  operator bool() const noexcept { return !isNull(); }
+        bool
+        isNull() const noexcept
+        {
+                return rep_ == nullptr;
+        }
+        explicit
+        operator bool() const noexcept
+        {
+                return !isNull();
+        }
 
         SrcPos    position() const noexcept;
         int       indentation() const noexcept;
@@ -43,24 +56,38 @@ public:
         bool      isEndifLine() const noexcept;
         MutString text() const noexcept;
 
-        void      setSysCmdHandled(bool) noexcept;
-        void      setEndifLine(bool value = true) noexcept;
+        void setSysCmdHandled(bool) noexcept;
+        void setEndifLine(bool value = true) noexcept;
 
-        void      free();
-        int       print(FILE *) const;
+        void free();
+        int  print(FILE *) const;
 
-        friend bool operator==(SrcLine a, SrcLine b) noexcept
-                { return a.rep_ == b.rep_; }
-        friend bool operator!=(SrcLine a, SrcLine b) noexcept
-                { return !(a == b); }
-        friend bool operator==(SrcLine a, std::nullptr_t) noexcept
-                { return a.isNull(); }
-        friend bool operator!=(SrcLine a, std::nullptr_t) noexcept
-                { return !a.isNull(); }
+        friend bool
+        operator==(SrcLine a, SrcLine b) noexcept
+        {
+                return a.rep_ == b.rep_;
+        }
+        friend bool
+        operator!=(SrcLine a, SrcLine b) noexcept
+        {
+                return !(a == b);
+        }
+        friend bool
+        operator==(SrcLine a, std::nullptr_t) noexcept
+        {
+                return a.isNull();
+        }
+        friend bool
+        operator!=(SrcLine a, std::nullptr_t) noexcept
+        {
+                return !a.isNull();
+        }
 
-private:
+      private:
         struct Rep;
-        explicit constexpr SrcLine(Rep *rep) noexcept : rep_(rep) {}
+        explicit constexpr SrcLine(Rep *rep) noexcept : rep_(rep)
+        {
+        }
         Rep *rep_;
 };
 

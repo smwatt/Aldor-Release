@@ -1,0 +1,25 @@
+; Multiple-result scalar return with two stateful operand calls.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl Bits128 "answer" -1 4 0 Foam) (GDecl SInt "effects" -1 4 0 Foam))
+ (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "producer" -1 4) (Decl Prog "divide" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+ (DDecl Multis (Decl Bits128 "q" -1 4) (Decl Bits128 "r" -1 4)))
+ (DDef
+ (Def (Const 0) (Prog 0 5 NOp 0 8192 0 0 0 (DDecl Params)
+ (DDecl Locals (Decl Clos "producer" -1 4) (Decl Bits128 "q" -1 4) (Decl Bits128 "r" -1 4))
+ (DFluid) (DEnv 4) (Seq
+ (Set (Loc 0) (Clos (Env 0) (Const 1)))
+ (Set (Glo 1) (ScalarOp Int128_Add (CCall Bits128 (Loc 0) (Bits128 19 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)) (OCall Bits128 (Const 1) (Env 0) (Bits128 21 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0))))
+ (If (Cast Bool (BitsOp Bits1 4 (Glo 1) (Bits128 42 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0))) 0) (BCall Halt (SInt 104)) (Label 0)
+ (If (BCall SIntEQ (Glo 2) (SInt 2)) 1) (BCall Halt (SInt 104)) (Label 1)
+ (Set (Values (Loc 1) (Loc 2)) (MFmt 5 (OCall NOp (Const 2) (Env 0) (Glo 1))))
+ (If (Cast Bool (BitsOp Bits1 4 (Loc 1) (Bits128 8 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0))) 2) (BCall Halt (SInt 104)) (Label 2)
+ (If (Cast Bool (BitsOp Bits1 4 (Loc 2) (Bits128 3 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0))) 3) (BCall Halt (SInt 104)) (Label 3)
+ (If (BCall SIntEQ (Glo 2) (SInt 4)) 4) (BCall Halt (SInt 104)) (Label 4)
+ (Return (Values)))))
+ (Def (Const 1) (Prog 0 0 Bits128 0 0 0 0 0 (DDecl Params (Decl Bits128 "x" -1 4)) (DDecl Locals) (DFluid) (DEnv 4)
+ (Seq (Set (Glo 2) (BCall SIntPlus (Glo 2) (SInt 1))) (Return (ScalarOp Int128_Add (Par 0) (Bits128 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0))))))
+ (Def (Const 2) (Prog 0 0 NOp 5 0 0 0 0 (DDecl Params (Decl Bits128 "x" -1 4)) (DDecl Locals) (DFluid) (DEnv 4)
+ (Seq (Return (ScalarOp Nat128_Div (OCall Bits128 (Const 1) (Env 0) (Par 0)) (OCall Bits128 (Const 1) (Env 0) (Bits128 4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)))))))
+ (Def (Glo 0) (Clos (Env 0) (Const 0)))
+ (Def (Glo 1) (Bits128 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)) (Def (Glo 2) (SInt 0))))

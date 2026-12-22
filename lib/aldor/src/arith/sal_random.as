@@ -17,129 +17,45 @@ extend MachineInteger: with {} == add {
 	random(n:Z):% == random();
 }
 
-#if ALDOC
-\thistype{RandomNumberGenerator}
-\History{Manuel Bronstein}{15/10/98}{moved from sumit to salli and adapted}
-\History{Manuel Bronstein}{9/02/2000}{added 32-bit generators}
-\Usage{import from \this}
-\Descr{\this~provides independent pseudo-random number generators.}
-\begin{exports}
-\alexp{apply}: & \% $\to$ Z & generate a random number\\
-\alexp{generator}: & \% $\to$ \altype{Generator} Z & generate random numbers\\
-\alexp{max}: & \% $\to$ Z & largest number that can be generated\\
-\alexp{min}: & \% $\to$ Z & smallest number that can be generated\\
-\alexp{numberOfGenerators}: & Z & number of predefined generators\\
-\alexp{randomGenerator}: & () $\to$ \% & get a generator\\
-\alexp{randomGenerator}: & Z $\to$ \% & get a generator\\
-\alexp{randomGenerator}: & (Z, Z) $\to$ \% & get a bounded generator\\
-\alexp{randomGenerator}: & (Z, Z, Z) $\to$ \% & get a bounded generator\\
-\alexp{randomInteger}: & () $\to$ Z & generate a random number\\
-\alexp{seed}: & (\%, Z) $\to$ Z & set the seed\\
-\end{exports}
-\begin{aswhere}
-Z &==& \altype{MachineInteger}\\
-\end{aswhere}
-#endif
 
+-- Historical documentation: RandomNumberGenerator: Manuel Bronstein; 15/10/98; moved from
+-- sumit to salli and adapted.
+-- Historical documentation: RandomNumberGenerator: Manuel Bronstein; 9/02/2000; added
+-- 32-bit generators.
++++: Independent pseudo-random number generators.
 RandomNumberGenerator: with {
+	+++: Produces the next pseudo-random integer from the generator.
 	apply: % -> Z;
-#if ALDOC
-\alpage{apply}
-\Usage{ \name~r\\ r() }
-\Signature{\%}{\altype{MachineInteger}}
-\Params{ {\em r} & \% & a pseudo-random number generator\\ }
-\Retval{Returns a pseudo-random integer.}
-#endif
+	+++: Iterates indefinitely over pseudo-random integers. The following example counts
+	+++: attempts until a multiple of $10$ is generated.
+	+++:
+	+++: ~~~aldor
+	+++: multiple10():MachineInteger == {
+	+++:     r := randomGenerator();
+	+++:     for n in r for tries in 1.. repeat {
+	+++: 		zero?(n rem 10) => return tries;
+	+++:     }
+	+++:     never;
+	+++: }
+	+++: ~~~
 	generator: % -> Generator Z;
-#if ALDOC
-\alpage{generator}
-\Usage{ for n in r repeat \{ \dots \}\\ for n in \name~r repeat \{ \dots \} }
-\Signature{\%}{\altype{Generator} \altype{MachineInteger}}
-\Params{ {\em r} & \% & a pseudo-random number generator\\ }
-\Descr{This functions allows a for-loop that generates infinitely many
-pseudo-random numbers.}
-\begin{asex}
-The following code computes the number of tries it takes for
-a random generator to generate a multiple of 10:
-\begin{ttyout}
-multiple10():MachineInteger == {
-    r := randomGenerator();
-    for n in r for tries in 1.. repeat {
-		zero?(n rem 10) => return tries;
-    }
-    never;
-}
-\end{ttyout}
-\end{asex}
-#endif
+	+++: Returns the largest integer this generator can produce.
 	max: % -> Z;
+	+++: Returns the smallest integer this generator can produce.
 	min: % -> Z;
-#if ALDOC
-\alpage{max,min}
-\altarget{max}
-\altarget{min}
-\Usage{max~r\\min~r}
-\Signature{\%}{\altype{MachineInteger}}
-\Params{ {\em r} & \% & a pseudo-random number generator\\ }
-\Retval{max(r) and min(r) return respectively the largest and smallest
-random integers that r can generate.}
-#endif
+	+++: The number of independent predefined generators.
 	numberOfGenerators: Z;
-#if ALDOC
-\alpage{numberOfGenerators}
-\Usage{\name}
-\alconstant{\altype{MachineInteger}}
-\Retval{Returns the number of independent generators provided.}
-#endif
+	+++: Returns predefined generator $n$, allowing independent random-number sources.
 	randomGenerator: (n:Z == 0) -> %;
+	+++: Returns predefined generator $n$, scaled to generate integers between the two
+	+++: bounds inclusively.
 	randomGenerator: (Z, Z, n:Z == 0) -> %;
-#if ALDOC
-\alpage{randomGenerator}
-\Usage{ \name()\\ \name~n\\ \name(a, b)\\ \name(a, b, n) }
-\Signatures{
-\name: () $\to$ \%\\
-\name: \altype{MachineInteger} $\to$ \%\\
-\name: (\altype{MachineInteger}, \altype{MachineInteger}) $\to$ \%\\
-\name:
-(\altype{MachineInteger}, \altype{MachineInteger}, \altype{MachineInteger})
-$\to$ \%\\
-}
-\Params{
-{\em a, b} & \altype{MachineInteger} & bounds for the generator\\
-{\em n} & \altype{MachineInteger} & identifier for the generator (optional)\\
-}
-\Retval{
-\name() returns a pseudo-random generator, while
-\name(a, b) returns a pseudo-random number generator that
-generates numbers between a and b inclusive.
-If the optional argument n is given, then the $\sth{n}$ independent
-generator is returned, which allows for several independent sources
-of random numbers.}
-\alseealso{\alexp{numberOfGenerators}}
-#endif
+	+++: Produces a pseudo-random integer.
 	randomInteger: () -> Z;
-#if ALDOC
-\alpage{randomInteger}
-\Usage{\name()}
-\Signature{()}{\altype{MachineInteger}}
-\Retval{Returns a pseudo-random integer.}
-#endif
+	+++: Sets the seed to $s$ and returns it. A nonzero seed permits a reproducible
+	+++: sequence. An unseeded generator initializes itself from the system clock when first
+	+++: used; seed $0$ instead produces an infinite sequence of zeros.
 	seed: (%, Z) -> Z;
-#if ALDOC
-\alpage{seed}
-\Usage{\name(r, s)}
-\Signature{(\%, \altype{MachineInteger})}{\%}
-\Params{
-{\em r} & \% & a pseudo-random number generator\\
-{\em s} & \altype{MachineInteger} & a nonzero seed\\
-}
-\Descr{Sets the seed of r to s and returns s. This is useful when a
-reproducible pseudo-random sequence is desired. If an unseeded
-generator is called, then it seeds itself from the system clock
-the first time it is used, so the sequence is not reproducible. Note that
-setting the seed to 0 causes the generator to generate an infinite sequence
-of 0.}
-#endif
 } == add {
 	Rep == Record(modulus:Z, multiplier:Z, last:Z, min:Z, sz:Z);
 

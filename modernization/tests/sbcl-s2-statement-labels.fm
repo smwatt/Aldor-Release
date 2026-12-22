@@ -1,0 +1,26 @@
+; Only FOAM_Label is a control-flow tag. Atomic statements are executable forms.
+; Nil remains a value in assignments, call arguments, and return positions.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam))
+ (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "nilIdentity" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0) (Prog 0 5 NOp 0 8192 0 0 0
+   (DDecl Params) (DDecl Locals (Decl Ptr "nilValue" -1 4) (Decl SInt "counter" -1 4))
+   (DFluid) (DEnv 4)
+   (Seq
+    (Set (Loc 0) (Nil)) (Set (Loc 1) (SInt 0))
+    (NOp) (NOp) (Nil) (PopEnv)
+    (Seq (Label 4) (Nil) (NOp))
+    (Label 0)
+    (If (BCall SIntLT (Loc 1) (SInt 42)) 1) (Goto 2)
+    (Label 1) (NOp) (Nil)
+    (Set (Loc 1) (BCall SIntPlus (Loc 1) (SInt 1))) (Goto 0)
+    (Label 2)
+    (Set (Loc 0) (OCall Ptr (Const 1) (Env 0) (Loc 0)))
+    (If (BCall PtrIsNil (Loc 0)) 3) (BCall Halt (SInt 581))
+    (Label 3) (Set (Glo 1) (Loc 1)) (Return (Values)))))
+  (Def (Const 1) (Prog 0 1 Ptr 4 0 0 0 0
+   (DDecl Params (Decl Ptr "value" -1 4)) (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq (NOp) (Nil) (Label 0) (Return (Par 0)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0))) (Def (Glo 1) (SInt 0))))

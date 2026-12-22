@@ -15,6 +15,13 @@
 
 # include "axlphase.h"
 # include "gf_util.h"
+# include "foamop.h"
+# include "bigint.h"
+# include <limits.h>
+#define FOAM_BOX_NO_LEGACY_TYPE_ALIAS 1
+#include "foam_box.h"
+#undef FOAM_BOX_NO_LEGACY_TYPE_ALIAS
+#include "optfoam.h"
 
 /*
  * The following naming conventions are used in this file:
@@ -38,13 +45,15 @@
  */
 static Foam      glvDGlo;                        /* Unit globals */
 static Foam      glvDConst;                      /* Unit constants */
+static Foam      glvDFluid;                      /* Unit fluid identities */
 static Foam      glvDFmt;                        /* Unit formats */
+static Foam      glvUnitDefs;                    /* Unit definitions */
 static Foam      glvDPar;                        /* Unit/Prog parameters */
 static Foam      glvDLoc;                        /* Unit/Prog locals */
 static Foam      glvLexFormats;                  /* Prog lex format stack */
 static Foam      glvProg;                        /* Prog being translated */
 static int       glvIsLeaf;                      /* Prog is a leaf proc */
-static int       glvHasGoto;                     /* true iff prog has goto */
+static int       glvHasGoto;                     /* body needs a TAGBODY */
 static int       glvLabelNum;                    /* temp label number */
 static SExpr     glvFunName;                     /* name of function */
 static MutString    glvFileName;                    /* name of .as file */
@@ -71,6 +80,14 @@ local  SExpr     gliPCall               (Foam);
 local  SExpr     gliArr                 (Foam);
 local  SExpr     gliANew                (Foam);
 local  SExpr     gliRNew                (Foam);
+local  SExpr     gliRRNew               (Foam);
+local  SExpr     gliRRElt               (Foam);
+local  SExpr     gliTRNew               (Foam);
+local  SExpr     gliIRElt               (Foam);
+local  SExpr     gliTRElt               (Foam);
+local  SExpr     gliTRSet               (Foam, Foam);
+local  SExpr     gliRRFmt               (Foam);
+local  int       gliRawTypeCode         (FoamBValTag);
 local  SExpr     gliRElt                (Foam);
 local  SExpr     gliAElt                (Foam);
 local  SExpr     gliEElt                (Foam);
@@ -78,6 +95,9 @@ local  SExpr     gliSelect              (Foam);
 
 local  SExpr     gliExpr                (Foam);
 local  SExpr     gliSet                 (Foam);
+local  SExpr     gliAssign              (Foam, Foam);
+local  SExpr     gliCatch               (Foam, int);
+local  SExpr     gl0FluidId             (int);
 local  SExpr     gl0SetForm             (SExpr, SExpr);
 local  SExpr     gliId                  (Foam);
 local  SExpr     gliIf                  (Foam);
@@ -99,6 +119,7 @@ local  SExpr     gl0IdPlainName         (Foam);
 local  SExpr     gl0Id                  (FoamTag t, int, MutString);
 local  SExpr     gl0OpenCall            (Foam);
 local  SExpr     gl0MakeDDecl           (int);
+local  bool      gl0IsLexFormat         (int);
 local  SExpr     gl0FieldName           (MutString, int);
 local  SExpr     gl0StructName          (int);
 local  SExpr     gl0MakeKeyword         (String);
@@ -145,10 +166,11 @@ local  void      gl0UseEnv              (Foam);
 #define GL_ClosFun      lispId("ClosFun")
 #define GL_ClosEnv      lispId("ClosEnv")
 #define GL_DDecl        lispId("DDecl")
+#define GL_RecDDecl     lispId(glTypedRecords ? "TypedRecDDecl" : "RecDDecl")
 #define GL_Env          lispId("Env")
 #define GL_Lex          lispId("Lex")
-#define GL_RElt         lispId("RElt")
-#define GL_RNew         lispId("RNew")
+#define GL_RElt         lispId(glTypedRecords ? "TypedRElt" : "RElt")
+#define GL_RNew         lispId(glTypedRecords ? "TypedRNew" : "RNew")
 #define GL_EElt         lispId("EElt")
 #define GL_AElt         lispId("AElt")
 #define GL_ANew         lispId("ANew")
@@ -173,7 +195,7 @@ local  void      gl0UseEnv              (Foam);
 #define GL_MakeLit      lispId("MakeLit")
 #define GL_SetLex       lispId("SetLex")
 #define GL_SetAElt      lispId("SetAElt")
-#define GL_SetRElt      lispId("SetRElt")
+#define GL_SetRElt      lispId(glTypedRecords ? "TypedSetRElt" : "SetRElt")
 #define GL_SetEElt      lispId("SetEElt")
 
 #define GL_FileExports   lispId("FILE-EXPORTS")
@@ -219,7 +241,7 @@ local  void      gl0UseEnv              (Foam);
 #define GL_Nil          lispId("NIL")
 #define GL_Or           lispId("OR")
 #define GL_Proclaim     lispId("PROCLAIM")
-#define GL_Progn        lispId("PROGN")
+#define GL_Progn        lispId(langOpt == GLLANG_SCHEME ? "BEGIN" : "PROGN")
 #define GL_Quote        lispId("QUOTE")
 #define GL_Return       lispId("RETURN")
 #define GL_ReturnFrom   lispId("RETURN-FROM")
@@ -241,9 +263,11 @@ local  void      gl0UseEnv              (Foam);
 #define SOPT_SCHEME     "scheme"
 #define SOPT_FTYPE      "ftype="
 #define SOPT_CASE       "mixedcase"
+#define SOPT_RECORDS    "records="
 
 enum gllangOpt { GLLANG_COMMON, GLLANG_SCHEME };
 static enum gllangOpt langOpt = GLLANG_COMMON; /* by default */
+static bool glTypedRecords = false; /* Build 42 structural policy stays default. */
 
 ULong   glWriteMode     = 0;
 static int glimixedCase;
@@ -256,6 +280,14 @@ genLispOption(MutString opt)
         if      (strEqual(opt, SOPT_COMMON)) langOpt = GLLANG_COMMON;
         else if (strEqual(opt, SOPT_SCHEME)) langOpt = GLLANG_SCHEME;
         else if (strEqual(opt, SOPT_CASE))   glimixedCase = true;
+        else if ((s = strIsPrefix(SOPT_RECORDS, opt)) != 0) {
+                if (strEqual(s, "typed"))
+                        glTypedRecords = true;
+                else if (strEqual(s, "structural"))
+                        glTypedRecords = false;
+                else
+                        return -1;
+        }
         else if ((s = strIsPrefix(SOPT_FTYPE, opt))!=0)   sxiLispFileType = s;
         else return -1;
 
@@ -269,8 +301,10 @@ genLispOption(MutString opt)
 SExpr
 genLisp(Foam foam)
 {
+        foamRejectInternalExecution(foam);
+        foamRejectBuiltinExecution(foam,langOpt==GLLANG_COMMON ? "CommonLisp" : "Scheme");
         glWriteMode  = glimixedCase ? SXRW_MixedCase : SXRW_FoldCase;
-        glWriteMode |= (langOpt == GLLANG_COMMON) ? SXRW_Packages : 0;
+        glWriteMode |= (langOpt == GLLANG_COMMON) ? SXRW_Packages : SXRW_Guile;
         return gliUnit(foam);
 }
 
@@ -288,6 +322,7 @@ gliUnit(Foam foam)
 
         glvDGlo      = foamUnitGlobals(foam);
         glvDConst    = foamUnitConstants(foam);
+        glvDFluid    = foamUnitFluids(foam);
         glvDFmt      = foam->foamUnit.formats;
 
 
@@ -298,10 +333,72 @@ gliUnit(Foam foam)
         glvLexFormats= 0;
 
         defs = foam->foamUnit.defs;
+        glvUnitDefs = defs;
         assert(foamTag(defs) == FOAM_DDef);
 
         defl  = sxCons(gl0MakeUnitHeader(), sxNil);
+        // Representation policy belongs to hosted artifacts, not portable AO.
+        defl = sxCons(lisp2(lispId("RecordModule"), sxiFrString(glvFileName),
+                          sxiFrString(glTypedRecords ? "typed" : "structural")), defl);
         exports = sxNil;
+
+        /* Resolve each declared fluid once, by the same cross-unit name used
+         * by native fiGetFluid. Only binding-bearing programs get a scope. */
+        for (i = 0; i < foamDDeclArgc(glvDFluid); ++i)
+                defl = sxCons(lisp2(lispId("FoamDeclareFluid"), gl0FluidId(i),
+                                    sxiFrString(glvDFluid->foamDDecl.argv[i]
+                                                        ->foamDecl.id)),
+                              defl);
+
+        if (langOpt == GLLANG_COMMON) {
+                /* FOAM globals live in the value namespace, including those
+                 * assigned by Set rather than Def in the initializer. */
+                sx = sxNil;
+                for (i = 0; i < foamDDeclArgc(glvDGlo); i++)
+                        sx = sxCons(
+                                gl0Id(FOAM_Glo, i,
+                                      glvDGlo->foamDDecl.argv[i]->foamGDecl.id),
+                                sx);
+                // Scalar/value constants created by optimization are value
+                // bindings too, not function names. Declare them before use.
+                for (i = 0; i < foamArgc(defs); i++) {
+                        Foam def = foamArgv(defs)[i].code;
+                        if (foamTag(def->foamDef.lhs) == FOAM_Const &&
+                            foamTag(def->foamDef.rhs) != FOAM_Prog)
+                                sx = sxCons(gliExpr(def->foamDef.lhs), sx);
+                }
+                if (!sxiNull(sx))
+                        defl = sxCons(lisp1(GL_Declaim,
+                                            sxCons(GL_Special, sxNReverse(sx))),
+                                      defl);
+        }
+
+        if (langOpt == GLLANG_SCHEME) {
+                /* Scheme set! mutates an existing binding; unlike CL SETQ it
+                 * cannot introduce globals assigned by an initializer. */
+                for (i = 0; i < foamDDeclArgc(glvDGlo); i++) {
+                        Foam decl = glvDGlo->foamDDecl.argv[i];
+                        if (decl->foamGDecl.dir == FOAM_GDecl_Import)
+                                continue;
+                        defl = sxCons(
+                                lisp2(lispId("DEFINE"),
+                                      gl0Id(FOAM_Glo, i, decl->foamGDecl.id),
+                                      GL_Nil),
+                                defl);
+                }
+                // Non-program constants occupy Scheme's value namespace too.
+                // Their later top-level Def lowers to set!, which requires an
+                // existing binding just like globals assigned by initializers.
+                for (i = 0; i < foamArgc(defs); i++) {
+                        Foam def = foamArgv(defs)[i].code;
+                        if (foamTag(def->foamDef.lhs) != FOAM_Const ||
+                            foamTag(def->foamDef.rhs) == FOAM_Prog)
+                                continue;
+                        defl = sxCons(lisp2(lispId("DEFINE"),
+                                            gliExpr(def->foamDef.lhs), GL_Nil),
+                                      defl);
+                }
+        }
 
         /* collect defun names in a list and make proclaims. */
         for (i = 0; i < foamArgc(defs); i++) {
@@ -333,7 +430,7 @@ gliUnit(Foam foam)
                 defl = sxCons(sx, defl);
         }
 
-        /* make defstructs for formats */
+        /* Declare layout metadata; only lexical environments use host types. */
         for(i=lexesSlot; i < foamArgc(glvDFmt); i++) {
                 sx = gl0MakeDDecl(i);
                 if (!sxiNull(sx)) defl = sxCons(sx, defl);
@@ -366,12 +463,7 @@ local SExpr
 gl0MakeUnitHeader(void)
 {
         if (langOpt==GLLANG_COMMON)
-                return lisp3(GL_InPackage,
-                        sxiFrString("FOAM-USER"),
-                        gl0MakeKeyword("USE"),
-                        lisp1(GL_Quote,
-                                sxiList(2,sxiFrString("FOAM"),
-                                        sxiFrString("LISP")) ));
+                return lisp1(GL_InPackage, sxiFrString("FOAM-USER"));
         else
                 return lisp0(GL_UnitHead);
 }
@@ -382,11 +474,87 @@ gl0MakeUnitHeader(void)
  */
 
 local SExpr
+gliBitsLiteral(Foam foam)
+{
+        BInt n = bintNew(0);
+        for (int i = foamArgc(foam) - 1; i >= 0; --i) {
+                BInt shifted = bintShift(n, 8),
+                     digit = bintNew(foamArgv(foam)[i].data);
+                BInt sum = bintPlus(shifted, digit);
+                bintFree(n);
+                bintFree(shifted);
+                bintFree(digit);
+                n = sum;
+        }
+        SExpr result = sxiFrBigInteger(n); // S-expression owns the integer.
+        return result;
+}
+local void
+gliBuiltinFormat(Foam scalar, int fmt)
+{
+        foamBuiltinValidate(scalar);
+        FoamOpInfo info{};
+        foamOpInfo(unsigned(foamArgv(scalar)[0].data), info);
+        if (info.resultCount() < 2 || fmt <= 0 || fmt >= foamArgc(glvDFmt))
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "scalar operation result format mismatch");
+        Foam decls = glvDFmt->foamDFmt.argv[fmt];
+        if (foamDDeclArgc(decls) != int(info.resultCount()))
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "scalar operation result format mismatch");
+        for (unsigned i = 0; i < info.resultCount(); ++i)
+                if (decls->foamDDecl.argv[i]->foamDecl.type !=
+                    info.result(i).type)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "scalar operation result format mismatch");
+}
+local SExpr
+gliBuiltinOp(Foam foam)
+{
+        foamBuiltinValidate(foam);
+        FoamOpInfo info{};
+        foamOpInfo(unsigned(foamArgv(foam)[0].data), info);
+        for (unsigned i = 0; i < info.argumentCount(); ++i)
+                if (foamExprType(foamArgv(foam)[i + 1].code, glvProg, glvDFmt,
+                                 NULL, NULL, NULL) != info.argument(i).type)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "scalar operation operand type mismatch");
+        bool hinted=info.orthogonal && info.orthogonal->chain.hinted;
+        FoamOpInfo mathematical = info;
+        if (hinted)
+                foamOpInfo(foamChainBase(info.selector), mathematical);
+        SExpr name = sxiFrSymbol(Symbol::intern(mathematical.name()));
+        if (langOpt == GLLANG_COMMON && !hinted)
+                return gl0ExprOf(name, 1, foam);
+        // Scheme leaves call operand order unspecified. Bind once, left to right.
+        SExpr bindings = sxNil, args = sxNil;
+        for (unsigned i = 0; i < mathematical.argumentCount(); ++i) {
+                SExpr temp = sxiFrSymbol(Symbol::intern(
+                        strPrintf("scalarArg%d", glvLabelNum++)));
+                bindings =
+                        sxCons(lisp1(temp, gliExpr(foamArgv(foam)[i + 1].code)),
+                               bindings);
+                args = sxCons(temp, args);
+        }
+        SExpr call = sxCons(name, sxNReverse(args));
+        if (hinted)
+                for (unsigned i = info.argumentCount();
+                     i > mathematical.argumentCount(); --i)
+                        call = lisp2(GL_Progn, gliExpr(foamArgv(foam)[i].code),
+                                     call);
+        return lisp2(lispId("LET*"), sxNReverse(bindings), call);
+}
+
+local SExpr
 gliExpr(Foam foam)
 {
+        if (foamIsFixedBitType(foamTag(foam))) return gliBitsLiteral(foam);
+        if (foamIsNewBuiltin(foam)) return gliBuiltinOp(foam);
         SExpr     sx = sxNil;
 
         switch (foamTag(foam)) {
+          case FOAM_NonAssoc:
+                return gliExpr(foamArgv(foam)[0].code);
           case FOAM_Prog:
                 bugBadCase(FOAM_Prog);
                 break;
@@ -405,12 +573,76 @@ gliExpr(Foam foam)
           }
           case FOAM_BVal: {
                   FoamBValTag op = (FoamBValTag) foam->foamBVal.builtinTag;
-                  sx = gl0ExprOf(foamBValSExpr(op), 1, foam);
+                  if (foamRepresentationQuery(op)) {
+                          AInt value;
+                          if (!foamRepresentationParameter(op,optScalarTarget(),value))
+                                  comsgFatal(NULL,ALDOR_E_ExplicitMsg,
+                                             "Representation parameters require a supported explicit Box target");
+                          sx=sxiFrInteger(value);
+                          break;
+                  }
+                  if(op==FOAM_BVal_HostEnvironment) {
+                          sx=sxiFrInteger(int(langOpt==GLLANG_COMMON ? FoamHostEnv::CommonLisp : FoamHostEnv::Scheme));
+                          break;
+                  }
+                  // The supported Scheme execution profile is GNU Guile exact
+                  // integers, not an assertion about every Scheme dialect.
+                  if(op==FOAM_BVal_HostHasNativeIntegers) {
+                          sx=langOpt==GLLANG_COMMON ? lisp2(GL_The,GL_Bool,GL_T)
+                              : lisp0(lispId("Host_HasNativeIntegers"));
+                          break;
+                  }
+                  if (op == FOAM_BVal_HostHasGmpProvider) {
+                          sx = lisp2(GL_The, GL_Bool, GL_Nil);
+                          break;
+                  }
+                  if (op == FOAM_BVal_HostUsesBdwGc) {
+                          sx = lisp0(lispId("Host_UsesBdwGc"));
+                          break;
+                  }
+                  int typeCode = gliRawTypeCode(op);
+                  sx = typeCode != INT_MIN ? sxiFrInteger(typeCode) :
+                          gl0ExprOf(foamBValSExpr(op), 1, foam);
                   break;
           }
           case FOAM_BCall: {
                   FoamBValTag op = (FoamBValTag) foam->foamBCall.op;
-                  sx = gl0ExprOf(foamBValSExpr(op), 1, foam);
+                  if (foamRepresentationQuery(op)) {
+                          AInt value;
+                          if (!foamRepresentationParameter(op,optScalarTarget(),value))
+                                  comsgFatal(NULL,ALDOR_E_ExplicitMsg,
+                                             "Representation parameters require a supported explicit Box target");
+                          sx=sxiFrInteger(value);
+                          break;
+                  }
+                  if(op==FOAM_BVal_TryBoxIData) {
+                          sx=lisp2(lispId("TryBoxIData"),gliExpr(foam->foamBCall.argv[0]),
+                                   sxiFrInteger(FOAM_BOX_IDATA_BITC));
+                          break;
+                  }
+                  if(op==FOAM_BVal_HostEnvironment) {
+                          sx=sxiFrInteger(int(langOpt==GLLANG_COMMON ? FoamHostEnv::CommonLisp : FoamHostEnv::Scheme));
+                          break;
+                  }
+                  // The supported Scheme execution profile is GNU Guile exact
+                  // integers, not an assertion about every Scheme dialect.
+                  if(op==FOAM_BVal_HostHasNativeIntegers) {
+                          sx=langOpt==GLLANG_COMMON ? lisp2(GL_The,GL_Bool,GL_T)
+                              : lisp0(lispId("Host_HasNativeIntegers"));
+                          break;
+                  }
+                  if (op == FOAM_BVal_HostHasGmpProvider) {
+                          sx = lisp2(GL_The, GL_Bool, GL_Nil);
+                          break;
+                  }
+                  if (op == FOAM_BVal_HostUsesBdwGc) {
+                          sx = lisp0(lispId("Host_UsesBdwGc"));
+                          break;
+                  }
+                  int typeCode = gliRawTypeCode(op);
+                  sx = typeCode != INT_MIN && foamArgc(foam) == 1 ?
+                          sxiFrInteger(typeCode) :
+                          gl0ExprOf(foamBValSExpr(op), 1, foam);
                   break;
           }
           case FOAM_PCall:
@@ -422,6 +654,25 @@ gliExpr(Foam foam)
           case FOAM_Set:
                 sx = gliSet(foam);
                 break;
+          case FOAM_Fluid:
+                  sx = lisp1(lispId("FoamFluidValue"),
+                             gl0FluidId(foam->foamFluid.index));
+                  break;
+          case FOAM_Throw:
+                  sx = lisp2(lispId("FoamThrow"), gliExpr(foam->foamThrow.tag),
+                             gliExpr(foam->foamThrow.val));
+                  break;
+          case FOAM_Catch:
+                  sx = gliCatch(foam, glvProg->foamProg.retType == FOAM_NOp
+                                              ? glvProg->foamProg.format
+                                              : emptyFormatSlot);
+                  break;
+          case FOAM_Protect:
+                  sx = lisp2(lispId("FoamProtect"),
+                             gliAssign(foam->foamProtect.val,
+                                       foam->foamProtect.expr),
+                             gliExpr(foam->foamProtect.after));
+                  break;
           case FOAM_Def:
                 sx = gliDef(foam);
                 break;
@@ -431,12 +682,35 @@ gliExpr(Foam foam)
           case FOAM_PopEnv:
                 sx = GL_Nil;
                 break;
+          case FOAM_Loose:
+                  /* Drop this root, retaining all independently held aliases. */
+                  sx = lisp2(GL_Setf, gliExpr(foam->foamLoose.loc), GL_Nil);
+                  break;
           case FOAM_EEnv:
                 sx = gliEEnv(foam);
                 break;
-          case FOAM_Seq:
-                sx = gl0ExprOf(GL_Progn, int0, foam);
+          case FOAM_Seq: {
+                // This is the statement/value boundary. TAGBODY (and Scheme's
+                // corresponding macro) interprets bare symbols and integers as
+                // labels, although ordinary FOAM expressions can lower to such
+                // atoms: NOp/PopEnv/Nil become NIL, a Loc becomes its identifier,
+                // and bit literals become integers. Only FOAM_Label denotes a
+                // control-flow label. Protect every other atomic statement with
+                // a one-value expression before flattening nested sequences.
+                // VALUES is not flattened like PROGN; it evaluates the atom and
+                // preserves its value. Value contexts still use gliExpr directly,
+                // so nil arguments, assignments and returns are unchanged.
+                SExpr statements = sxNil;
+                for (int i = 0; i < foamArgc(foam); ++i) {
+                        Foam statement = foamArgv(foam)[i].code;
+                        SExpr expression = gliExpr(statement);
+                        if (foamTag(statement) != FOAM_Label && !sxiConsP(expression))
+                                expression = lisp1(GL_Values, expression);
+                        statements = sxCons(expression, statements);
+                }
+                sx = sxCons(GL_Progn, sxNReverse(statements));
                 break;
+          }
           case FOAM_Par:
           case FOAM_Loc:
           case FOAM_Glo:
@@ -447,14 +721,103 @@ gliExpr(Foam foam)
                 sx = gliLex(foam);
                 break;
           case FOAM_Return:
+                if(foamIsNewBuiltin(foamSkipNonAssoc(foam->foamReturn.value)) && glvProg->foamProg.retType==FOAM_NOp)
+                        gliBuiltinFormat(foamSkipNonAssoc(foam->foamReturn.value),glvProg->foamProg.format);
                 sx = lisp2(GL_ReturnBlock, glvFunName,
                            gliExpr(foam->foamReturn.value));
                 break;
           case FOAM_Cast:
                 sx = gliExpr(foam->foamCast.expr);
+                {
+                        FoamTag from =
+                                foamExprType(foam->foamCast.expr, glvProg,
+                                             glvDFmt, NULL, NULL, NULL);
+                        int to = foam->foamCast.type,
+                            fw = foamFixedBitWidth(from),
+                            tw = foamFixedBitWidth(to);
+                        if ((from == FOAM_RepCell || to == FOAM_RepCell) &&
+                            from != to &&
+                            !tfDataCarrierSupported(
+                                    (FoamTag) (from == FOAM_RepCell ? to
+                                                                    : from)))
+                                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                           "Unsupported RepCell carrier cast");
+                        /* Hosted native records are host objects, not integer
+                         * words.  FOAM's historical Rec/Word/Box carrier casts
+                         * must therefore preserve identity instead of masking
+                         * the host object as a scalar. */
+                        if (from == FOAM_RepCell && to == FOAM_Box) {
+                                /* A hosted Box can protect a managed object,
+                                 * not just contain integer bits. */
+                        }
+                        else if ((from == FOAM_Rec &&
+                                  (to == FOAM_Word || to == FOAM_Box)) ||
+                                 (to == FOAM_Rec &&
+                                  (from == FOAM_Word || from == FOAM_Box))) {
+                                /* identity */
+                        }
+                        else if (tw) {
+                                if (from == FOAM_Bool)
+                                        sx = lisp1(lispId("FoamBoolBit"), sx);
+                                else if (from == FOAM_Char &&
+                                         to >= FOAM_Bits1 && to <= FOAM_Bits128)
+                                        sx = lisp1(lispId("CharOrd"), sx);
+                                else if (from == FOAM_SFlo && tw == 32)
+                                        sx = lisp1(lispId("FoamFloat32Bits"),
+                                                   sx);
+                                else if (from == FOAM_DFlo && tw == 64)
+                                        sx = lisp1(lispId("FoamFloat64Bits"),
+                                                   sx);
+                                sx = lisp2(lispId("FoamMask"), sxiFrInteger(tw),
+                                           sx);
+                        }
+                        else if (fw && to == FOAM_Bool)
+                                sx = lisp1(lispId("FoamBitBool"), sx);
+                        else if (fw == 32 && to == FOAM_SFlo)
+                                sx = lisp1(lispId("FoamBitsFloat32"), sx);
+                        else if (fw == 64 && to == FOAM_DFlo)
+                                sx = lisp1(lispId("FoamBitsFloat64"), sx);
+                        else if (to == FOAM_SInt &&
+                                 (fw >= 64 || from == FOAM_Word))
+                                sx = lisp2(lispId("FoamSigned"),
+                                           sxiFrInteger(64), sx);
+                        // B41.0: host Booleans are not host integer Words.
+                        // Use the same explicit 0/1 boundary as Bool/SInt.
+                        else if ((to == FOAM_SInt || to == FOAM_Word) &&
+                                 from == FOAM_Bool)
+                                sx = lisp3(GL_If, sx, sxiFrInteger(1),
+                                           sxiFrInteger(0));
+                        else if (to == FOAM_Bool &&
+                                 (from == FOAM_SInt || from == FOAM_Word))
+                                sx = lisp1(lispId("NOT"),
+                                           lisp1(lispId("ZEROP"), sx));
+                }
                 break;
           case FOAM_Clos:
-                sx = gl0ExprOf(GL_Clos, int0, foam);
+                if (langOpt == GLLANG_COMMON) {
+                        Foam prog = foam->foamClos.prog;
+                        SExpr env = gliExpr(foam->foamClos.env);
+                        if (foamTag(prog) == FOAM_Const)
+                                /* The historical Clos macro quotes this name. */
+                                sx = lisp2(GL_Clos, env, gl0IdName(prog));
+                        else {
+                                /* A computed program is already a function value.
+                                 * Evaluate the environment first, exactly once. */
+                                SExpr temp = lispId(strPrintf("closureEnv%d", glvLabelNum++));
+                                sx = lisp2(lispId("LET*"), lisp0(lisp1(temp, env)),
+                                           lisp2(lispId("CONS"), gliExpr(prog), temp));
+                        }
+                }
+                else if (foamHasSideEffect(foam->foamClos.env) ||
+                         foamHasSideEffect(foam->foamClos.prog)) {
+                        SExpr env = lispId(strPrintf("closureEnv%d", glvLabelNum++));
+                        SExpr prog = lispId(strPrintf("closureProg%d", glvLabelNum++));
+                        sx = lisp2(lispId("LET*"),
+                             lisp1(lisp1(env, gliExpr(foam->foamClos.env)),
+                                   lisp1(prog, gliExpr(foam->foamClos.prog))),
+                             lisp2(GL_Clos, env, prog));
+                }
+                else sx = gl0ExprOf(GL_Clos, int0, foam);
                 break;
           case FOAM_Env:
                 sx = gliEnv(foam);
@@ -475,12 +838,14 @@ gliExpr(Foam foam)
                 sx = gl0ExprOf(GL_ClosFun, int0, foam);
                 break;
           case FOAM_Values:
-                if (foamArgc(foam) == 0)
-                        sx = sxNil;
-                else
-                        sx = gl0ExprOf(GL_Values, int0, foam);
+                sx = gl0ExprOf(GL_Values, int0, foam);
                 break;
           case FOAM_MFmt:
+                if (foamTag(foamSkipNonAssoc(foam->foamMFmt.value)) == FOAM_Catch)
+                        return gliCatch(foamSkipNonAssoc(foam->foamMFmt.value),
+                                        foam->foamMFmt.format);
+                if(foamIsNewBuiltin(foamSkipNonAssoc(foam->foamMFmt.value)))
+                        gliBuiltinFormat(foamSkipNonAssoc(foam->foamMFmt.value),foam->foamMFmt.format);
                 sx = gliExpr(foam->foamMFmt.value);
                 break;
           case FOAM_EElt:
@@ -490,6 +855,8 @@ gliExpr(Foam foam)
                 sx = lisp2(GL_The, GL_Char,
                            (foam->foamChar.CharData=='\0')
                            ? GL_NUL
+                           : (unsigned(foam->foamChar.CharData)<32 || unsigned(foam->foamChar.CharData)>=127)
+                           ? lisp1(lispId("CharNum"),sxiFrInteger(unsigned(foam->foamChar.CharData)))
                            : sxiFrChar(foam->foamChar.CharData));
                 break;
           case FOAM_Bool:
@@ -508,6 +875,22 @@ gliExpr(Foam foam)
                 sx = lisp2(GL_The, GL_HInt,
                            sxiFrInteger(foam->foamHInt.HIntData));
                 break;
+          case FOAM_Word: {
+                  // Preserve all 64 transport bits without a signed host conversion.
+                  uint64_t word = (uint64_t) foamArgv(foam)[0].data;
+                  BInt     sum = bintNew(0);
+                  for (int i = 7; i >= 0; --i) {
+                          BInt digit = bintNew((word >> (i * 8)) & 255),
+                               shifted = bintShift(sum, 8);
+                          BInt next = bintPlus(shifted, digit);
+                          bintFree(sum);
+                          bintFree(digit);
+                          bintFree(shifted);
+                          sum = next;
+                  }
+                  sx = sxiFrBigInteger(sum);
+                  break;
+          }
           case FOAM_BInt:
                 sx = lisp2(GL_The, GL_BInt,
                            sxiFrBigInteger(foam->foamBInt.BIntData));
@@ -516,7 +899,7 @@ gliExpr(Foam foam)
                 sx = lisp2(GL_The, GL_SFlo, sxiFrSFloat(foamToSFlo(foam)));
                 break;
           case FOAM_DFlo:
-                sx = lisp2(GL_The, GL_DFlo, sxiFrDFloat(foamToDFlo(foam)));
+                sx = lisp2(GL_The, GL_DFlo, sxiFrFloat(foamToDFlo(foam),langOpt==GLLANG_COMMON ? 'd' : 'e'));
                 break;
           case FOAM_Goto:
                 sx = lisp1(GL_Go,
@@ -525,6 +908,8 @@ gliExpr(Foam foam)
                 break;
           case FOAM_Label:
                 sx = lispId(strPrintf("Lab%d", foam->foamGoto.label));
+                // Even an unreferenced label needs statement/tag semantics.
+                glvHasGoto = 1;
                 break;
           case FOAM_Select:
                 sx = gliSelect(foam);
@@ -534,6 +919,24 @@ gliExpr(Foam foam)
                 break;
           case FOAM_RNew:
                 sx = gliRNew(foam);
+                break;
+          case FOAM_RRFmt:
+                  sx = gliRRFmt(foam);
+                  break;
+          case FOAM_RRNew:
+                  sx = gliRRNew(foam);
+                  break;
+          case FOAM_RRElt:
+                  sx = gliRRElt(foam);
+                  break;
+          case FOAM_TRNew:
+                  sx = gliTRNew(foam);
+                  break;
+          case FOAM_IRElt:
+                  sx = gliIRElt(foam);
+                  break;
+          case FOAM_TRElt:
+                sx = gliTRElt(foam);
                 break;
           case FOAM_AElt:
                 sx = gliAElt(foam);
@@ -548,9 +951,9 @@ gliExpr(Foam foam)
                 sx = lisp1(GL_FoamEEnsure, gliExpr(foam->foamEEnsure.env));
                 break;
           default:
-                printf("unhandled foamTag = %s\n",
-                       foamInfo(foamTag(foam)).str);
-                sx = lispId("unhandled!");
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           strPrintf("unsupported hosted FOAM instruction %s; normalized executable FOAM required",
+                                     foamInfo(foamTag(foam)).str));
                 break;
         }
         return sx;
@@ -559,15 +962,70 @@ gliExpr(Foam foam)
 local SExpr
 gliSet(Foam foam)
 {
+        return gliAssign(foam->foamSet.lhs, foam->foamSet.rhs);
+}
+
+/* Native FOAM can store a logical result in a Word slot (notably the
+ * runtime's flat environment). Hosted Booleans are host logical objects;
+ * preserve the slot's numeric Word contract just as an explicit Cast does. */
+local SExpr
+gliAssignmentValue(Foam destination, Foam value)
+{
+        SExpr result = gliExpr(value);
+        if (foamExprType(destination, glvProg, glvDFmt, NULL, NULL, NULL) ==
+                    FOAM_Word &&
+            foamExprType(value, glvProg, glvDFmt, NULL, NULL, NULL) ==
+                    FOAM_Bool)
+                return lisp3(GL_If, result, sxiFrInteger(1), sxiFrInteger(0));
+        return result;
+}
+
+local SExpr
+gliAssign(Foam destination, Foam value)
+{
        SExpr lhs,rhs;
 
-        if (foamTag(foam->foamSet.lhs) == FOAM_Values)
-          return lisp2(GL_MVSetq, gl0ListOf(foam->foamSet.lhs),
-                       gliExpr(foam->foamSet.rhs));
+        if (foamTag(destination) == FOAM_Values)
+          return lisp2(GL_MVSetq, gl0ListOf(destination), gliExpr(value));
 
-        lhs=gliExpr(foam->foamSet.lhs);
-        rhs=gliExpr(foam->foamSet.rhs);
+        if (foamTag(destination) == FOAM_IRElt || foamTag(destination) == FOAM_TRElt)
+                return gliTRSet(destination, value);
+
+        lhs=gliExpr(destination);
+        rhs=gliAssignmentValue(destination,value);
         return gl0SetForm(lhs,rhs);
+}
+
+local SExpr
+gl0FluidId(int index)
+{
+        if (index < 0 || index >= foamDDeclArgc(glvDFluid))
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "invalid hosted FOAM fluid index");
+        return lispId(strPrintf("F-%s",
+                                glvDFluid->foamDDecl.argv[index]->foamDecl.id));
+}
+
+local SExpr
+gliCatch(Foam foam, int format)
+{
+        if (format <= 0 || format >= foamArgc(glvDFmt))
+                comsgFatal(
+                        NULL, ALDOR_E_ExplicitMsg,
+                        "hosted Catch requires a complete MFmt result format");
+        Foam decls = glvDFmt->foamDFmt.argv[format];
+        int  count = foamDDeclArgc(decls);
+        if ((count != 2 && count != 3) ||
+            decls->foamDDecl.argv[0]->foamDecl.type != FOAM_Bool)
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "invalid hosted Catch result format");
+        for (int i = 1; i < count; ++i)
+                if (decls->foamDDecl.argv[i]->foamDecl.type != FOAM_Word)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "invalid hosted Catch result carrier");
+        return lisp2(lispId(count == 3 ? "FoamCatchValue" : "FoamCatchVoid"),
+                     gliExpr(foam->foamCatch.ref),
+                     gliExpr(foam->foamCatch.expr));
 }
 
 /*
@@ -588,6 +1046,11 @@ gl0SetForm(SExpr rdr, SExpr value)
 
         if (sxCar(rdr)==GL_AElt) {
                 sxCar(rdr)=GL_SetAElt;
+                sxNConc(rdr, lisp0(value));
+                return rdr;
+        }
+        if (sxCar(rdr) == lispId("FoamFluidValue")) {
+                sxCar(rdr) = lispId("SetFoamFluidValue");
                 sxNConc(rdr,lisp0(value));
                 return rdr;
         }
@@ -635,6 +1098,11 @@ gliId(Foam foam)
 {
         SExpr   sx = gl0IdName(foam);
 
+        /* Program constants name functions, but expression positions require
+         * their values in Common Lisp's separate function namespace. */
+        if (langOpt == GLLANG_COMMON && foamTag(foam) == FOAM_Const &&
+            gl0GetDecl(foam)->foamDecl.type == FOAM_Prog)
+                sx = lisp1(GL_Function, sx);
         return sx;
 }
 
@@ -799,8 +1267,20 @@ gl0MakeLocals(Foam locals, SExpr inits0)
 local SExpr
 gl0typeName(String str)
 {
+        if (strcmp(str,"RepCell")==0)
+                return lispId("T");
         if (strcmp(str,"Rec")==0)
                 return lispId("Record");
+        // Int32 has no distinct hosted Lisp object representation: it uses
+        // the exact integer carrier shared with Bits32.  Keep the FOAM type
+        // statically known while emitting the host's established carrier
+        // type for declarations, record slots and procedure signatures.
+        if (langOpt == GLLANG_COMMON && strcmp(str, "Int32") == 0)
+                return lispId("Bits32");
+        if (strcmp(str, "RRec") == 0)
+                return lispId("Ptr");
+        if (strcmp(str, "TR") == 0)
+                return lispId("Ptr");
         else
                 return lispId(str);
 }
@@ -931,7 +1411,26 @@ gliDef(Foam foam)
                         return lisp2(GL_MVSetq, gl0ListOf(foam->foamDef.lhs),
                                      gliExpr(foam->foamDef.rhs));
                 lhs=gliExpr(foam->foamDef.lhs);
-                rhs=gliExpr(foam->foamDef.rhs);
+                Foam value = foam->foamDef.rhs;
+                // gen0GetGlobalDefs uses a typed Nil static placeholder before
+                // the module initializer assigns the value. Match C's static
+                // numeric zero without changing general Nil cast semantics.
+                if (foamTag(foam) == FOAM_Def &&
+                    foamTag(foam->foamDef.lhs) == FOAM_Glo &&
+                    foamTag(value) == FOAM_Cast &&
+                    foamTag(value->foamCast.expr) == FOAM_Nil) {
+                        FoamTag type = (FoamTag)gl0GetDecl(foam->foamDef.lhs)->foamGDecl.type;
+                        if (value->foamCast.type == type &&
+                            (type == FOAM_SFlo || type == FOAM_DFlo ||
+                             type == FOAM_SInt)) {
+                                Foam zero = type == FOAM_SFlo ? foamNewSFlo(0.0)
+                                          : type == FOAM_DFlo ? foamNewDFlo(0.0) : foamNewSInt(0);
+                                rhs = gliExpr(zero);
+                                foamFree(zero);
+                                return gl0SetForm(lhs,rhs);
+                        }
+                }
+                rhs=gliAssignmentValue(foam->foamDef.lhs,value);
                 return gl0SetForm(lhs,rhs);
         }
         else
@@ -970,6 +1469,16 @@ gl0Prog(Foam lhs, Foam prog)
 
         if (glvHasGoto) {
                 sx = gl0FlattenProgn(sx);
+        }
+
+        if (foamArgc(prog->foamProg.fluids)) {
+                SExpr bindings = sxNil;
+                for (int i = 0; i < foamArgc(prog->foamProg.fluids); ++i)
+                        bindings =
+                                sxCons(gl0FluidId(prog->foamProg.fluids
+                                                          ->foamDFluid.argv[i]),
+                                       bindings);
+                sx = lisp2(lispId("FoamFluidScope"), sxNReverse(bindings), sx);
         }
 
         hdr= sxCons(GL_DefProg,
@@ -1100,7 +1609,7 @@ gl0MakeDeclare(Foam foam)
 
         if (foamTag(foam) != FOAM_Def) return sxNil;
 
-        rhs = foam->foamDef.rhs;
+        rhs = foamSkipNonAssoc(foam->foamDef.rhs);
         lhs = foam->foamDef.lhs;
         tag = foamTag(rhs);
 
@@ -1112,8 +1621,15 @@ gl0MakeDeclare(Foam foam)
                 return gl0DeclareVar(lhs,rhs->foamOCall.type);
           case FOAM_CCall:
                 return gl0DeclareVar(lhs,rhs->foamCCall.type);
-          case FOAM_BCall:
-                return gl0DeclareVar(lhs,foamBValRetType(rhs->foamBCall.op));
+          case FOAM_BCall: {
+                FoamOpInfo info{};
+                foamBuiltinValidate(rhs);
+                foamOpInfo(unsigned(foamArgv(rhs)[0].data), info);
+                /* NOp denotes a tuple expression, not a void variable. */
+                if (info.resultCount() == 1)
+                        return gl0DeclareVar(lhs, info.result(0).type);
+                return sxNil;
+          }
           case FOAM_Clos:
                 return gl0DeclareVar(lhs, FOAM_Clos);
           case FOAM_Prog:
@@ -1219,12 +1735,31 @@ gl0DeclareVar(Foam lhs, int type)
 {
         SExpr  name = gl0IdName(lhs);
         SExpr  ltype = typeIdentifier(type);
+        if (langOpt == GLLANG_COMMON)
+                return lisp1(GL_Declaim, lisp2(GL_Type, ltype, name));
         return lisp2(GL_DeclareType, name, ltype);
 }
 
 local SExpr
 gl0DeclareDefun(Foam lhs, Foam rhs)
 {
+        if (langOpt == GLLANG_COMMON) {
+                SExpr signature = gl0ProgType(lhs, rhs);
+                SExpr returns = sxCar(signature);
+                SExpr params = sxSecond(signature), types = sxNil;
+                for (; !sxiNull(params); params = sxCdr(params))
+                        types = sxCons(sxSecond(sxCar(params)), types);
+                /* &optional with no optional types requires exactly the
+                 * declared value count, including zero values for void. */
+                returns =
+                        sxCons(GL_Values, sxNConc(sxCdr(returns),
+                                                  lisp0(lispId("&OPTIONAL"))));
+                return lisp1(
+                        GL_Declaim,
+                        lisp2(GL_Ftype,
+                              lisp2(GL_Function, sxNReverse(types), returns),
+                              gl0IdName(lhs)));
+        }
         return sxCons(GL_DeclareFunction,gl0ProgType(lhs,rhs));
 }
 
@@ -1303,6 +1838,35 @@ gl0OpenCall(Foam foam)
         SExpr   sx;
         int     foami;
 
+        bool ordered = false;
+        for (foami = 2; foami < foamArgc(foam); ++foami)
+                ordered = ordered ||
+                          foamHasSideEffect(foamArgv(foam)[foami].code);
+        if (ordered) {
+                /* Logical operands are env, arg0, ...; the host procedure's
+                 * environment parameter is last. Snapshot before reordering.
+                 * Keep ordinary normalized/pure calls on the existing path. */
+                SExpr bindings = sxNil, args = sxNil, environment = sxNil;
+                for (foami = 2; foami < foamArgc(foam); ++foami) {
+                        Foam  operand = foamArgv(foam)[foami].code;
+                        SExpr value = gliExpr(operand);
+                        if (!foamIsData(operand) &&
+                            foamTag(operand) != FOAM_Const) {
+                                SExpr temp = lispId(
+                                        strPrintf("callArg%d", glvLabelNum++));
+                                bindings = sxCons(lisp1(temp, value), bindings);
+                                value = temp;
+                        }
+                        if (foami == 2)
+                                environment = value;
+                        else
+                                args = sxCons(value, args);
+                }
+                args = sxNConc(sxNReverse(args), lisp0(environment));
+                return lisp2(lispId("LET*"), sxNReverse(bindings),
+                             sxCons(gl0IdName(foam->foamOCall.op), args));
+        }
+
         sx = sxCons(gl0IdName(foam->foamOCall.op), sxNil);
         /* slot 3 is the first function argument. */
         for (foami = 3; foami < foamArgc(foam); foami++)
@@ -1314,7 +1878,7 @@ gl0OpenCall(Foam foam)
         return sx;
 }
 
-/* create a lisp DEFSTRUCT for a given Foam format */
+/* Declare layout/initialization metadata for an ordinary record or level. */
 local SExpr
 gl0MakeDDecl(int formatIndex)
 {
@@ -1326,7 +1890,17 @@ gl0MakeDDecl(int formatIndex)
         assert(foamTag(format) == FOAM_DDecl);
 
         if (formatIndex == envUsedSlot) return sxNil;
-        if (foamDDeclArgc(format) == 0) return sxNil;
+        // Empty ordinary records need layout metadata on both hosts; preserve
+        // Common Lisp's separate historical empty-level representation.
+        bool record = formatIndex >= FOAM_FORMAT_START &&
+                      format->foamDDecl.usage != FOAM_DDecl_LocalEnv &&
+                      format->foamDDecl.usage != FOAM_DDecl_NonLocalEnv &&
+                      !gl0IsLexFormat(formatIndex);
+        // Signatures and multiple-result formats do not allocate ordinary records.
+        if (glTypedRecords && record && format->foamDDecl.usage != FOAM_DDecl_Record)
+                return sxNil;
+        if (foamDDeclArgc(format) == 0 && !record && langOpt != GLLANG_SCHEME)
+                return sxNil;
 
         def = sxNil;
 
@@ -1336,11 +1910,32 @@ gl0MakeDDecl(int formatIndex)
                 field = gl0FieldName(decl->foamDecl.id, i);
                 typeId = foamStr(decl->foamDecl.type);
                 type  = gl0typeName(typeId);
-                def = sxCons(lisp1(field, type), def);
+                def = sxCons(record && glTypedRecords
+                             ? lisp2(field, type, sxiFrString(strPrintf("foam:%s", typeId)))
+                             : lisp1(field, type), def);
         }
 
         name = gl0StructName(formatIndex);
-        return sxCons(GL_DDecl, sxCons(name, def));
+        return sxCons(record ? GL_RecDDecl : GL_DDecl,
+                      sxCons(name, def));
+}
+
+local bool
+gl0IsLexFormat(int formatIndex)
+{
+        Foam def, prog, levels;
+        for (int i = 0; i < foamArgc(glvUnitDefs); i++) {
+                def = foamArgv(glvUnitDefs)[i].code;
+                if (foamTag(def) != FOAM_Def ||
+                    foamTag(def->foamDef.rhs) != FOAM_Prog)
+                        continue;
+                prog = def->foamDef.rhs;
+                levels = prog->foamProg.levels;
+                for (int level = 0; level < foamArgc(levels); level++)
+                        if (levels->foamDEnv.argv[level] == formatIndex)
+                                return true;
+        }
+        return false;
 }
 
 local SExpr
@@ -1398,6 +1993,20 @@ gliArr(Foam foam)
         assert(foamTag(foam) == FOAM_Arr);
         assert(foam->foamArr.baseType == FOAM_Char);
 
+        bool byteLiteral = false;
+        for (i = 0; i < foamArgc(foam) - 1; ++i)
+                if ((unsigned char) foam->foamArr.eltv[i] >= 128)
+                        byteLiteral = true;
+        if (byteLiteral) {
+                SExpr codes = sxNil;
+                for (i = foamArgc(foam) - 2; i >= 0; --i)
+                        codes = sxCons(
+                                sxiFrInteger(
+                                        (unsigned char) foam->foamArr.eltv[i]),
+                                codes);
+                return sxCons(lispId("MakeByteLit"), codes);
+        }
+
         s = strAlloc(foamArgc(foam));
         for(i=0; i < foamArgc(foam)-1; i++) s[i] = foam->foamArr.eltv[i];
         s[i] = 0;
@@ -1438,8 +2047,16 @@ gl0EnvRef(int level, SExpr env)
 local SExpr
 gliIf(Foam foam)
 {
+        Foam  test = foam->foamIf.test;
+        SExpr condition = gliExpr(test);
+        // Historical runtime/cache FOAM can retain a Word-valued test.
+        // Native If branches on nonzero; host Lisp/Scheme both treat numeric
+        // zero as true. Keep actual Bool tests on their logical host path.
+        if (foamExprType(test, glvProg, glvDFmt, NULL, NULL, NULL) == FOAM_Word)
+                condition =
+                        lisp1(lispId("NOT"), lisp1(lispId("ZEROP"), condition));
         glvHasGoto = 1;
-        return lisp2(GL_When, gliExpr(foam->foamIf.test),
+        return lisp2(GL_When, condition,
                         lisp1(GL_Go,
                               lispId(strPrintf("Lab%d", foam->foamIf.label))));
 }
@@ -1499,6 +2116,189 @@ gliRNew(Foam foam)
 {
         SExpr name = gl0StructName(foam->foamRNew.format);
         return lisp1(GL_RNew, name);
+}
+
+local SExpr
+gliRRFmt(Foam foam)
+{
+        Foam  values = foam->foamRRFmt.fmt;
+        SExpr bindings = sxNil, args = sxNil;
+        for (int i = 0; i < foamArgc(values); ++i) {
+                SExpr id = lispId(strPrintf("rrfmtField%d", glvLabelNum++));
+                SExpr binding = sxCons(
+                        id, sxCons(gliExpr(values->foamValues.argv[i]), sxNil));
+                bindings = sxCons(binding, bindings);
+                args = sxCons(id, args);
+        }
+        bindings = sxNReverse(bindings);
+        args = sxNReverse(args);
+        SExpr sizes = sxCons(lispId("LIST"), args);
+        SExpr body = lisp1(lispId("FoamRawRecordFormat"), sizes);
+        return lisp2(lispId("LET*"), bindings, body);
+}
+
+local SExpr
+gliRRNew(Foam foam)
+{
+        return lisp2(lispId("FoamRawRecordNew"),
+                     sxiFrInteger(foam->foamRRNew.argc),
+                     gliExpr(foam->foamRRNew.fmt));
+}
+
+local SExpr
+gliRRElt(Foam foam)
+{
+        SExpr dataId = lispId(strPrintf("rrfmtRecord%d", glvLabelNum++));
+        SExpr formatId = lispId(strPrintf("rrfmtFormat%d", glvLabelNum++));
+        SExpr bindings = sxCons(
+                sxCons(formatId, sxCons(gliExpr(foam->foamRRElt.fmt), sxNil)),
+                sxCons(sxCons(dataId,
+                              sxCons(gliExpr(foam->foamRRElt.data), sxNil)),
+                       sxNil));
+        SExpr body = lisp3(lispId("FoamRawRecordElt"), dataId,
+                           sxiFrInteger(foam->foamRRElt.field), formatId);
+        return lisp2(lispId("LET*"), bindings, body);
+}
+
+local int
+gl0TRHeaderCount(int format)
+{
+        Foam ddecl = glvDFmt->foamDFmt.argv[format];
+        return ddecl->foamDDecl.argv[0]->foamDecl.format;
+}
+
+local int
+gl0TRTailCount(int format)
+{
+        Foam ddecl = glvDFmt->foamDFmt.argv[format];
+        return foamDDeclArgc(ddecl) - 1 - gl0TRHeaderCount(format);
+}
+
+local SExpr
+gliTRNew(Foam foam)
+{
+        int format = foam->foamTRNew.format;
+        return lisp3(lispId("FoamTRNew"),
+                     sxiFrInteger(gl0TRHeaderCount(format)),
+                     sxiFrInteger(gl0TRTailCount(format)),
+                     gliExpr(foam->foamTRNew.size));
+}
+
+local SExpr
+gliIRElt(Foam foam)
+{
+        return lisp2(lispId("FoamTRGet"), gliExpr(foam->foamIRElt.expr),
+                     sxiFrInteger(foam->foamIRElt.field));
+}
+
+local SExpr
+gliTRElt(Foam foam)
+{
+        SExpr record = lispId(strPrintf("trRecord%d", glvLabelNum++));
+        SExpr index = lispId(strPrintf("trIndex%d", glvLabelNum++));
+        SExpr bindings = sxCons(
+                sxCons(record, sxCons(gliExpr(foam->foamTRElt.expr), sxNil)),
+                sxCons(sxCons(index,
+                              sxCons(gliExpr(foam->foamTRElt.index), sxNil)),
+                       sxNil));
+        int   format = foam->foamTRElt.format;
+        SExpr offset = lisp2(
+                lispId("+"),
+                sxiFrInteger(gl0TRHeaderCount(format) + foam->foamTRElt.field),
+                lisp2(lispId("*"), index,
+                      sxiFrInteger(gl0TRTailCount(format))));
+        return lisp2(lispId("LET*"), bindings,
+                     lisp2(lispId("FoamTRGet"), record, offset));
+}
+
+local SExpr
+gliTRSet(Foam lhs, Foam rhs)
+{
+        SExpr record = lispId(strPrintf("trRecord%d", glvLabelNum++));
+        SExpr value = lispId(strPrintf("trValue%d", glvLabelNum++));
+        SExpr index = sxNil, bindings;
+        int   format, field;
+        Foam  expr;
+        if (foamTag(lhs) == FOAM_IRElt) {
+                format = lhs->foamIRElt.format;
+                field = lhs->foamIRElt.field;
+                expr = lhs->foamIRElt.expr;
+        }
+        else {
+                format = lhs->foamTRElt.format;
+                field = lhs->foamTRElt.field;
+                expr = lhs->foamTRElt.expr;
+                index = lispId(strPrintf("trIndex%d", glvLabelNum++));
+        }
+        bindings = sxCons(sxCons(record, sxCons(gliExpr(expr), sxNil)), sxNil);
+        if (index != sxNil)
+                bindings = sxNConc(
+                        bindings,
+                        sxCons(sxCons(index,
+                                      sxCons(gliExpr(lhs->foamTRElt.index),
+                                             sxNil)),
+                               sxNil));
+        bindings = sxNConc(
+                bindings,
+                sxCons(sxCons(value, sxCons(gliExpr(rhs), sxNil)), sxNil));
+        SExpr offset =
+                index == sxNil
+                        ? sxiFrInteger(field)
+                        : lisp2(lispId("+"),
+                                sxiFrInteger(gl0TRHeaderCount(format) + field),
+                                lisp2(lispId("*"), index,
+                                      sxiFrInteger(gl0TRTailCount(format))));
+        return lisp2(lispId("LET*"), bindings,
+                     lisp3(lispId("FoamTRSet"), record, offset, value));
+}
+
+local int
+gliRawTypeCode(FoamBValTag op)
+{
+        switch (op) {
+        case FOAM_BVal_TypeInt8:
+                return -1;
+        case FOAM_BVal_TypeInt16:
+                return -2;
+        case FOAM_BVal_TypeInt32:
+                return -3;
+        case FOAM_BVal_TypeInt64:
+                return -4;
+        case FOAM_BVal_TypeInt128:
+                return -5;
+        case FOAM_BVal_TypeNil:
+                return 0;
+        case FOAM_BVal_TypeChar:
+                return 1;
+        case FOAM_BVal_TypeBool:
+                return 2;
+        case FOAM_BVal_TypeByte:
+                return 3;
+        case FOAM_BVal_TypeHInt:
+                return 4;
+        case FOAM_BVal_TypeSInt:
+                return 5;
+        case FOAM_BVal_TypeBInt:
+                return 6;
+        case FOAM_BVal_TypeSFlo:
+                return 7;
+        case FOAM_BVal_TypeDFlo:
+                return 8;
+        case FOAM_BVal_TypeWord:
+                return 9;
+        case FOAM_BVal_TypeClos:
+                return 10;
+        case FOAM_BVal_TypePtr:
+                return 11;
+        case FOAM_BVal_TypeRec:
+                return 12;
+        case FOAM_BVal_TypeArr:
+                return 14;
+        case FOAM_BVal_TypeTR:
+                return 15;
+        default:
+                return INT_MIN;
+        }
 }
 
 local SExpr

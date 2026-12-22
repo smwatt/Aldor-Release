@@ -7,89 +7,36 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{Automorphism}
-\History{Manuel Bronstein}{4/11/94}{created}
-\Usage{import from \this~R}
-\Params{
-{\em R} & \astype{Ring} & The ring on which the automorphisms operate\\
-}
-\Descr{\this~R provides automorphims on $R$.}
-\begin{exports}
-\category{\astype{Group}}\\
-\asexp{apply}:
-& (\%, R, \astype{Integer}) $\to$ R & Apply a morphism to an element of $R$\\
-\asexp{function}: & \% $\to$ (R $\to$ R) & Action of a morphism\\
-\asexp{morphism}: & (R $\to$ R) $\to$ \% & Create a morphism\\
-                  & (R $\to$ R, R $\to$ R) $\to$ \% & \\
-                  & ((R, \astype{Integer}) $\to$ R) $\to$ \% & \\
-\end{exports}
-#endif
 
 macro Z	== Integer;
 
+-- Historical documentation: Automorphism: Manuel Bronstein; 4/11/94; created.
++++: Automorphism R provides automorphisms on $R$.
++++:
++++: Arguments: $R$: the ring on which the automorphisms operate.
 Automorphism(R:Ring): Group with {
+	+++: Returns $σ^n x$.
+	+++:
+	+++: $σ$ denotes an automorphism of $R$. $x$ denotes an element of $R$.
+	+++: $n$ denotes the number of times to apply (optional).
 	apply: (%, R, n:Integer == 1) -> R;
-#if ALDOC
-\aspage{apply}
-\Usage{ $\sigma x$\\ $\sigma(x, n)$\\
-\name($\sigma$, x)\\ \name($\sigma$, x, n) }
-\Signature{(\%, R, n:\astype{Integer} == 1)}{R}
-\Params{
-$\sigma$ & \% & An automorphism of $R$\\
-{\em x} & R & An element of $R$\\
-{\em n} & \astype{Integer} & The number of times to apply (optional)\\
-}
-\Retval{Returns $\sigma^n x$.}
-#endif
+	+++: Returns the map corresponding to the action of $σ$ on the ring.
+	+++:
+	+++: $σ$ denotes an automorphism of $R$.
 	function: % -> (R -> R);
-#if ALDOC
-\aspage{function}
-\Usage{\name~$\sigma$}
-\Signature{\%}{(R $\to$ R)}
-\Params{ $\sigma$ & \% & An automorphism of $R$\\ }
-\Retval{Returns the map corresponding to the action of $\sigma$ on the ring.}
-#endif
+	+++: Creates $σ$ with $σ x=f(x)$ for every $x∈ R$, where $f$
+	+++: must be a ring morphism. The result is not assumed invertible; trying to use its
+	+++: inverse raises an error.
 	morphism: (R -> R) -> %;
+	+++: Creates an invertible morphism with $σ x=f(x)$ and
+	+++: $σ^{-1}x=f^{-1}(x)$. Both supplied maps must be ring morphisms and inverses
+	+++: of each other.
 	morphism: (R -> R, R -> R) -> %;
+	+++: Creates an invertible morphism with $σ^n x=g(x,n)$ for every $x∈ R$.
+	+++: The supplied map must represent ring morphisms and must also be defined for
+	+++: negative integers. Use this form when powers can be computed more efficiently than
+	+++: by repeated iteration, for example for $σ=1_R$.
 	morphism: ((R, Z) -> R) -> %;
-#if ALDOC
-\aspage{morphism}
-\Usage{ \name~f\\ \name($f, f^{-1}$)\\ \name~g }
-\Signatures{
-\name: & (R $\to$ R) $\to$ \%\\
-\name: & (R $\to$ R, R $\to$ R) $\to$ \%\\
-\name: & ((R, \astype{Integer}) $\to$ R) $\to$ \%\\
-}
-\Params{
-{\em f} & R $\to$ R & A function\\
-$f^{-1}$ & R $\to$ R & The inverse function of $f$\\
-{\em g} & (R, \astype{Integer}) $\to$ R & A function\\
-}
-\Descr{
-\name~f creates the morphism $\sigma$ on $R$ given by
-$$
-\sigma x = f(x)
-$$
-for any $x \in R$. The morphism is not necessarily invertible, so any attempt
-to use its inverse causes an error.\\
-\name($f, f^{-1}$) creates the invertible morphism $\sigma$ on $R$ given by
-$$
-\sigma x = f(x)\qquad \sigma^{-1} x = f^{-1}(x)
-$$
-for any $x \in R$.\\
-\name~g creates the morphism $\sigma$ on $R$ given by
-$$
-\sigma^n x = g(x, n)
-$$
-for any $x \in R$. This morphism is considered invertible, so $g$ must also
-be defined for negative integers.}
-\Remarks{The maps passed as arguments must be ring morphisms, and the
-maps $f$ and $f^{-1}$ must be inverses of each other. When an efficient
-algorithm for computing $\sigma^n$ is known, for example for $\sigma = 1_R$,
-then the form \name~g with g:~(R, Integer) $\to$ R should be used to
-avoid repeated iterations of $\sigma$, which is the default behavior.}
-#endif
 } == add {
 	macro Rep == ((R, Z) -> R);
 

@@ -200,6 +200,15 @@ fiBIntMod(FiBInt a, FiBInt b)
                 exit(1);
         }
         r = bintMod((BInt) a, (BInt) b);
+        /* bintMod is also the truncating-remainder implementation used by
+         * fiBIntRem and internal modular algorithms.  Normalize only here.
+         */
+        if (bintIsNeg(r)) {
+                BInt normalized = bintIsNeg((BInt) b) ? bintMinus(r, (BInt) b)
+                                                      : bintPlus(r, (BInt) b);
+                bintFree(r);
+                r = normalized;
+        }
         return (FiBInt) r;
 }
 

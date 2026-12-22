@@ -16,6 +16,36 @@
 # include "axlobs.h"
 # include "tinfer.h"
 # include "ti_sef.h"
+# include "foamscalar.h"
+# include "optfoam.h"
+# include "foamscalarsem.h"
+# include "compcfg.h"
+# include "lib.h"
+# include <algorithm>
+# include <vector>
+
+/* Inspect the existing named assertions, including inherited property
+ * categories. No extra fact registry or serialized representation is needed. */
+bool
+tfHasOperationProperties(TForm category)
+{
+        std::vector<TForm> pending{category}, seen;
+        while (!pending.empty()) {
+                TForm type = pending.back();
+                pending.pop_back();
+                tfFollow(type);
+                if (std::find(seen.begin(), seen.end(), type) != seen.end()) continue;
+                seen.push_back(type);
+                if (tfIsGeneral(type) && tfHasExpr(type) &&
+                    sefoHasOperationParameters(tfGetExpr(type)))
+                        return true;
+                List<Syme> parents = tfGetCatParents(type, true);
+                for (List<Syme> p = parents; p; p = cdr(p))
+                        if (symeIsSelfSelf(car(p))) pending.push_back(symeType(car(p)));
+                listFree<Syme>(parents);
+        }
+        return false;
+}
 
 bool    tfDebug         = false;
 bool    tfExprDebug     = false;
@@ -367,6 +397,7 @@ tfInit(void)
         tfTest          = tfNewSymbol(TF_Test);
         tfLiteral       = tfNewSymbol(TF_Literal);
         tfType          = tfNewSymbol(TF_Type);
+        tfDataType      = tfNewSymbol(TF_DataType);
         tfCategory      = tfNewSymbol(TF_Category);
 
         tfDomain        = tfWith(tfNone(), tfNone());
@@ -506,6 +537,11 @@ local TForm     tfpApply        (Stab, AbSyn);
 TForm
 tfPending(Stab stab, AbSyn ab)
 {
+        if (abHasTag(ab, AB_Paren)) {
+                TForm result = tfPending(stab, ab->abParen.expr);
+                abSetTForm(ab, result);
+                return result;
+        }
         TForm           tf;
         static int      serialNo = 0, depthNo = 0;
         int             serialThis;
@@ -608,6 +644,7 @@ tfp0IdSyme(Stab stab, Symbol sym)
 
         if ((sym == ssymExit)           ||
             (sym == ssymType)           ||
+            (sym == ssymDataType)       ||
             (sym == ssymCategory)       ||
             (sym == ssymTest)           ||
             (sym == ssymLiteral))
@@ -648,6 +685,7 @@ tfp0IdTForm(Symbol sym)
 
              if (sym == ssymExit)       tf = tfExit;
         else if (sym == ssymType)       tf = tfType;
+        else if (sym == ssymDataType)   tf = tfDataType;
         else if (sym == ssymCategory)   tf = tfThird(listNil<Syme>);
         else if (sym == ssymTest)       tf = tfTest;
         else if (sym == ssymLiteral)    tf = tfLiteral;
@@ -958,9 +996,15 @@ tfpApply(Stab stab, AbSyn ab)
                 tf = tfp0General(stab, ab);
 
         else if (abSyme(op)
-                 && tfSymesEqModExtends(symeOriginal(abSyme(op)),
-                                        symeOriginal(syme))) {
+                 && (tfSymesEqModExtends(symeOriginal(abSyme(op)),
+                                         symeOriginal(syme)) ||
+                     (sym == ssymArrow &&
+                      tiMapConstructorKind(symeType(abSyme(op))) &&
+                      tiMapConstructorKind(symeType(syme))))) {
                 /* This syme is one of the known special tform ops. */
+                /* Both canonical arrow constructors produce TF_Map. Do not
+                 * turn a selected ordinary constructor into TF_General merely
+                 * because the generalized overload is first in the scope. */
                 tf = tfp0OpTForm(sym, argc);
                 for (i = 0; i < argc; i += 1)
                         tfArgv(tf)[i] = tfp0Float(stab, abApplyArg(ab, i));
@@ -1044,6 +1088,7 @@ local TForm     tfmExcept       (Stab, AbSyn, TForm);
 TForm
 tfMeaning(Stab stab, AbSyn ab, TForm tf)
 {
+        if(abHasTag(ab,AB_Paren)) return tfMeaning(stab,ab->abParen.expr,tf);
         static int      serialNo = 0, depthNo = 0;
         int             serialThis;
 
@@ -1159,12 +1204,13 @@ tfm0FoamType(TForm tf)
 
         switch (symeKind(syme)) {
         case SYME_Export:
-                ntf = tfDefineeType(symeType(syme));
-                chk = tfIsType(ntf);
+                chk=(symeMachineInterface(syme) || symeLegacyMachineDeclaration(syme)) &&
+                    tfIsType(tfDefineeType(symeType(syme)));
                 break;
         case SYME_Import:
                 ntf = tfDefineeType(symeExporter(syme));
-                chk = tfIsTheId(ntf, ssymMachine) || tfIsTheId(ntf, ssymBasic);
+                chk = tfIsTheId(ntf, ssymMachine) || tfIsTheId(ntf, ssymBasic) ||
+                      tfIsTheId(ntf,Symbol::internConst("MachineNew"));
                 break;
         default:
                 break;
@@ -1184,6 +1230,11 @@ tfm0FoamType(TForm tf)
         else if (sym == ssymNil)        tag = FOAM_Nil;
         else if (sym == ssymPtr)        tag = FOAM_Ptr;
         else if (sym == ssymArr)        tag = FOAM_Arr;
+        else if((symeIsImport(syme) && tfIsTheId(ntf,Symbol::internConst("MachineNew"))) ||
+                symeModernMachineInterface(syme)) {
+                auto target=optScalarTarget();
+                tag=foamMachineCarrier(sym.string(),target.wordWidth,target.floatWidth);
+        }
         tfSetFoamType(tf, tag);
 }
 
@@ -1463,6 +1514,9 @@ tfToAbSyn0(TForm tf, bool pretty)
         case TF_Type:
                 ab = abNewId(SrcPos::none, ssymType);
                 break;
+        case TF_DataType:
+                ab = abNewId(SrcPos::none, ssymDataType);
+                break;
         case TF_Category:
                 ab = abNewId(SrcPos::none, ssymCategory);
                 break;
@@ -1735,6 +1789,11 @@ tfTransferSemantics(TForm ntf, TForm tf)
 TForm
 tfSyntaxFrAbSyn(Stab stab, AbSyn ab)
 {
+        if (abHasTag(ab, AB_Paren)) {
+                TForm result = tfSyntaxFrAbSyn(stab, ab->abParen.expr);
+                abSetTForm(ab, result);
+                return result;
+        }
         Stab    nstab = (abStab(ab) ? abStab(ab) : stab);
         TForm   tf, tfret;
 
@@ -1770,7 +1829,7 @@ tfSyntaxFrAbSyn(Stab stab, AbSyn ab)
 TForm
 tfSyntaxMap(Stab stab, AbSyn map, TForm tfret)
 {
-        AbSyn   ab, abarg = abMapArg(map);
+        AbSyn   ab, abarg = abSkipParens(abMapArg(map));
         Length  i, argc = abArgc(abarg);
         TForm   tf, tfarg;
 
@@ -1864,7 +1923,7 @@ tfSyntaxExtend(Stab stab, AbSyn id, AbSyn type)
 TForm
 tfSyntaxExtendMap(Stab stab, AbSyn map, TForm tfret)
 {
-        AbSyn   abarg = abMapArg(map);
+        AbSyn   abarg = abSkipParens(abMapArg(map));
         Length  i, argc = abArgc(abarg);
         TForm   tfarg;
 
@@ -1935,6 +1994,7 @@ tfForwardFrSyntax(TForm otf, TForm ntf)
 TForm
 tfPendingFrSyntax(Stab stab, AbSyn ab, TForm tf)
 {
+        ab=abSkipParens(ab);
         tfFollow(tf);
 
         if (tfIsSyntax(tf))
@@ -1954,7 +2014,7 @@ tfPendingFrSyntax(Stab stab, AbSyn ab, TForm tf)
 local void
 tfPendingFrSyntaxMap(Stab stab, AbSyn ab, TForm tf)
 {
-        AbSyn   abarg = abMapArg(ab);
+        AbSyn   abarg = abSkipParens(abMapArg(ab));
         AbSyn   abret = abMapRet(ab);
         TForm   tfarg = tfMapArg(tf);
         TForm   tfret = tfMapRet(tf);
@@ -2434,6 +2494,196 @@ tfGetCategory(TForm tf)
  *
  *****************************************************************************/
 
+/* DataType is a kind. A with refinement may restrict that kind independently
+ * of its exported mathematical interface. Concrete layout is derived from the
+ * private add body, not from an application of DataType. */
+// Kind predicates must not start inference of an unrelated domain/category.
+// In particular, forcing sefo here changes conditional-import resolution.
+TForm
+tfKindConstraint(TForm tf)
+{
+        // Unlike tfDefineeType, do not infer a definition's value or load a
+        // trigger. These are declaration facts used during overload selection.
+        for (unsigned depth = 0; tf && depth < 64; ++depth) {
+                if (tfIsForward(tf) || tfIsSubst(tf) || tfIsDeclare(tf) ||
+                    tfIsDefine(tf) || tfIsAssign(tf))
+                        tf = tfArgv(tf)[0];
+                else
+                        return tf;
+        }
+        return tfUnknown;
+}
+
+local TForm
+tfKnownCategory(TForm tf)
+{
+        TForm category = tfUnknown;
+        if (tfHasUnique(tf) && !tfIsUnknown(tfTUnique(tf)))
+                category = tfTUnique(tf);
+        else if (tfHasPoss(tf) && tpossIsUnique(tfTPoss(tf)))
+                category = tpossUnique(tfTPoss(tf));
+        else if (tfIsId(tf) && tfIdSyme(tf)) {
+                Syme syme = tfIdSyme(tf);
+                if (syme->kind != SYME_Trigger && !(syme->bits & SYME_BIT_LAZY))
+                        category = syme->type;
+        }
+        if (category && tfIsDefine(category) && tfArgv(category)[1] == tf)
+                category = tfArgv(category)[0];
+        if (!category) category = tfUnknown;
+        return category;
+}
+
+local bool tfIsDataCategory0(TForm, StoRootVector<TForm> &);
+
+/* An inferred constant alias records its value in Define while its declaration
+ * can remain Unknown. Follow only the already-known definition; do not start
+ * inference or erase the distinction between a category and its domains. */
+local TForm
+tfKnownCategoryAlias(TForm kind)
+{
+        if (!kind || !tfIsDefine(kind)) return NULL;
+        TForm declared = tfKindConstraint(tfArgv(kind)[0]);
+        if (tfIsCategory(declared) || tfIsCategorySyntax(declared) || tfIsUnknown(declared))
+                return tfArgv(kind)[1];
+        return NULL;
+}
+
+local bool
+tfIsDataCategoryParent(AbSyn parent, StoRootVector<TForm> &seen)
+{
+        if (abIsNothing(parent) || abHasTag(parent, AB_Declare) ||
+            abHasTag(parent, AB_Default))
+                return false;
+        if (abHasTag(parent, AB_Sequence)) {
+                for (Length i = 0; i < abArgc(parent); ++i)
+                        if (tfIsDataCategoryParent(abArgv(parent)[i], seen)) return true;
+                return false;
+        }
+        if (abIsTheId(parent, ssymDataType)) return true;
+        TForm kind = tfUnknown;
+        if (abState(parent) == AB_State_HasUnique) kind = abTUnique(parent);
+        else if (abState(parent) == AB_State_HasPoss && tpossIsUnique(abTPoss(parent)))
+                kind = tpossUnique(abTPoss(parent));
+        else if (abIsId(parent) && abSyme(parent)) {
+                Syme syme = abSyme(parent);
+                if (syme->kind != SYME_Trigger && !(syme->bits & SYME_BIT_LAZY))
+                        kind = syme->type;
+        }
+        else if (abTForm(parent)) kind = tfKnownCategory(abTForm(parent));
+        if (TForm value = tfKnownCategoryAlias(kind))
+                return tfIsDataCategory0(value, seen);
+        kind = tfKindConstraint(kind);
+        return tfIsThird(kind) && tfIsDataCategory0(tfThirdRestrictions(kind), seen);
+}
+
+local bool
+tfIsDataCategory0(TForm category, StoRootVector<TForm> &seen)
+{
+        category = tfKindConstraint(category);
+        if (tfIsDataType(category)) return true;
+        if (std::find(seen.begin(), seen.end(), category) != seen.end()) return false;
+        seen.push_back(category);
+        bool result = false;
+        if (tfIsWith(category))
+                result = tfIsDataCategory0(tfArgv(category)[0], seen);
+        else if (tfIsWithSyntax(category)) {
+                AbSyn ab = tfGetExpr(category);
+                result = tfIsDataCategoryParent(ab->abWith.base, seen) ||
+                         tfIsDataCategoryParent(ab->abWith.within, seen);
+        }
+        else if (tfIsJoin(category)) {
+                for (Length i = 0; i < tfJoinArgc(category); ++i)
+                        if (tfIsDataCategory0(tfArgv(category)[i], seen)) {
+                                result = true;
+                                break;
+                        }
+        }
+        else if (tfIsGeneral(category)) {
+                TForm kind = tfKnownCategory(category);
+                if (TForm value = tfKnownCategoryAlias(kind))
+                        result = tfIsDataCategory0(value, seen);
+                kind = tfKindConstraint(kind);
+                // A named category retains its refinement in Third restrictions.
+                // The category object itself is still an ordinary Type value.
+                result = result || (tfIsThird(kind) && tfIsDataCategory0(tfArgv(kind)[0], seen));
+        }
+        seen.pop_back();
+        return result;
+}
+
+bool
+tfIsDataCategory(TForm category)
+{
+        StoRootVector<TForm> seen;
+        return tfIsDataCategory0(category, seen);
+}
+
+bool
+tfIsIntrinsicDomain(TForm tf)
+{
+        StoRootVector<TForm> seen;
+        while (tf) {
+                tf = tfKindConstraint(tf);
+                if (tfIsNotDomain(tf) || tfIsUnknown(tf)) return false;
+                TForm kind = tfKnownCategory(tf);
+                if (tfIsDataCategory(kind)) return true;
+                // Follow a constant domain alias, not equal physical carriers.
+                if (!kind || !tfIsDefine(kind) ||
+                    !tfIsUnknown(tfKindConstraint(tfArgv(kind)[0])))
+                        return false;
+                if (std::find(seen.begin(), seen.end(), tf) != seen.end()) return false;
+                seen.push_back(tf);
+                tf = tfArgv(kind)[1];
+        }
+        return false;
+}
+
+/* Physical layout belongs to the semantic domain binding, not to its category:
+ * two domains in the same category may have different private representations.
+ * Follow aliases and the compiler's % definition without exposing private Rep. */
+FoamTag
+tfDataCarrier(TForm tf)
+{
+        StoRootVector<TForm> seen;
+        while (tf) {
+                if (std::find(seen.begin(), seen.end(), tf) != seen.end()) return FOAM_LIMIT;
+                if (tfIsForward(tf) || tfIsSubst(tf)) {
+                        seen.push_back(tf);
+                        tf = tfArgv(tf)[0];
+                        continue;
+                }
+                if (!tfIsAbSyn(tf)) return FOAM_LIMIT;
+                AbSyn ab = tfGetExpr(tf);
+                if (abHasTag(ab, AB_Qualify)) ab = ab->abQualify.what;
+                if (!abIsId(ab) || !abSyme(ab)) return FOAM_LIMIT;
+                Syme syme = abSyme(ab);
+                FoamTag tag = symeDataCarrier(syme);
+                if (tag != FOAM_LIMIT) return tag;
+                // Old AO has no carrier field. Do not infer unrelated types
+                // just to establish absence: conditional-import order matters.
+                if (syme->lib && syme->lib->hdr.verMinor == 0) return FOAM_LIMIT;
+                TForm type = syme->type;
+                if (syme->lib && syme->lib->hdr.verMinor >= 1)
+                        type = symeType(syme);
+                tag = symeDataCarrier(syme);
+                if (tag != FOAM_LIMIT) return tag;
+                if (!type || !tfIsDefine(type)) return FOAM_LIMIT;
+                TForm declared = tfKindConstraint(tfArgv(type)[0]);
+                if (!tfIsType(declared) && !tfIsDataType(declared) &&
+                    !tfIsUnknown(declared) && !tfIsDataCategory(declared))
+                        return FOAM_LIMIT;
+                seen.push_back(tf);
+                tf = tfArgv(type)[1];
+        }
+        return FOAM_LIMIT;
+}
+
+bool
+tfDataCarrierSupported(FoamTag tag)
+{
+        return foamIsPointerFreeRepresentation(tag) || tag==FOAM_Word || tag==FOAM_Box;
+}
+
 List<Syme>
 tfCopySelf(TForm to, TForm from)
 {
@@ -2494,7 +2744,7 @@ tfDefSelf(Stab stab, TForm tf)
         if (tfSelf(tf) || tfGetSelf(stab, tf))
                 return tfSelf(tf);
 
-        ntf = tfDefineOfType(tf);
+        ntf = tfDefineOfType(tf, tfIsDataCategory(tf) ? tfDataType : tfType);
         stab = tfDefStab(stab, tf);
         syme = stabDefLexVar(stab, ssymSelf, ntf);
         stabSetSubstable(stab);
@@ -2682,6 +2932,11 @@ tfGetCatSelfFrWith(Sefo sefo)
 
         symes = listNil<Syme>;
         for (i = 0; i < argc; i++) {
+                List<AbSyn> ids = abDeclaredIds(argv[i]);
+                if (ids) {
+                        listFree<AbSyn>(ids);
+                        continue;
+                }
                 Sefo    id = abDefineeIdOrElse(argv[i], NULL);
 
                 if (abTag(argv[i]) == AB_Nothing)
@@ -2781,6 +3036,19 @@ tfGetCatSelfSelf(TForm cat)
                 else
                         /* Don't cache if semantics may come later. */
                         return symes;
+        }
+
+        /* A Category-valued parameter has no known exports yet. Preserve it
+         * as the usual %% parent so binding it can recover those exports. */
+        if (!symes && tfIsId(cat)) {
+                Syme input = abSyme(tfGetExpr(cat));
+                if (input && symeIsParam(input) &&
+                    tfIsCategory(tfDefineeType(symeType(input)))) {
+                        Syme parent = symeNewExport(ssymSelfSelf, cat,
+                                                    symeDefLevel(input));
+                        symeSetDefault(parent);
+                        symes = listCons<Syme>(parent, listNil<Syme>);
+                }
         }
 
         tfHasSelfSelf(cat) = true;
@@ -2936,6 +3204,15 @@ abGetCatParents(Sefo sefo)
 
         xsymes = isymes = dsymes = listNil<Syme>;
         for (i = 0; i < argc; i++) {
+                List<AbSyn> ids = abDeclaredIds(argv[i]);
+                if (ids) {
+                        for (; ids; ids = listFreeCons<AbSyn>(ids)) {
+                                assert(abSyme(car(ids)));
+                                xsymes = listCons<Syme>(abSyme(car(ids)),
+                                                        xsymes);
+                        }
+                        continue;
+                }
                 id = abDefineeIdOrElse(argv[i], NULL);
 
                 if (abTag(argv[i]) == AB_Nothing)
@@ -3014,6 +3291,11 @@ tfGetCatParentsFrIf(TForm cat)
 
         esymes = tfGetCatParentsFrInner(tfIfElse(cat));
         esymes = listCopy<Syme>(esymes);
+        cond = abNewNot(SrcPos::none, cond);
+        for (symes = esymes; symes; symes = cdr(symes)) {
+                car(symes) = symeCopy(car(symes));
+                symeAddCondition(car(symes), cond, true);
+        }
         symes = listNConcat<Syme>(tsymes, esymes);
         tfSetParents(cat, listCopy<Syme>(symes));
         return symes;
@@ -3188,6 +3470,17 @@ tfCatExportsPendingFrWith(Sefo sefo)
         }
 
         for (i = 0; i < argc; i += 1) {
+                List<AbSyn> ids = abDeclaredIds(argv[i]);
+                if (ids) {
+                        bool pendingIds = false;
+                        for (List<AbSyn> p = ids; p; p = cdr(p))
+                                if (!abSyme(car(p)))
+                                        pendingIds = true;
+                        listFree<AbSyn>(ids);
+                        if (pendingIds)
+                                return tfUnknown;
+                        continue;
+                }
                 AbSyn   id = abDefineeIdOrElse(argv[i], NULL);
 
                 if (abTag(argv[i]) == AB_Nothing)
@@ -3453,6 +3746,13 @@ tfAddCatExports(TForm tf, List<Syme> symes)
         List<Syme>        nsymes;
         List<Syme>        mods = tfGetCatSelf(tf);
 
+        /* Parent exports have now expanded, including any newly bound
+         * category parameters. Their receiver selves belong to this cache. */
+        for (List<Syme> ps = symes; ps; ps = cdr(ps))
+                if (symeIsSelfSelf(car(ps)))
+                        tfAddSelf(tf, tfGetCatSelf(symeType(car(ps))));
+        mods = tfSelf(tf);
+
         nsymes = tfJoinExportLists(mods, tfCatExports(tf), symes, NULL);
 
         return tfSetCatExports(tf, nsymes);
@@ -3463,6 +3763,13 @@ tfAddThdExports(TForm tf, List<Syme> symes)
 {
         List<Syme>        nsymes;
         List<Syme>        mods = tfGetThdSelf(tf);
+
+        /* Parent exports have now expanded, including any newly bound
+         * category parameters. Their receiver selves belong to this cache. */
+        for (List<Syme> ps = symes; ps; ps = cdr(ps))
+                if (symeIsSelfSelf(car(ps)))
+                        tfAddSelf(tf, tfGetCatSelf(symeType(car(ps))));
+        mods = tfSelf(tf);
 
         nsymes = tfJoinExportLists(mods, tfThdExports(tf), symes, NULL);
 
@@ -4084,6 +4391,16 @@ tfGetCatImportsFrWith(Sefo sefo, List<Syme> bsymes)
 
         xsymes = isymes = dsymes = listNil<Syme>;
         for (i = 0; i < argc; i++) {
+                List<AbSyn> ids = abDeclaredIds(argv[i]);
+                if (ids) {
+                        for (; ids; ids = listFreeCons<AbSyn>(ids)) {
+                                Syme syme = abSyme(car(ids));
+                                assert(syme);
+                                if (symeIsExport(syme))
+                                        xsymes = listCons<Syme>(syme, xsymes);
+                        }
+                        continue;
+                }
                 id = abDefineeIdOrElse(argv[i], NULL);
 
                 if (abTag(argv[i]) == AB_Nothing)
@@ -4256,6 +4573,11 @@ tfGetCatConstantsFrWith(Sefo sefo)
         }
 
         for (i = 0; i < argc; i++) {
+                List<AbSyn> ids = abDeclaredIds(argv[i]);
+                if (ids) {
+                        listFree<AbSyn>(ids);
+                        continue;
+                }
                 Sefo    id = abDefineeIdOrElse(argv[i], NULL);
 
                 if (abTag(argv[i]) == AB_Nothing)
@@ -4610,12 +4932,21 @@ tfNewRepSyme(Stab stab, Symbol sym, TForm tf, Hash code)
 local List<Syme>
 tfSymesFrDeclare(Sefo sefo)
 {
-        List<Syme>        symes = listNil<Syme>;
-        Sefo            id    = abDefineeIdOrElse(sefo, NULL);
-        Syme            syme  = id ? abSyme(id) : NULL;
-
-        if (syme) symes = listCons<Syme>(syme, symes);
-        return symes;
+        List<Syme> symes = listNil<Syme>;
+        List<AbSyn> ids = abDeclaredIds(sefo);
+        // tfDeclare supplies the already extracted, singular identifier.
+        if (!ids) {
+                Sefo id = abDefineeIdOrElse(sefo, NULL);
+                if (id && abSyme(id))
+                        return listCons<Syme>(abSyme(id), symes);
+                return symes;
+        }
+        for (; ids; ids = listFreeCons<AbSyn>(ids)) {
+                Syme syme = abSyme(car(ids));
+                if (syme)
+                        symes = listCons<Syme>(syme, symes);
+        }
+        return listNReverse<Syme>(symes);
 }
 
 local List<Syme>
@@ -4684,6 +5015,26 @@ tfSymesFrMulti(TForm tf)
         return symes;
 }
 
+/* Unlike the broader scope/usage predicate above, this proves an actual
+ * occurrence in a later argument or result type, including imported maps. */
+bool
+tfMapArgUsedInType(TForm tf, Length index)
+{
+        if (!tfIsAnyMap(tf) || index >= tfMapArgc(tf)) return false;
+        Syme syme = tfDefineeSyme(tfMapArgN(tf, index));
+        if (!syme || !symeIsParam(syme)) return false;
+        Length argc = tfMapArgc(tf);
+        for (Length j = index + 1; j <= argc; ++j) {
+                // A Define may include an implementation; only its type counts.
+                TForm use = tfDefineeType(j == argc ? tfMapRet(tf) : tfMapArgN(tf, j));
+                if (tfIsPending(use) || tfIsSyntax(use)) continue;
+                tformFreeVars(use);
+                if (tfFVars(use) && listMember<Syme>(tfFVars(use).symes(), syme, symeEqual))
+                        return true;
+        }
+        return false;
+}
+
 local List<Syme>
 tfSymesFrMap(TForm tf)
 {
@@ -4702,7 +5053,11 @@ tfSymesFrMap(TForm tf)
                 TForm   tfi = tfMapArgN(tf, i);
                 Syme    syme = tfDefineeSyme(tfi);
 
-                if (syme != 0 && tfSymeInducesDependency(syme, tf))
+                bool binds = syme && tfSymeInducesDependency(syme, tf);
+                /* Aliases/imports may lose the original Stab and usage flags.
+                 * Recover actual type-level occurrences, not value-body use. */
+                if (!binds) binds = tfMapArgUsedInType(tf, i);
+                if (binds)
                         symes = listCons<Syme>(syme, symes);
         }
         symes = listNReverse<Syme>(symes);
@@ -5072,7 +5427,19 @@ tfSymesFrTrailingArray(Stab stab, TForm tf, Sefo sefo)
                 Sefo    argi = abDefineeIdOrElse(abArgvAs(AB_Comma, isefo)[i], NULL);
                 TForm   tfe;
 
-                if (!si || !argi) continue;
+                if (!si || !argi) {
+                        /* A singleton positional header has no label enum. */
+                        if (iargc == 1) {
+                                tfm = tfMap(tfMulti(1, me), tfi);
+                                syme = tfNewRepSyme(stab, ssymApply, tfm, code);
+                                symes = listCons<Syme>(syme, symes);
+
+                                tfm = tfMap(tfMulti(2, me, tfi), tfi);
+                                syme = tfNewRepSyme(stab, ssymSetBang, tfm, code);
+                                symes = listCons<Syme>(syme, symes);
+                        }
+                        continue;
+                }
                 assert(abTag(argi) == AB_Id);
 
                 /*
@@ -5100,7 +5467,19 @@ tfSymesFrTrailingArray(Stab stab, TForm tf, Sefo sefo)
                 Sefo    argi = abDefineeIdOrElse(abArgvAs(AB_Comma, asefo)[i], NULL);
                 TForm   tfe;
 
-                if (!si || !argi) continue;
+                if (!si || !argi) {
+                        /* A singleton positional tail has only its element index. */
+                        if (aargc == 1) {
+                                tfm = tfMap(tfMulti(2, me, tfSingleInteger), tfi);
+                                syme = tfNewRepSyme(stab, ssymApply, tfm, code);
+                                symes = listCons<Syme>(syme, symes);
+
+                                tfm = tfMap(tfMulti(3, me, tfSingleInteger, tfi), tfi);
+                                syme = tfNewRepSyme(stab, ssymSetBang, tfm, code);
+                                symes = listCons<Syme>(syme, symes);
+                        }
+                        continue;
+                }
                 assert(abTag(argi) == AB_Id);
                 /*
                  * apply: (me, SingleInteger, 'ni') -> Ai
@@ -5849,6 +6228,7 @@ TForm   tfExit;
 TForm   tfLiteral;
 TForm   tfTest;
 TForm   tfType;
+TForm   tfDataType;
 TForm   tfTypeTuple;
 TForm   tfCategory;
 TForm   tfDomain;
@@ -6100,9 +6480,15 @@ tfDefine(TForm tf, AbSyn val)
 TForm
 tfDefineOfType(TForm tf)
 {
+        return tfDefineOfType(tf, tfType);
+}
+
+TForm
+tfDefineOfType(TForm tf, TForm kind)
+{
         TForm   ntf;
 
-        ntf = tfNewNode(TF_Declare, 1, tfType);
+        ntf = tfNewNode(TF_Declare, 1, kind);
         tfSetMeaningArgs(ntf);
 
         ntf = tfNewNode(TF_Define, 2, ntf, tf);
@@ -6118,7 +6504,7 @@ tfIsDefineOfType(TForm tf)
 
         if (tfIsDefine(tf) && tfIsDeclare(tfDefineDecl(tf))) {
                 tf = tfDeclareType(tfDefineDecl(tf));
-                result = tfIsType(tf) || tfIsUnknown(tf);
+                result = tfIsType(tf) || tfIsDataType(tf) || tfIsUnknown(tf);
         }
 
         return result;
@@ -6455,6 +6841,43 @@ tfMultiFrList(List<TForm> tfl)
 
         tfMultiAfter(tf);
         return tf;
+}
+
+// Interpret one complete choice of producer types at a time. Keeping
+// the components of an overloaded producer together avoids inventing
+// combinations that no overload returns. A single value (including a
+// stored Cross or Tuple) contributes one slot. Never recurse into it.
+TForm
+tfSpliceMulti(AbSyn list, TForm types)
+{
+        assert(tfIsMulti(types) && tfMultiArgc(types) == abArgc(list));
+        int  count = 0;
+        bool spread = false;
+        for (int i = 0; i < abArgc(list); ++i) {
+                if (abHasTag(abArgv(list)[i], AB_Splice) &&
+                    tfIsMulti(tfMultiArgN(types, i))) {
+                        count += tfMultiArgc(tfMultiArgN(types, i));
+                        spread = true;
+                }
+                else
+                        ++count;
+        }
+        if (!spread)
+                return types;
+
+        TForm result = tfNewEmpty(TF_Multiple, count);
+        int   k = 0;
+        for (int i = 0; i < abArgc(list); ++i) {
+                TForm t = tfMultiArgN(types, i);
+                if (abHasTag(abArgv(list)[i], AB_Splice) && tfIsMulti(t)) {
+                        for (int j = 0; j < tfMultiArgc(t); ++j)
+                                tfArgv(result)[k++] = tfMultiArgN(t, j);
+                }
+                else
+                        tfArgv(result)[k++] = t;
+        }
+        tfMultiAfter(result);
+        return result;
 }
 
 TForm
@@ -7746,12 +8169,19 @@ tfIsTypeTuple(TForm tf)
 }
 
 bool
+tfIsDataTypeTuple(TForm tf)
+{
+        return tfIsTuple(tf) && tfIsDataType(tfTupleArg(tf));
+}
+
+bool
 tfIsCategoryContext(TForm tf, AbSyn ab)
 {
         if (tfIsUnknown(tf) || tfIsNone(tf))
                 return false;
 
-        if (tfIsCategory(tf) || tfIsTypeTuple(tf))
+        if (tfIsCategory(tf) || tfIsDataType(tf) || tfIsTypeTuple(tf) ||
+            tfIsDataTypeTuple(tf))
                 return true;
 
         if (abUseIsDContext(ab))
@@ -7953,6 +8383,7 @@ struct tform_info tformInfoTable[] = {
         {TF_Variable,   "Variable",     "Variable",     0, 1},
         {TF_With,       "With",         "With",         0, 2},
         {TF_Except,     "Except",       "Except",       0, 2},
+        {TF_DataType,   "DataType",     "DataType",     0, 0},
 
         {TF_LIMIT,      "LIMIT",        "LIMIT",        0, 0}
 };

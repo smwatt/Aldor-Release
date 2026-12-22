@@ -4,32 +4,18 @@
 --
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"
 
-#if ALDOC
-\thistype{MakePartialRing}
-\History{Manuel Bronstein}{15/04/98}{created}
-\Usage{import from \this(R, f)}
-\Params{
-R & \astype{Ring} & A ring\\
-f & R $\to$ \astype{Partial} \astype{Integer} & A retraction to the integers\\
-}
-\Descr{\this(R, f) is a partial ring isomorphic to R. The function $f$
-is used to retract elements of this partial ring to integers whenever
-possible. This type can be used in order to build an evaluator that
-interprets expression trees into R.}
-\begin{exports}
-\category{\astype{PartialRing}}\\
-\asexp{coerce}:
-& R $\to$ \% & Convert an element of R to one of the partial ring\\
-\asexp{coerce}:
-& \% $\to$ R & Convert an element of the partial ring to one of R\\
-\end{exports}
-#endif
 
+-- Historical documentation: MakePartialRing: Manuel Bronstein; 15/04/98; created.
++++: MakePartialRing(R, f) is a partial ring isomorphic to R. The function $f$ is used
++++: to retract elements of this partial ring to integers whenever possible. This type
++++: can be used in order to build an evaluator that interprets expression trees into R.
++++:
++++: $f$ denotes a retraction to the integers.
 MakePartialRing(R:Ring, int:R -> Partial Integer): PartialRing with {
 	coerce: R -> %;
 	coerce: % -> R;

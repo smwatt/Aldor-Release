@@ -1,6 +1,6 @@
 "tuple0.as", line 30: (3,4,5,6)
-                      .^
-[L30 C2] #1 (Error) Have determined 16 possible types for the expression.
+                      ^
+[L30 C1] #1 (Error) Have determined 16 possible types for the expression.
 	Meaning 1: Integer, Integer, Integer, Integer
 	Meaning 2: SingleInteger, Integer, Integer, Integer
 	Meaning 3: Integer, SingleInteger, Integer, Integer

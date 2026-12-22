@@ -353,6 +353,9 @@ File options:
                     ai      (*) Source after inclusion      (from .as)
                     ap      (*) Macro-expanded parse tree   (from .as)
                     asy     (*) Symbol information
+                    md      (*) Markdown documentation (from .as or .ao)
+                    tex     (*) LaTeX documentation fragment (from .as or .ao)
+                    axy     (*) Extended symbol information
                     ao      (*) Machine-independent object
                     fm      (*) Foam code
                     lsp     (*) Lisp code
@@ -397,28 +400,28 @@ Optimization options:
 
   -Q <opt>        Turn on optimization <opt>.
   -Q no-<opt>     Turn off optimization <opt>.
-                                                           Q0  Q1  Q2  Q3  Q4
-  -Q all          All supported optimizations.                          X   X
-  -Q inline       Allow open coding of functions.                   X   X   X
-  -Q inline-all   Allow open coding of any functions.                   X   X
+                                                          Q0  Q1  Q2  Q3  Q4
+  -Q all          All supported optimizations.                         X   X
+  -Q inline       Allow open coding of functions.                  X   X   X
+  -Q inline-all   Allow open coding of any functions.                  X   X
   -Q inline-limit=<n> Set max inline code factor to <n>.   1   1   5   6   8
   -Q inline-size=<n>  Set max inline code size to <n>.     1   1  10  20  40
-  -Q cfold        Evaluate constants at compile time.           X   X   X   X
-  -Q ffold        Evaluate floating point constants.                X   X   X
-  -Q hfold        Evaluate type code computations.              X   X   X   X
-  -Q deadvar      Eliminate unused variables and values.        X   X   X   X
-  -Q dassign      Eliminate assignments to dead variables.          X   X   X
-  -Q peep         Local ``peep-hole'' optimizations.            X   X   X   X
-  -Q cprop        Copy propagation.                                 X   X   X
-  -Q cse          Common sub-expression elimination.                X   X   X
-  -Q env          Various environment optimisations.                X   X   X
-  -Q emerge       Eliminate lexical levels and records.             X   X   X
-  -Q emerge-rr    Eliminate raw records.                            X   X   X
-  -Q flow         Simplify computed tests and jumps.                X   X   X
-  -Q cast         Reduce the number of casts.                       X   X   X
-  -Q cc           Use the C compiler's optimizer.                   X   X   X
-  -Q del-assert   Do not check 'assert' statements.                 X   X   X
-  -Q cc-fnonstd   Possibly faster but not IEEE compliant                    X
+  -Q cfold        Evaluate constants at compile time.          X   X   X   X
+  -Q ffold        Evaluate floating point constants.               X   X   X
+  -Q hfold        Evaluate type code computations.             X   X   X   X
+  -Q deadvar      Eliminate unused variables and values.       X   X   X   X
+  -Q dassign      Eliminate assignments to dead variables.         X   X   X
+  -Q peep         Local ``peep-hole'' optimizations.           X   X   X   X
+  -Q cprop        Copy propagation.                                X   X   X
+  -Q cse          Common sub-expression elimination.               X   X   X
+  -Q env          Various environment optimisations.               X   X   X
+  -Q emerge       Eliminate lexical levels and records.            X   X   X
+  -Q emerge-rr    Eliminate raw records.                           X   X   X
+  -Q flow         Simplify computed tests and jumps.               X   X   X
+  -Q cast         Reduce the number of casts.                      X   X   X
+  -Q cc           Use the C compiler's optimizer.                  X   X   X
+  -Q del-assert   Do not check 'assert' statements.                X   X   X
+  -Q cc-fnonstd   Possibly faster but not IEEE compliant                   X
 
                   Combinations can be used, e.g. `-Q3 -Qno-ffold'.
                   The option `-Qcc' may exclude `-Z' on some platforms.
@@ -480,9 +483,9 @@ C++ generation options:  Control the behaviour of `-Fc++'.
 
   -P no-discrim-return
                   Won't discriminate functions on the return type.  Names of
-                  the functions will be as the original, however the code
+                   the functions will be as the original, however the code
                   generated for overloaded functions on the return type only
-                  won't always compile.  This option is the default.
+                   won't always compile.  This option is the default.
 
 Lisp generation options:  Control the behaviour of `-Flsp'.
   -S common       `-Flsp' produces Common Lisp code   (the default).

@@ -20,16 +20,10 @@ macro {
  "GMP version: must be linked with GMP (Free Software Foundation)";
 }
 
-#if ALDOC
-\thistype{AlgebraLibraryInformation}
-\History{Manuel Bronstein}{24/9/2001}{created}
-\Usage{import from \this}
-\Descr{\this~provides version information about the \libalgebra{} library.}
-\begin{exports}
-\category{\altype{VersionInformationType}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: AlgebraLibraryInformation: Manuel Bronstein; 24/9/2001;
+-- created.
++++: AlgebraLibraryInformation provides version information about the Algebra library.
 AlgebraLibraryInformation: VersionInformationType == add {
 	name:String	== "libalgebra";
 	version:String	== VER;

@@ -1,0 +1,19 @@
+; Exact lowest-finite binary32 and binary64 constants.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init))
+ (DDecl Consts (Decl Prog "smoke" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0) (Prog 0 2 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq
+    (If (Cast Bool (ScalarOp Bits32_EQ
+      (ScalarOp Flo32_BitcastBits32 (ScalarOp Flo32_MinVal))
+      (Bits32 255 255 127 255))) 0)
+    (BCall Halt (SInt 109)) (Label 0)
+    (If (Cast Bool (ScalarOp Bits64_EQ
+      (ScalarOp Flo64_BitcastBits64 (ScalarOp Flo64_MinVal))
+      (Bits64 255 255 255 255 255 255 239 255))) 1)
+    (BCall Halt (SInt 110)) (Label 1)
+    (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))))

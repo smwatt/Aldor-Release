@@ -1,0 +1,69 @@
+/* Separately compiled record client; mathematical and allocation checks. */
+#include <stdint.h>
+#include <stdio.h>
+#include "client.c"
+extern unsigned long stoBytesAlloc;
+extern double *fi0RecAlloc(unsigned long, int);
+static unsigned records;
+double *probeRecAlloc(unsigned long bytes, int tag) {
+    ++records;
+    return fi0RecAlloc(bytes, tag);
+}
+#define W(n) ((FiWord)(uintptr_t)(n))
+void probeForeignClear(FiWord a) { probePut(a,W(0),W(0)); }
+int main(void) {
+    @INIT@();
+    ((void (*)(FiEnv))@CLOSURE@->prog->fun)(@CLOSURE@->env);
+    const unsigned lengths[] = {0,1,2,7,8,9,15,16,17,31,32,33,64};
+    unsigned checks=0, failures=0, retained=0;
+    unsigned long allocated=0;
+    for (unsigned k=0;k<sizeof lengths/sizeof *lengths;++k) {
+        unsigned n=lengths[k], capacity=n+5;
+        FiWord a=probeNew(W(capacity));
+        for (unsigned pass=0;pass<3;++pass) {
+            uint64_t expected=0;
+            for (unsigned i=0;i<capacity;++i) {
+                uint64_t value=UINT64_MAX-(uint64_t)(i%7);
+                probePut(a,W(i),W(value));
+                if (i<n) expected+=value+UINT64_C(4);
+            }
+            fiStoForceGC();
+            unsigned beforeRecords=records;
+            unsigned long beforeBytes=stoBytesAlloc;
+            uint64_t got=(uint64_t)(uintptr_t)recordProbe(a,W(n));
+            unsigned long bytes=stoBytesAlloc-beforeBytes;
+            unsigned objects=records-beforeRecords;
+            ++checks;
+            if (got!=expected) ++failures;
+            if (pass) {
+                checks+=2; retained+=objects; allocated+=bytes;
+                if (objects || bytes) ++failures;
+            }
+            fiStoForceGC();
+            for (unsigned i=0;i<capacity;++i) {
+                uint64_t value=UINT64_MAX-(uint64_t)(i%7);
+                if (i<n) value+=UINT64_C(4);
+                ++checks;
+                if ((uint64_t)(uintptr_t)probeGet(a,W(i))!=value) ++failures;
+            }
+            /* The scalar argument is read once, before the callee mutates
+             * precisely that backing array. One textual use inside a loop
+             * does not mean one dynamic use of the scalar value. */
+            uint64_t captured=UINT64_MAX-UINT64_C(123);
+            probePut(a,W(0),W(captured));
+            uint64_t folded=(uint64_t)(uintptr_t)capturedProbe(a,a,W(n));
+            ++checks;
+            if (folded!=captured*(uint64_t)n) ++failures;
+            probePut(a,W(0),W(captured));
+            ++checks;
+            if ((uint64_t)(uintptr_t)lateProbe(a)!=captured) ++failures;
+            ++checks;
+            if ((uint64_t)(uintptr_t)numeralProbe()!=UINT64_C(81)) ++failures;
+            probePut(a,W(0),W(captured));
+            ++checks;
+            if ((uint64_t)(uintptr_t)callProbe(a)!=captured) ++failures;
+        }
+    }
+    printf("CHECKS %u FAIL %u RECORDS %u BYTES %lu\n",checks,failures,retained,allocated);
+    return failures!=0;
+}

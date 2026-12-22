@@ -275,6 +275,7 @@ extern void     sxiInit                 (void);
 #define SXRW_SrcPos     (1L<<2)
 #define SXRW_NoSrcPos   (1L<<3)
 #define SXRW_Packages   (1L<<4)
+#define SXRW_Guile      (1L<<5)
 
 #define SXRW_AsIs       (0L)
 #define SXRW_Default    (SXRW_FoldCase | SXRW_NoSrcPos)

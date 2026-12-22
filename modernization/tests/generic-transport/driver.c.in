@@ -1,0 +1,147 @@
+/* Copyright (C) 2026 Stephen M. Watt. See legal/LICENSE. */
+#include "foam_c.h"
+#include <stdio.h>
+#include <limits.h>
+extern unsigned long stoBytesAlloc;
+extern FiClos $declarations;
+extern FiWord $recordValue;
+extern int INIT__0_generic(void);
+extern int INIT__0_wide(void);
+extern int INIT__0_access(void);
+extern int INIT__0_values(void);
+extern int INIT__0_gpartial(void);
+extern int INIT__0_rclient(void);
+extern int INIT__0_ainline(void);
+extern int INIT__0_acclient(void);
+extern int INIT__0_client(void);
+extern int INIT__0_once(void);
+static unsigned long checks;
+#define CHECK(x) do { ++checks; if (!(x)) { fprintf(stderr, "FAIL %lu: %s\n", checks, #x); return 1; } } while (0)
+static int same(FiBits128 a, FiBits128 b) { return a.lo == b.lo && a.hi == b.hi; }
+static FiWord word0(FiClos f) { return ((FiWord(*)(FiEnv))f->prog->fun)(f->env); }
+static FiWord word1(FiClos f, FiWord x) { return ((FiWord(*)(FiEnv,FiWord))f->prog->fun)(f->env,x); }
+static FiWord adapt(FiBits128 x) { return ((FiWord(*)(FiEnv,FiBits128))$adaptWide->prog->fun)($adaptWide->env,x); }
+static FiBits128 extract(FiWord x) { return ((FiBits128(*)(FiEnv,FiWord))$extractWide->prog->fun)($extractWide->env,x); }
+static FiBits128 wide1(FiClos f, FiBits128 x) { return ((FiBits128(*)(FiEnv,FiBits128))f->prog->fun)(f->env,x); }
+static FiBits128 captured(FiClos f) { return ((FiBits128(*)(FiEnv))f->prog->fun)(f->env); }
+static const FiBits128 corpus[] = {
+$corpus
+};
+int main(void) {
+    unsigned long before, wide_bytes = 0, visits;
+    unsigned long source_adapt, source_extract, gc_extract = 0;
+    unsigned long partial_int_bytes, partial_wide_bytes;
+    unsigned long partial_raw_int_bytes, partial_raw_wide_bytes;
+    FiWord integer, generic, partial, raw_partial;
+    FiClos retained;
+    fiInitialiseFpu();
+    INIT__0_generic(); INIT__0_wide(); INIT__0_access(); INIT__0_acclient(); INIT__0_values(); INIT__0_gpartial(); INIT__0_rclient(); INIT__0_ainline(); INIT__0_client(); INIT__0_once();
+    word0($generic_init); word0($wide_init); word0($access_init); word0($acclient_init); word0($values_init); word0($gpartial_init); word0($rclient_init); word0($ainline_init); word0($client_init); word0($once_init);
+    $scalar_checks
+    /* Force each independently bound lazy operation before its steady sample. */
+    CHECK(word1($extractRecord,$recordValue)==$recordValue);
+    CHECK(word1($adaptRecord,$recordValue)==$recordValue);
+    before=stoBytesAlloc;
+    for (unsigned i=0; i<100; ++i) {
+        CHECK(word1($extractRecord,$recordValue)==$recordValue);
+        CHECK(word1($adaptRecord,$recordValue)==$recordValue);
+    }
+    CHECK(stoBytesAlloc==before);
+    integer = word0($integerSample);
+    generic = word1($adaptInteger,integer);
+    CHECK(generic == integer);
+    CHECK(word1($extractInteger,generic) == integer);
+    CHECK(word1($integerRound,integer) == integer);
+    CHECK(word1($accessInt,integer) == integer);
+    CHECK(word1($inlineInt,integer) == integer);
+    CHECK(word1($inlineMiddle,integer) == integer);
+    CHECK(word1($partialInt,integer) == integer);
+    before=stoBytesAlloc;
+    partial=word1($wrapInt,generic);
+    partial_int_bytes=stoBytesAlloc-before;
+    CHECK(partial_int_bytes>0);
+    before=stoBytesAlloc;
+    CHECK(word1($getInt,partial)==generic);
+    CHECK(stoBytesAlloc==before);
+    raw_partial=word1($wrapRawInt,integer);
+    CHECK(word1($getRawInt,raw_partial)==integer);
+    before=stoBytesAlloc;
+    raw_partial=word1($wrapRawInt,integer);
+    partial_raw_int_bytes=stoBytesAlloc-before;
+    CHECK(partial_raw_int_bytes>0);
+    before=stoBytesAlloc;
+    CHECK(word1($getRawInt,raw_partial)==integer);
+    CHECK(stoBytesAlloc==before);
+    /* First-use domain and export initialization is outside transport samples. */
+    for (unsigned i=0; i<sizeof corpus/sizeof corpus[0]; ++i) {
+        FiBits128 x=corpus[i];
+        CHECK(same(wide1($rBits128,x),x));
+        CHECK(same(extract(adapt(x)),x));
+        CHECK(same(wide1($wideRound,x),x));
+        CHECK(same(wide1($wideNested,x),x));
+        CHECK(same(wide1($wideOnce,x),x));
+        CHECK(same(wide1($accessWide,x),x));
+        CHECK(same(wide1($inlineWide,x),x));
+        CHECK(same(wide1($resultWide,x),x));
+        CHECK(same(wide1($partialWide,x),x));
+    }
+    before=stoBytesAlloc;
+    CHECK(word1($integerAdapt,integer)==integer);
+    source_adapt=stoBytesAlloc-before;
+    before=stoBytesAlloc;
+    CHECK(word1($integerGet,generic)==integer);
+    source_extract=stoBytesAlloc-before;
+    before=stoBytesAlloc;
+    for (unsigned i=0; i<200; ++i) {
+        CHECK(word1($adaptInteger,integer)==integer);
+        CHECK(word1($extractInteger,generic)==integer);
+    }
+    CHECK(stoBytesAlloc==before);
+    for (unsigned i=0; i<sizeof corpus/sizeof corpus[0]; ++i) {
+        FiBits128 x=corpus[i];
+        before=stoBytesAlloc;
+        FiWord g=adapt(x);
+        unsigned long bytes=stoBytesAlloc-before;
+        CHECK(bytes>0);
+        if (!wide_bytes) wide_bytes=bytes;
+        CHECK(bytes==wide_bytes);
+        CHECK(foamBoxTag((FoamBoxWord)g)==FOAM_BOX_MLEAF);
+        before=stoBytesAlloc;
+        for (unsigned n=0; n<20; ++n) CHECK(same(extract(g),x));
+        CHECK(stoBytesAlloc==before);
+        visits=word0($visitCount);
+        CHECK(same(wide1($wideOnce,x),x));
+        CHECK(word0($visitCount)==visits+1);
+    }
+    retained=((FiClos(*)(FiEnv,FiBits128))$wideStored->prog->fun)($wideStored->env,corpus[2]);
+    CHECK(same(captured(retained),corpus[2]));
+    generic=adapt(corpus[3]);
+    before=stoBytesAlloc;
+    partial=word1($wrapWide,generic);
+    partial_wide_bytes=stoBytesAlloc-before;
+    CHECK(partial_wide_bytes>0);
+    before=stoBytesAlloc;
+    CHECK(word1($getWide,partial)==generic);
+    CHECK(stoBytesAlloc==before);
+    for (unsigned cycle=0; cycle<5; ++cycle) {
+        for (unsigned i=0; i<200; ++i) (void)adapt(corpus[i % (sizeof corpus/sizeof corpus[0])]);
+        fiStoForceGC();
+        CHECK(same(extract(word1($getWide,partial)),corpus[3]));
+        before=stoBytesAlloc;
+        CHECK(same(captured(retained),corpus[2]));
+        gc_extract+=stoBytesAlloc-before;
+    }
+    raw_partial=((FiWord(*)(FiEnv,FiBits128))$wrapRawWide->prog->fun)($wrapRawWide->env,corpus[3]);
+    CHECK(same(((FiBits128(*)(FiEnv,FiWord))$getRawWide->prog->fun)($getRawWide->env,raw_partial),corpus[3]));
+    before=stoBytesAlloc;
+    raw_partial=((FiWord(*)(FiEnv,FiBits128))$wrapRawWide->prog->fun)($wrapRawWide->env,corpus[3]);
+    partial_raw_wide_bytes=stoBytesAlloc-before;
+    CHECK(partial_raw_wide_bytes>0);
+    before=stoBytesAlloc;
+    CHECK(same(((FiBits128(*)(FiEnv,FiWord))$getRawWide->prog->fun)($getRawWide->env,raw_partial),corpus[3]));
+    CHECK(stoBytesAlloc==before);
+    fiStoForceGC();
+    CHECK(same(((FiBits128(*)(FiEnv,FiWord))$getRawWide->prog->fun)($getRawWide->env,raw_partial),corpus[3]));
+    printf("GENERIC PASS checks=%lu ordinary_bytes=0 wide_adapt_bytes=%lu extract_bytes=0 gc_cycles=5 source_adapt_bytes=%lu source_extract_bytes=%lu gc_source_extract_bytes=%lu partial_int_bytes=%lu partial_wide_bytes=%lu partial_raw_int_bytes=%lu partial_raw_wide_bytes=%lu\n", checks,wide_bytes,source_adapt,source_extract,gc_extract,partial_int_bytes,partial_wide_bytes,partial_raw_int_bytes,partial_raw_wide_bytes);
+    return 0;
+}

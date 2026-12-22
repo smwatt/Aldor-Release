@@ -1,26 +1,13 @@
 --------------------------   sit_OPlist.as   ------------------------
 -- Copyright (c) Manuel Bronstein 1995
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1995-97
 -----------------------------------------------------------------------------
 
 #include "algebra"
 #include "algebrauid"
 
-#if ALDOC
-\thistype{ExpressionTreeList}
-\History{Manuel Bronstein}{15 May 96}{created}
-\Usage{import from \this}
-\Descr{\this~is the list operator for expression trees.}
-\begin{exports}
-\category{\astype{ExpressionTreeOperator}}\\
-\end{exports}
-\begin{remarks}
-The following function is not yet implemented and produces dummy results :
-{\bf fortran}.
-\end{remarks}
-#endif
 	
 macro {
 	Z	== MachineInteger;
@@ -28,6 +15,10 @@ macro {
 	TREE	== ExpressionTree;
 }
 
+-- Historical documentation: ExpressionTreeList: Manuel Bronstein; 15 May 96; created.
++++: ExpressionTreeList is the list operator for expression trees.
++++:
++++: The following function is not yet implemented and produces dummy results : fortran.
 ExpressionTreeList : ExpressionTreeOperator == add {
 	import from String, TREE, ExpressionTreeOperatorTools;
 	import from ExpressionTreeLeaf;

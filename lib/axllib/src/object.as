@@ -24,6 +24,8 @@
 
 Object(C: Category): with {
 	object:		(T: C, T) -> %;
+	+++ Ordinary dependent-pair hook used by typed-pair notation.
+	pair:		(T: C, T) -> %;
 	avail:		% -> (T: C, T);
 }
 == add {
@@ -31,5 +33,6 @@ Object(C: Category): with {
 	import from Rep;
 
 	object	(T: C, t: T) : %	== per [T, t];
+	pair	(T: C, t: T) : %	== object(T, t);
 	avail	(ob: %) : (T: C, T)	== explode rep ob;
 }

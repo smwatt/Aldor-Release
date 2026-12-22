@@ -15,8 +15,11 @@
 
 #include "axlphase.h"
 #include "of_retyp.h"
+#include "inlutil.h"
+#include "foamop.h"
 #include "opttools.h"
 #include "of_peep.h"
+#include "of_peepnew.h"
 #include "of_util.h"
 
 /******************************************************************************
@@ -114,7 +117,7 @@ local Foam      retRetypeExpr           (Foam foam, bool isLhs);
 local void      retRetypeDef            (Foam def);
 
 local void      retRetypeBCall          (Foam foam);
-local FoamTag   retGetNextType          (FoamTag type0, FoamTag type1);
+
 local void      retPromoteTo            (Foam var, FoamTag type, AInt format);
 
 local void      retRearrangeProg        (Foam prog);
@@ -140,6 +143,8 @@ local void      retProgFini             (void);
 void
 retypeUnit(Foam foam)
 {
+        /* Legacy Word promotion erases intermediate scalar widths/FP bitcasts. */
+        if (foamNeedsScalarAwarePasses(foam)) return;
         int i;
         Foam def;
 
@@ -184,7 +189,8 @@ retRetypeProg(Foam prog)
 
         retRearrangeProg(prog);
 
-        prog = peepProg(prog,optIsFloatFoldWanted());
+        prog = optIsNewPeepholeWanted()?peepNewProg(prog,optIsFloatFoldWanted(),optScalarTarget(),nullptr,retProgInfo.formats):
+                                      peepProg(prog,optIsFloatFoldWanted());
 
 
         retProgFini();
@@ -249,6 +255,17 @@ retDDeclFini(Foam ddecl)
  *
  *****************************************************************************/
 
+// Looking through an association identity for a type constraint does not
+// remove it. Its child may be promoted, while substitutions keep the wrapper.
+static Foam
+retConstraintOperand(Foam arg)
+{
+        while (foamTag(arg) == FOAM_Cast || foamTag(arg) == FOAM_NonAssoc)
+                arg = foamTag(arg) == FOAM_Cast ? arg->foamCast.expr
+                                                : foamArgv(arg)[0].code;
+        return arg;
+}
+
 local Foam
 retRetypeExpr(Foam foam, bool isLhs)
 {
@@ -262,9 +279,24 @@ retRetypeExpr(Foam foam, bool isLhs)
         }
         else foamIter(foam, arg, *arg = retRetypeExpr(*arg, false); );
 
-        if (foamTag(foam) == FOAM_BCall)
+        if (foamTag(foam) == FOAM_BCall && !foamIsNewBuiltin(foam))
                 retRetypeBCall(foam);
 
+        else if (foamIsNewBuiltin(foam)) {
+                foamBuiltinValidate(foam);
+                FoamOpInfo info{};
+                foamOpInfo(unsigned(foamArgv(foam)[0].data), info);
+                for (unsigned i = 0; i < info.argumentCount(); ++i) {
+                        Foam arg = foamArgv(foam)[i + 1].code;
+                        arg = retConstraintOperand(arg);
+                        if (retCanBeRetyped(arg)) {
+                                auto slot = info.argument(i);
+                                retPromoteTo(arg, slot.type,
+                                             slot.format < 0 ? emptyFormatSlot
+                                                             : slot.format);
+                        }
+                }
+        }
         else if (otIsDef(foam))
                 retRetypeDef(foam);
 
@@ -350,22 +382,23 @@ retRetypeBCall(Foam foam)
 
         assert(foamTag(foam) == FOAM_BCall);
         op = foam->foamBCall.op;
+        if (op < FOAM_BVAL_START || op >= FOAM_BVAL_LIMIT) return;
 
         foamIter(foam, parg, {
                 Foam    arg = *parg;
                 FoamTag constrType;
+                const int argumentIndex = i++;
 
-                otDereferenceCast(arg);
+                arg=retConstraintOperand(arg);
                 if (!retCanBeRetyped(arg)) continue;
 
-                constrType = (FoamTag) foamBValInfo(op).argTypes[i];
+                constrType = (FoamTag) foamBValInfo(op).argTypes[argumentIndex];
 
                 /* There are no bcall operations on types with
                  * format information
                  */
                 retPromoteTo(arg, constrType, emptyFormatSlot);
 
-                i += 1;
         });
 }
 
@@ -404,8 +437,8 @@ retRetypeCastPar(Foam foam, AInt toType)
  *
  *****************************************************************************/
 
-local FoamTag
-retGetNextType(FoamTag type0, FoamTag type1)
+FoamTag
+retypeTypeJoin(FoamTag type0, FoamTag type1)
 {
 
         if (type0 == type1) return type0;
@@ -492,7 +525,7 @@ retPromoteTo(Foam var, FoamTag type, AInt format)
                 return;
 
         else if (retIsCandidateType(oldType)) {
-                FoamTag newType = (FoamTag) retGetNextType(oldType, type);
+                FoamTag newType = (FoamTag) retypeTypeJoin(oldType, type);
                 retSetCandidateDeclTypeTo(decl, newType);
                 decl->foamDecl.format = format;
         }
@@ -553,10 +586,13 @@ retRearrangeExpr(Foam foam, Foam father)
             otIsDef(father)) return foam;       /* Statement */
 
 
+        /* Descendants may already refer to temporaries created in this walk.
+         * Their declarations are not installed in prog until the walk ends. */
         if (foamTag(foam) == FOAM_Cast &&
             foam->foamCast.type == FOAM_SFlo) {
                 type = foamExprType(foam->foamCast.expr, retProgInfo.prog,
-                                    retProgInfo.formats, NULL, NULL, NULL);
+                                    retProgInfo.formats,
+                                    retProgInfo.newLocals->fbox, NULL, NULL);
                 if (type == FOAM_Word)
                         return retWTOSDef(foam);
         }
@@ -564,7 +600,8 @@ retRearrangeExpr(Foam foam, Foam father)
         if (foamTag(foam) == FOAM_Cast &&
             foam->foamCast.type == FOAM_Word) {
                 type = foamExprType(foam->foamCast.expr, retProgInfo.prog,
-                                    retProgInfo.formats, NULL, NULL, NULL);
+                                    retProgInfo.formats,
+                                    retProgInfo.newLocals->fbox, NULL, NULL);
                 if (type == FOAM_SFlo)
                         return retSTOWDef(foam);
         }
@@ -793,39 +830,7 @@ retAddNewLocalDecls(Foam prog)
 local Foam
 retPeepCasts(Foam foam)
 {
-        Foam value;
-        AInt type;
-
-        foamIter(foam, arg, *arg = retPeepCasts(*arg););
-
-        if (foamTag(foam) != FOAM_Cast) return foam;
-
-        value = foam->foamCast.expr;
-
-        /* Dereference Casts releasing unusefull nodes */
-        while (foamTag(value) == FOAM_Cast) {
-                Foam expr = value->foamCast.expr;
-                foamFreeNode(value);
-                value = expr;
-        }
-
-        if (foamTag(value) == FOAM_BCall)
-                type =  foamBValInfo(value->foamBCall.op).retType;
-
-        else if (foamTag(value) == FOAM_CCall)
-                type = value->foamCCall.type;
-
-        else
-                type = FOAM_NOp;
-
-        if (foam->foamCast.type == type) {
-                foamFreeNode(foam);
-                return value;
-        }
-        else {
-                foam->foamCast.expr = value;
-                return foam;
-        }
+        return inuPeepExpr(foam);
 }
 
 /******************************************************************************

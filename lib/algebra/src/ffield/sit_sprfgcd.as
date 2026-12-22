@@ -1,7 +1,7 @@
 --------------------------- sit_sprfgcd.as ------------------------------
 -- Copyright (c) Manuel Bronstein 2000
 -- Copyright (c) INRIA 2000, Version 0.1.12
--- Logiciel Sum^it ©INRIA 2000, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 2000, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"

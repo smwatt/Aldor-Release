@@ -1,0 +1,1476 @@
+{
+  "captured_ns": 1796032670423873000,
+  "files": [
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/.agents/skills/aldor-development/SKILL.md",
+      "relative": ".agents/skills/aldor-development/SKILL.md",
+      "sha256": "67028594dd2abd3286bb5a7efee7fd45c29288e9d52037b9925e3357f801c4df",
+      "bytes": 29822
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/AGENTS.md",
+      "relative": "libdev/AGENTS.md",
+      "sha256": "8e66c51f6ce83656dfa4d30508f776ff20650d4fed4006094ab6b6e208785cec",
+      "bytes": 12538
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/Makefile",
+      "relative": "libdev/Makefile",
+      "sha256": "4a035e31029c009cda0d12564ce204427a35b7412e2676c8ac3ca3ec2d884df8",
+      "bytes": 21135
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/STATUS.md",
+      "relative": "libdev/STATUS.md",
+      "sha256": "767ebe7b828451b8bfd81131cac9f11de2f8d949da7e242ddf8a53a79f2e0c8e",
+      "bytes": 34513
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/algorithm-bench.c",
+      "relative": "libdev/bench/algorithm-bench.c",
+      "sha256": "70a9524d5c7e6ba276d911fb3a739315a3ef26e803550caf00574bdba701b60e",
+      "bytes": 5766
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/algorithm-bench.py",
+      "relative": "libdev/bench/algorithm-bench.py",
+      "sha256": "452942d982dda49b12a686025722a150245a7f6e525e3bbc51f3629d7583d094",
+      "bytes": 8334
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/algorithm-client.as",
+      "relative": "libdev/bench/algorithm-client.as",
+      "sha256": "e70bd046697411f2afcfae182a54e708eaa109f9311a0b3f8a292568088ab6c0",
+      "bytes": 3365
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/bint-build.py",
+      "relative": "libdev/bench/bint-build.py",
+      "sha256": "635a4acb12f66c7c42926b4da744a03e7dda736deb11f6218f44b6d9e6ee03dd",
+      "bytes": 3060
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/bint-construction-control.py",
+      "relative": "libdev/bench/bint-construction-control.py",
+      "sha256": "0adc8e1a100872c62b3e460e44edc431e78d611359a4212d7082e7b1631c8f41",
+      "bytes": 3275
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/bint-immediate.as",
+      "relative": "libdev/bench/bint-immediate.as",
+      "sha256": "669743c1429f62b0e3f86ff89eded3040931145abf95904e1594bda498a1c83c",
+      "bytes": 2623
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/bint-immediate.py",
+      "relative": "libdev/bench/bint-immediate.py",
+      "sha256": "4f574e45a358a73b9914cedd3ba64636c24d034c28fabc0884da040a584356de",
+      "bytes": 6463
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/bint-tables.py",
+      "relative": "libdev/bench/bint-tables.py",
+      "sha256": "491f3dd5b7070dfcc76cee4823f870a6630ff35894deef37217826071d5d40d9",
+      "bytes": 7892
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/churn.c",
+      "relative": "libdev/bench/churn.c",
+      "sha256": "19249d6ff13446e3d735ef90ffa95cf226367baf3f5cb226adec22500dc5d0ce",
+      "bytes": 1454
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/churn.py",
+      "relative": "libdev/bench/churn.py",
+      "sha256": "8ea889d2635b37eaf52b9c9b1cdf7a56e519573ba48fc840875d020a41bffb05",
+      "bytes": 1655
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/competitive-cases.py",
+      "relative": "libdev/bench/competitive-cases.py",
+      "sha256": "8c84cbed4c478784229f7b2cd32a266ea1632df50c935c09c377b877b3f664a7",
+      "bytes": 2977
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/competitive-cpp.cpp",
+      "relative": "libdev/bench/competitive-cpp.cpp",
+      "sha256": "d2acb1d43d8ba7343a93c579517158a58bc8dec25857d877642b503dfecc326c",
+      "bytes": 5410
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/competitive-cpp.py",
+      "relative": "libdev/bench/competitive-cpp.py",
+      "sha256": "5b3b9fd902667f462dd97af0548c2e1361df9543eabc46e637f9d62e12a93690",
+      "bytes": 4161
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/competitive.as",
+      "relative": "libdev/bench/competitive.as",
+      "sha256": "5c04563f131328af49270ca6e9ae2ac2ab62ccbf9413a8f3e5d52e997af5811b",
+      "bytes": 3512
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/competitive.c",
+      "relative": "libdev/bench/competitive.c",
+      "sha256": "653befa8ca9bb12534eff4ea984a8a5e05c6b81fe162877bcc9444f739f0f54a",
+      "bytes": 8631
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/competitive.py",
+      "relative": "libdev/bench/competitive.py",
+      "sha256": "ee454e36c2041b9fe2e6c030ba0d6fd22b96c40c8d341475ba41dc63d7d8c0a0",
+      "bytes": 6777
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/components-bench.c",
+      "relative": "libdev/bench/components-bench.c",
+      "sha256": "6fdc3cd2f27bb8e8642d2c51cf11ada2c7594f4e965b6268bf355637dbc83ab9",
+      "bytes": 4233
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/components.py",
+      "relative": "libdev/bench/components.py",
+      "sha256": "427492b08f03fb743eddbc43d839fcd7047dd6985ebcc9021e6aad1ede0bfae2",
+      "bytes": 7721
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/digit-bench.c",
+      "relative": "libdev/bench/digit-bench.c",
+      "sha256": "ecf09ba7f949778c8f6a3a58e375098fc8accbbf4d018045b40cc0e4f240efd5",
+      "bytes": 5951
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/digit-bench.py",
+      "relative": "libdev/bench/digit-bench.py",
+      "sha256": "7486163024ed7872a0ac5b68d271ee074bc6c46d49e186860c80e053a83e26b5",
+      "bytes": 3678
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/division-bench.c",
+      "relative": "libdev/bench/division-bench.c",
+      "sha256": "2afdea848db2d19e12519ed8d492d2d814f884bf378c607ab3c7b7088f959ad9",
+      "bytes": 4419
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/division-bench.py",
+      "relative": "libdev/bench/division-bench.py",
+      "sha256": "994405482ebceef2a75b4b03b769a8f9e2a55117f401077b6d2ef7084568359a",
+      "bytes": 4158
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/entry-cost.as",
+      "relative": "libdev/bench/entry-cost.as",
+      "sha256": "891f2d07fe2e2302b455688e5dbda8b1a079534a89b4826eaf4cf25af382d551",
+      "bytes": 2347
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/entry-cost.c",
+      "relative": "libdev/bench/entry-cost.c",
+      "sha256": "1033f159daa052f178ba295fae4e84be117074b57eb2de68cc769b46f7c4c1c5",
+      "bytes": 3733
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/entry-cost.py",
+      "relative": "libdev/bench/entry-cost.py",
+      "sha256": "be4bfb46fff9a46fbd0b61a76993d6b1e2cd1c2ae15ba275248a19368cde71d0",
+      "bytes": 3411
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/historical-bint.c",
+      "relative": "libdev/bench/historical-bint.c",
+      "sha256": "b83a6b5785e69a66f60de8642c035773ddbecac23930360e7c3ac345a0cab41b",
+      "bytes": 10628
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/historical-bint.py",
+      "relative": "libdev/bench/historical-bint.py",
+      "sha256": "4b73e186b64901d7093d1f608e2f764f12cfc04adfbbc9282662c0217fb88919",
+      "bytes": 10412
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/immediate-bench.py",
+      "relative": "libdev/bench/immediate-bench.py",
+      "sha256": "48f5cb944a19232575c6356eadf018730966a8f8c42984c367128149aef2b689",
+      "bytes": 7446
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/immediate-client.as",
+      "relative": "libdev/bench/immediate-client.as",
+      "sha256": "afb334dabf452cfed91b621cc8c0d61f45ba6c0010d6495e4e18681cf499027b",
+      "bytes": 3588
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/integer-bench.c",
+      "relative": "libdev/bench/integer-bench.c",
+      "sha256": "7a860f669118b49f2eec711b3f86dea147ef8ed96fc9f2108804781498cee2fc",
+      "bytes": 11944
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/integer-bench.py",
+      "relative": "libdev/bench/integer-bench.py",
+      "sha256": "81723c2bded3ef61915b3cd79bef24ef94286828674039d746a254c2b7e20267",
+      "bytes": 7755
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/l1.9-lowering.py",
+      "relative": "libdev/bench/l1.9-lowering.py",
+      "sha256": "369086b8502f70bce0e4e4f66bec67021971bc5b207ccea4d965414269820067",
+      "bytes": 5022
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/l1.9-plans.py",
+      "relative": "libdev/bench/l1.9-plans.py",
+      "sha256": "9633747d2bfeaeada18e72d7645ac02a8c81ff795191eea5a0f3f40b74766a6d",
+      "bytes": 1993
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/l1.9-tables.py",
+      "relative": "libdev/bench/l1.9-tables.py",
+      "sha256": "6fd57a41ab03cf748906c6489e52f297e86579f866ceb0be0f84fc645929bc1d",
+      "bytes": 6141
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/matched-runtime.py",
+      "relative": "libdev/bench/matched-runtime.py",
+      "sha256": "c3b269efaf3a3f05380d3a3b6f135bd19ef762f008ff24a35b7c8333be555d4f",
+      "bytes": 2326
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/mini-bench.as",
+      "relative": "libdev/bench/mini-bench.as",
+      "sha256": "6f9c4395933ea8da57df8ce43e4496af2ea9ad19ed9725c56e14882be23ba047",
+      "bytes": 644
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/montgomery-reference.cpp",
+      "relative": "libdev/bench/montgomery-reference.cpp",
+      "sha256": "5830b99f4d6281bda9a33c7c3cb65987015cba09cb4fbccd41c87d4d5a11dda2",
+      "bytes": 4172
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/newton-trace.py",
+      "relative": "libdev/bench/newton-trace.py",
+      "sha256": "dca3be59b29a5e5e1861d7ff5b8a04e23c0866cda375dcfd4376a29f30199943",
+      "bytes": 3823
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/ntt-bench.c",
+      "relative": "libdev/bench/ntt-bench.c",
+      "sha256": "9352c7d75da2da57230bd8959734b8c6f41459110801c67bfd08cf17f2fef3cf",
+      "bytes": 4693
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/ntt-bench.py",
+      "relative": "libdev/bench/ntt-bench.py",
+      "sha256": "a46fd93e46f09409ba60e8a20b693f46ce11fa2573bb2e83eeecc8ef48f88ed5",
+      "bytes": 12497
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/ntt_constexpr_zmod.cpp",
+      "relative": "libdev/bench/ntt_constexpr_zmod.cpp",
+      "sha256": "0129995bf316d6c6b9155ff279f61d10e728c5f9022d45aeab0432db1afcd87d",
+      "bytes": 22920
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/primitive-cost.py",
+      "relative": "libdev/bench/primitive-cost.py",
+      "sha256": "57e125bbdedab1f05ef625bc6ae19770a68bc6a2a65a30efda36e60a1e217098",
+      "bytes": 6909
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/promotion-bench.c",
+      "relative": "libdev/bench/promotion-bench.c",
+      "sha256": "e3461bf0968eb4d4288c009ce61cff378c9f00657c57fc31d94416a269586fba",
+      "bytes": 2456
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/promotion-bench.py",
+      "relative": "libdev/bench/promotion-bench.py",
+      "sha256": "15ac63b6a44418a62b94bde902052ab69156d146b7d43506ff76f4967aed5203",
+      "bytes": 7149
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/promotion-client.as",
+      "relative": "libdev/bench/promotion-client.as",
+      "sha256": "23e8b11c2dad300513b86af12eb88f44441ee2ec2f1ac26fd092811cad14a055",
+      "bytes": 2820
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/radix-bench.as",
+      "relative": "libdev/bench/radix-bench.as",
+      "sha256": "bdde2c7a2cae4945c9f9a42f6a7a1a174f0d08e929d689651c006789bd69557f",
+      "bytes": 1947
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/radix-bench.c",
+      "relative": "libdev/bench/radix-bench.c",
+      "sha256": "52065e385c37715a5ff9dddb8dd0c794ddca77a9b9501a463523b43ec897152c",
+      "bytes": 5881
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/radix-bench.py",
+      "relative": "libdev/bench/radix-bench.py",
+      "sha256": "9c3f06e841e03b2768bb5393334d2f589b7482d97032c75dd646f2517dee3f11",
+      "bytes": 8502
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/radix-curves.py",
+      "relative": "libdev/bench/radix-curves.py",
+      "sha256": "46cfddf6b4ad62c1368da1808d1584dab8d8b57cfe20f342bf08781f2392d263",
+      "bytes": 4559
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/replacement-bench.c",
+      "relative": "libdev/bench/replacement-bench.c",
+      "sha256": "afaec7fc3df52cfe75082405a46f030498a48e5877f892b4c59e1c06fbc57408",
+      "bytes": 6426
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/replacement-bench.py",
+      "relative": "libdev/bench/replacement-bench.py",
+      "sha256": "83c594f9614d39be0bae9cfa06f42fede45f9fb6f826baea9b75caa3b89ce2b8",
+      "bytes": 3697
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/replay-allocation.py",
+      "relative": "libdev/bench/replay-allocation.py",
+      "sha256": "7f9a54907c4890d3a55a2a20dffb78ccbdd648bc860f600c9fa63cecfc4b56dc",
+      "bytes": 5725
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/research-bench.c",
+      "relative": "libdev/bench/research-bench.c",
+      "sha256": "fe6c64bc20663e1a073881cbd0841535fd95fd934e73b1d3574547eb7e148ed5",
+      "bytes": 5870
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/research.py",
+      "relative": "libdev/bench/research.py",
+      "sha256": "01ee62c85333c1f565d946edcb47ad71c22eeddd182dd2676a462f480bf63d06",
+      "bytes": 7770
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/scalar-bench.as",
+      "relative": "libdev/bench/scalar-bench.as",
+      "sha256": "23e5973833ac74b102f46ffe920ac33e10ff4a6db4eed43ccd372a23f2708fc0",
+      "bytes": 1701
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/scalar-bench.py",
+      "relative": "libdev/bench/scalar-bench.py",
+      "sha256": "adf57ab55031f3ac6d5f0e102f6d1173a842f92636fc08bfa7c6c1ceba1538ba",
+      "bytes": 1239
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/storage-bench.c",
+      "relative": "libdev/bench/storage-bench.c",
+      "sha256": "779a7026a9baf60d05774b90138a85233f23492fa8d5d79599cca7344f971ce5",
+      "bytes": 1985
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/storage-bench.py",
+      "relative": "libdev/bench/storage-bench.py",
+      "sha256": "e206e2c5bc46c67acfe212a547c11fa1ec7c7ff0ac366c2047f4074304205372",
+      "bytes": 2256
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/bench/text-groups.py",
+      "relative": "libdev/bench/text-groups.py",
+      "sha256": "4e278b2061cba90e94ff6805debc4187efe1442f02f7478318d3f3a996d12ffe",
+      "bytes": 1831
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/Integer.md",
+      "relative": "libdev/doc/Integer.md",
+      "sha256": "eaba0ff0b24671453f647085530ee2792bb59cc73eba892a26f5eac2345ddbfc",
+      "bytes": 103604
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.1-prompt.md",
+      "relative": "libdev/doc/L1.1-prompt.md",
+      "sha256": "b60eedd5d52f62f823a1d5c68c8b1fd86400ac7f44cf8b9c6759d92485846d3f",
+      "bytes": 10890
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.10-bint-inventory.md",
+      "relative": "libdev/doc/L1.10-bint-inventory.md",
+      "sha256": "decf118c4149a4df0ae52c72763828bb02f4ffcac25d5372b82253f9c798d8e3",
+      "bytes": 37227
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.10-files.md",
+      "relative": "libdev/doc/L1.10-files.md",
+      "sha256": "59ca04009d9caa5306f9f70ff354d0b341ff51d85b424f5113b247e2725e0a91",
+      "bytes": 3030
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.10-readiness.md",
+      "relative": "libdev/doc/L1.10-readiness.md",
+      "sha256": "d8b4270e453787643e6addc498983ce774f8e4101b336137f4b276a4683d123e",
+      "bytes": 40679
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.10-referrals.md",
+      "relative": "libdev/doc/L1.10-referrals.md",
+      "sha256": "9e4c870e7a5f83f82ba7d57c8b7f999aa21f821a3e95c01a3cfd2866a6a0607e",
+      "bytes": 3609
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.11-disposition.md",
+      "relative": "libdev/doc/L1.11-disposition.md",
+      "sha256": "60162f3f8f0f6843a9231597a72440227585726e986260d9a3589aa65e18c9a0",
+      "bytes": 18691
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.11-integration.md",
+      "relative": "libdev/doc/L1.11-integration.md",
+      "sha256": "c9d5b133ec593a4006b67c7936a5556fb0f70bc9a8b986a74f04707b380ccd74",
+      "bytes": 17370
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.11-skill-referral.md",
+      "relative": "libdev/doc/L1.11-skill-referral.md",
+      "sha256": "94ca7a20c3a6921b7292c5382561698169ffacb3e6a4519c5acd954931a94cec",
+      "bytes": 2080
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.11-validation.md",
+      "relative": "libdev/doc/L1.11-validation.md",
+      "sha256": "393585d08aff328213f9f82d63952cbb1a1044843b8530778bc0d5eb1726eb03",
+      "bytes": 14228
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.2-compiler-referral.md",
+      "relative": "libdev/doc/L1.2-compiler-referral.md",
+      "sha256": "bf967e8955871456de81dbb9e6c0d29ba7aaf85275f2a1dcb81add1316ee26d9",
+      "bytes": 10665
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.2-float-draft.as.txt",
+      "relative": "libdev/doc/L1.2-float-draft.as.txt",
+      "sha256": "3e144c359f31b981268a23217a18cb981ac13e6fd77787587d8bf38094d4bef0",
+      "bytes": 16280
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.2-integer-draft.as.txt",
+      "relative": "libdev/doc/L1.2-integer-draft.as.txt",
+      "sha256": "b8d9c6cb6387eea933e0d7c6471310b4fe75f841208368d29105a7a287e08ea5",
+      "bytes": 12361
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.4-primitive-lowering.md",
+      "relative": "libdev/doc/L1.4-primitive-lowering.md",
+      "sha256": "7cf23ecb8202e9e5c0a27b4d453a2f10cc960c5001ea6dc2903606c7788b49ed",
+      "bytes": 2810
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.5-validation.md",
+      "relative": "libdev/doc/L1.5-validation.md",
+      "sha256": "86030d5bf1f23d93eb7eaf45bde379386dc36ba5140e347439ff450936bd7385",
+      "bytes": 25409
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.6-primitive-lowering.md",
+      "relative": "libdev/doc/L1.6-primitive-lowering.md",
+      "sha256": "1a4d9da11cc81cea20092325cff6a4a8b554b494e9b29d25dda66e5cbf5ee1d1",
+      "bytes": 1540
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.6-validation.md",
+      "relative": "libdev/doc/L1.6-validation.md",
+      "sha256": "f04dcf4e068b4c10c211aa38b25594d84f3bd97dd1f58d6274e9645e4c37c12f",
+      "bytes": 112443
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.7-client-code.md",
+      "relative": "libdev/doc/L1.7-client-code.md",
+      "sha256": "c49c56b6c386369bb3c5de73920c78a257bcd1c38f52aea8bdb6f4d284960aaf",
+      "bytes": 80299
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.7-compiler-referral.md",
+      "relative": "libdev/doc/L1.7-compiler-referral.md",
+      "sha256": "fc44270d035a3d89dd8de97cc894f4ac00056c6f5805c5626e0e2c66fefe8ac0",
+      "bytes": 2957
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.7-files.md",
+      "relative": "libdev/doc/L1.7-files.md",
+      "sha256": "ec3684e86a6cae51078d826e9b253e09c2a014c04f272e7d4cb00f42fd9ed18f",
+      "bytes": 3430
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.7-immediate-code.md",
+      "relative": "libdev/doc/L1.7-immediate-code.md",
+      "sha256": "f7ba6b236399c7e820df8993def0407029e6335b6ff588f2c93ff6362aeb48c8",
+      "bytes": 96796
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.7-interface-note.md",
+      "relative": "libdev/doc/L1.7-interface-note.md",
+      "sha256": "bd6e1ec660174d514231fedfd6582cc7765dc57779f12a9acc89661533e2b5b2",
+      "bytes": 1872
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.7-validation.md",
+      "relative": "libdev/doc/L1.7-validation.md",
+      "sha256": "53e3fc8a491cc2d33781c9c2911233e6dac522cf9134adf0a82e4866bd6ab5d4",
+      "bytes": 61932
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.7a-files.md",
+      "relative": "libdev/doc/L1.7a-files.md",
+      "sha256": "d08086f66276c673bb5294a48d7a7e12558b756f2bfdf93404a6e98e9c55d0c4",
+      "bytes": 6759
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.7a-runtime-referral.md",
+      "relative": "libdev/doc/L1.7a-runtime-referral.md",
+      "sha256": "4139cf2aa21c9e63bafee39fddefdd2556ab86c894c2139a5fe19da346ae88a3",
+      "bytes": 5510
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.7a-validation.md",
+      "relative": "libdev/doc/L1.7a-validation.md",
+      "sha256": "29fc1547f6b53ab03588758acc2959cfc1af0696c245d5ddcecdd38899285a02",
+      "bytes": 37393
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.8-compatibility.md",
+      "relative": "libdev/doc/L1.8-compatibility.md",
+      "sha256": "fa77c73ad2e34671fc43b6acbc76b772eba01a766325b19225ac9ad97463a5d2",
+      "bytes": 6090
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.8-files.md",
+      "relative": "libdev/doc/L1.8-files.md",
+      "sha256": "ecc768263c63a2cb0ff6238978b9cc2d4becfe9d0b2ae4d91999651475a693a5",
+      "bytes": 5420
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.8-interface-amendment.md",
+      "relative": "libdev/doc/L1.8-interface-amendment.md",
+      "sha256": "45534ccaacd80b144175c4536c7199b33688af61e2ea2d992646bea6a6c7186c",
+      "bytes": 2071
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.8-validation.md",
+      "relative": "libdev/doc/L1.8-validation.md",
+      "sha256": "e42894f2354c606307ff33c7d6788ad357b1e5f581b61cf7dc9f98a720971d68",
+      "bytes": 27086
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.9-benchmarking.md",
+      "relative": "libdev/doc/L1.9-benchmarking.md",
+      "sha256": "924e03c77032915bd8645ad5a0929073b71d84619ea5fb83339799f8c885a3f7",
+      "bytes": 36015
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.9-compiler-referral.md",
+      "relative": "libdev/doc/L1.9-compiler-referral.md",
+      "sha256": "9ec8b9e485a3b0d49396eadecfcde6e398d5e0e83c715341917beb7bc59e9f91",
+      "bytes": 4876
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/doc/L1.9-files.md",
+      "relative": "libdev/doc/L1.9-files.md",
+      "sha256": "db188bcf20c8179b03dfda95f5fd45a5e983596aa4c7a63e0bb309835207b1e1",
+      "bytes": 3950
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/arithmetic-algorithms.as",
+      "relative": "libdev/src/arithmetic-algorithms.as",
+      "sha256": "68951e12767da2ea946d680579cd781ad37e0b230e86ee5da9673a5451c721f3",
+      "bytes": 4643
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/bint-compatibility.as",
+      "relative": "libdev/src/bint-compatibility.as",
+      "sha256": "0ac23375d81c7c3257ef61dcd17b0dfc0b4c13ea230c7e5ecfc480fc4a3dcce6",
+      "bytes": 5689
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/classical-division.as",
+      "relative": "libdev/src/classical-division.as",
+      "sha256": "d9edaf65751f32979c2f6b7a4df9fc614887b18ae02d4b4da7e5a98062831010",
+      "bytes": 2436
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/classical-multiplication.as",
+      "relative": "libdev/src/classical-multiplication.as",
+      "sha256": "da34fd84ec82d9ea947a61d59215e8837e3e928a29af75e45df51568bfccf308",
+      "bytes": 2170
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/crt-residues.as",
+      "relative": "libdev/src/crt-residues.as",
+      "sha256": "44770435edb851420473c611ccbf9ad9579f8689f118d48a880db2bd7ae2af40",
+      "bytes": 1931
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/digit-arithmetic.as",
+      "relative": "libdev/src/digit-arithmetic.as",
+      "sha256": "525561c3ccb277bf2976c797be8627a570319940ed2de1bb6f68362c1b7861bb",
+      "bytes": 13854
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/division-core.as",
+      "relative": "libdev/src/division-core.as",
+      "sha256": "23bfe8b34da60c90c0ec3023d3777d9ca201f952e391550f8bebccc8774f1be2",
+      "bytes": 5053
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/fixed-float.as",
+      "relative": "libdev/src/fixed-float.as",
+      "sha256": "d88b2f707711130740a96e3ef92484aa33a0a144b4791d6bbe1872bbf7089c5c",
+      "bytes": 16072
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/fixed-integer.as",
+      "relative": "libdev/src/fixed-integer.as",
+      "sha256": "bc0028a921d38991aafbdad417b9e716d952dcc5b781f21615415203f84da564",
+      "bytes": 14964
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/hybrid-division.as",
+      "relative": "libdev/src/hybrid-division.as",
+      "sha256": "50c285068d1e13fcf801c6a2a2fa95d493ef954d63244f3eaf5f36a913fcdbd8",
+      "bytes": 2832
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/hybrid-multiplication.as",
+      "relative": "libdev/src/hybrid-multiplication.as",
+      "sha256": "544556b720e0dda3cbc5cdfc7f8f486eb427ffefd63046c0b2efe0c5cc31ffa4",
+      "bytes": 3252
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/index-digit.as",
+      "relative": "libdev/src/index-digit.as",
+      "sha256": "d489d0c5c0ea3ed46bf30a4c030def118cc2fd479a2e3eefa1a93cec76d56cc3",
+      "bytes": 2165
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/integer-core.as",
+      "relative": "libdev/src/integer-core.as",
+      "sha256": "a0b9f2098afeaf4ddad8f78c267bb180751347fc2b258042eed56044a3cb95b5",
+      "bytes": 54932
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/integer-float.as",
+      "relative": "libdev/src/integer-float.as",
+      "sha256": "55b42a7635de09ec3d32d293b5942b3af68154ab9234bb7cf33f0de72b2816b2",
+      "bytes": 7732
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/integer-functions.as",
+      "relative": "libdev/src/integer-functions.as",
+      "sha256": "6c16961284e83722130834e2f22284e7230a8ce1314b9effa5f6527e62eaf082",
+      "bytes": 5825
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/integer-rep.as",
+      "relative": "libdev/src/integer-rep.as",
+      "sha256": "87311759caf9bd2496ef4814fc84b8f91a623f7abfe34b298e8e82ed22f237bc",
+      "bytes": 2089
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/karatsuba-core.as",
+      "relative": "libdev/src/karatsuba-core.as",
+      "sha256": "f89e4096ce56f03fc432349239a8d2bb3aa7c7d60fae6c212b1d6876936d34fb",
+      "bytes": 4962
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/karatsuba.as",
+      "relative": "libdev/src/karatsuba.as",
+      "sha256": "2b354433124e25f47d565074ff553c2eacd68575711cb752378c6f4d2a39ea3a",
+      "bytes": 3000
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/modular-body.as",
+      "relative": "libdev/src/modular-body.as",
+      "sha256": "b6752fd29a0718f667d452a6049e6650d95f2e46f36d17134b1d87223060e194",
+      "bytes": 5034
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/modular.as",
+      "relative": "libdev/src/modular.as",
+      "sha256": "b4f7d0adc6b16eb4877949ccdc77636f6739a52f51c1e5104c8f021e8b2f4539",
+      "bytes": 990
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/new-array.as",
+      "relative": "libdev/src/new-array.as",
+      "sha256": "ea13930eb38ef254ab20a7407beba94918df49dec1731a47fff6bd72e8e05d94",
+      "bytes": 2286
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/new-integer.as",
+      "relative": "libdev/src/new-integer.as",
+      "sha256": "77d3693bbd5f09a542b101ca46beea2cbeda01b9a5275c09d780eb881e85ffcc",
+      "bytes": 19337
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/ntt-field.as",
+      "relative": "libdev/src/ntt-field.as",
+      "sha256": "d09fd50dfb7d284e09f42f370f0bbaa1a8632f6eddb67acd8df5e5811e28f80d",
+      "bytes": 496
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/ntt-kernel.as",
+      "relative": "libdev/src/ntt-kernel.as",
+      "sha256": "8dc533adade186dcea1662f87118ec1fdefa7a9ca527c9b1b3114450a26cc480",
+      "bytes": 12206
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/ntt.as",
+      "relative": "libdev/src/ntt.as",
+      "sha256": "fc653a74d786a4ea96e4ba6d891e5603ff51a1c46a85d0486cfd852bdda2c2fe",
+      "bytes": 652
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/number-scan.as",
+      "relative": "libdev/src/number-scan.as",
+      "sha256": "4a49c79267f116f69392118aee29551dd3c621195fece44ca5b8e6d7438e771b",
+      "bytes": 6197
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/radix-conversion.as",
+      "relative": "libdev/src/radix-conversion.as",
+      "sha256": "ca871e6bc1d84973224e0f5953ce1c6ec0ed1d41b5d1f70cc78e24baeaa0f692",
+      "bytes": 11233
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/radix-parameters.as",
+      "relative": "libdev/src/radix-parameters.as",
+      "sha256": "526295c4e93673f09b8a9ddf492aa400945451a534f92120365dc77a996aa418",
+      "bytes": 5415
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/recip-core.as",
+      "relative": "libdev/src/recip-core.as",
+      "sha256": "a39acaa1599011729e984aad0c264d1f33bb4224c8b4cea8a53c6899af6314ad",
+      "bytes": 10397
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/reciprocal-division.as",
+      "relative": "libdev/src/reciprocal-division.as",
+      "sha256": "c6fd2f20137a363c032f78f2974f50f65e370cd934958ceda7cf68b056f6cb3c",
+      "bytes": 3114
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/recursive-radix.as",
+      "relative": "libdev/src/recursive-radix.as",
+      "sha256": "87df6dca7fc46a0c676964a563df1165d1a477df1871950da5828e049348777d",
+      "bytes": 12147
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/scalar-support.as",
+      "relative": "libdev/src/scalar-support.as",
+      "sha256": "e21af573cfb243a896f86f1aa8ea5b8a3ec4661872230e03cb3a5e162f7e606c",
+      "bytes": 508
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/scalars.as",
+      "relative": "libdev/src/scalars.as",
+      "sha256": "6e9e04796f0ef71fc61d1f053fbf2c3cf59c024ebc123ef66ff9bd922c983e75",
+      "bytes": 498
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/span-rep.as",
+      "relative": "libdev/src/span-rep.as",
+      "sha256": "612f05fe2c0346c207201ce0394d87919e7b1da71439459f3842481852c0827b",
+      "bytes": 222
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/span.as",
+      "relative": "libdev/src/span.as",
+      "sha256": "a447d1a7cb7c73ce6eeb9bc2eef1a366467ee5ac058bf90ea93aae9bb3b6befa",
+      "bytes": 1923
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/src/storage.as",
+      "relative": "libdev/src/storage.as",
+      "sha256": "5acc2cff5111946b36e87fb5d1636a825628cf8030b18a12af6c97352d68b317",
+      "bytes": 269
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/access-kernel.as",
+      "relative": "libdev/test/access-kernel.as",
+      "sha256": "26fe1dd33e4a87b5e41f9673160f9b2896c12fb84a65da0b29c586c869dee1b9",
+      "bytes": 1728
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/arithmetic-client.as",
+      "relative": "libdev/test/arithmetic-client.as",
+      "sha256": "9bc4d15f29c767396e216a167e5659797c45cc97f843e1e377986f628ae56ed6",
+      "bytes": 2137
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/arithmetic-quality.py",
+      "relative": "libdev/test/arithmetic-quality.py",
+      "sha256": "9825bb68c494b575aa15af952c53f2ffa850303369ec65d01a8bfdab20437bb5",
+      "bytes": 8771
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bigint-check.py",
+      "relative": "libdev/test/bigint-check.py",
+      "sha256": "596db12c7d7f98c3bbb6d2a76a6759a4016a117272ce20fc52feaddd03e92752",
+      "bytes": 15633
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bigint-client.as",
+      "relative": "libdev/test/bigint-client.as",
+      "sha256": "16af5930f555060a413bfde9d3c02e400279bb03cce8d19e634c52f922d4468a",
+      "bytes": 5315
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bigint-controls.as",
+      "relative": "libdev/test/bigint-controls.as",
+      "sha256": "cb8de709768c1fefc9ec47b7591eb8c5fe4c05f038483fe872d48922b8d3f120",
+      "bytes": 2557
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bigint-driver.c",
+      "relative": "libdev/test/bigint-driver.c",
+      "sha256": "28d93d508036448f9a9bf35ecdbf4c89d5a07cc817312837eb39e9cdaf76ce52",
+      "bytes": 6437
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bigint-producer.as",
+      "relative": "libdev/test/bigint-producer.as",
+      "sha256": "2648ced7ab8da30ac3e848dabe96d2e68b84bc703bbcc8a27ba825ba2c3beb9a",
+      "bytes": 554
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bigint-program.as",
+      "relative": "libdev/test/bigint-program.as",
+      "sha256": "e21e81ed4b7cb05c478ce8361dc525f8a0cecf5411768a1b154c096542c2e259",
+      "bytes": 785
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bigint-quality.py",
+      "relative": "libdev/test/bigint-quality.py",
+      "sha256": "9cdf8949fff9b1593d956630a813e00f29084723b6b87f0bbbfb54efabfc2824",
+      "bytes": 4455
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-bootstrap.py",
+      "relative": "libdev/test/bint-bootstrap.py",
+      "sha256": "e7e95b90d6a51d4d1a21588cbda988f97b539da4e2355e3aff4377d555e92cf4",
+      "bytes": 6617
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-final-audit.py",
+      "relative": "libdev/test/bint-final-audit.py",
+      "sha256": "f60621250b2107853aaef0c8baa52f8715f3567a4eea4d3c00b41cea88803791",
+      "bytes": 11254
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-foam-client.as",
+      "relative": "libdev/test/bint-foam-client.as",
+      "sha256": "8ad6602997da7e9c7ed907510ef5caa3756b01eb119fa7ab9f5dbfe21d2db831",
+      "bytes": 1176
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-hosted.py",
+      "relative": "libdev/test/bint-hosted.py",
+      "sha256": "5aa6c46d1a12e970f0f040dee0df54e6b5af1c8808bcc1f6b5999c5dcc21dda0",
+      "bytes": 2738
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-inventory.py",
+      "relative": "libdev/test/bint-inventory.py",
+      "sha256": "52dbdfb627347493d6c45368161514875870c1e038c01ee93bdd1da163faecb6",
+      "bytes": 13145
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-new-entry.as",
+      "relative": "libdev/test/bint-new-entry.as",
+      "sha256": "6b281fb22e8a24b08f357839c073de278f92efab7fdd7e333b7e09a200c2717b",
+      "bytes": 3957
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-old-entry.as",
+      "relative": "libdev/test/bint-old-entry.as",
+      "sha256": "e3bebf717055109a394e278933d663c982395b80bd9562f60017b606723af9eb",
+      "bytes": 1772
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-prototype.py",
+      "relative": "libdev/test/bint-prototype.py",
+      "sha256": "26787e71725b43981b56f4bc0f98c45a785c00ae5c1a2960e47df6fe9e4be6ba",
+      "bytes": 6134
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-quality.py",
+      "relative": "libdev/test/bint-quality.py",
+      "sha256": "42e708ed421144382625a9f64d050924d876a54e614a12341a7ebcadabe73d98",
+      "bytes": 5435
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-readiness.py",
+      "relative": "libdev/test/bint-readiness.py",
+      "sha256": "62ca12f22a3e538a3e7f75fccfca970cb176bdf91ce033db2b40c1991bdf8884",
+      "bytes": 1757
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-semantic-check.py",
+      "relative": "libdev/test/bint-semantic-check.py",
+      "sha256": "0fccbfa420fbc3ce73467b70ff50a59d8dc7f720ef1da3d4dfa698b3a83f9334",
+      "bytes": 4865
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-semantics.c",
+      "relative": "libdev/test/bint-semantics.c",
+      "sha256": "360f0062dcef32ad40a092bca164c9db7c19079e3981af60fcdb3985f28b5f9f",
+      "bytes": 4772
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bint-semantics.py",
+      "relative": "libdev/test/bint-semantics.py",
+      "sha256": "351aa8d6b80f975964694b0bf69d4f60337e2face783e8efe9016189b74765bd",
+      "bytes": 1088
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bits-check.c",
+      "relative": "libdev/test/bits-check.c",
+      "sha256": "ba32ce7527a1cf54571ee659e595e33a6c0fe8e3276b50347733184dac0d1447",
+      "bytes": 2626
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bits-check.py",
+      "relative": "libdev/test/bits-check.py",
+      "sha256": "0895ae50997dac3cd1750b1e41560c59a1ce3a62713dd5d963eb9859626b77ca",
+      "bytes": 3625
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/bits-client.as",
+      "relative": "libdev/test/bits-client.as",
+      "sha256": "5c860cdf6d240c2feccf348b459e1b2369d976d8b6b055758b9ae23234b654ef",
+      "bytes": 1281
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/carrier-test.as",
+      "relative": "libdev/test/carrier-test.as",
+      "sha256": "e6a9dddeeb5c433852967257b2c6ba660ebb8d06ecdc4e960370b1b67bb5f974",
+      "bytes": 1135
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/category-producer.as",
+      "relative": "libdev/test/category-producer.as",
+      "sha256": "66370b465376a291ec10b03899bfaf386c0d362d6ba23618c8096fc54a768bac",
+      "bytes": 637
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/category-test.as",
+      "relative": "libdev/test/category-test.as",
+      "sha256": "3f3a825220ebe143253b01b49629293042aad3013a39bfb90c5179d7317a7230",
+      "bytes": 1247
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/compiler-referral.py",
+      "relative": "libdev/test/compiler-referral.py",
+      "sha256": "ad1de986dd74505be4f92ca652d4a827ff22e5d764f3226b7d6da687cbfaea24",
+      "bytes": 4281
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/digit-check.py",
+      "relative": "libdev/test/digit-check.py",
+      "sha256": "b4995de62fc7c7483ab4cc1ba88b31ca1e75e7996d1d497cd753913608bbae0b",
+      "bytes": 8686
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/digit-code.as",
+      "relative": "libdev/test/digit-code.as",
+      "sha256": "c7edef8c61f6d1dbb647b83eb4f1ce861cdcec0a913194e653996de6e1782c4f",
+      "bytes": 4818
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/digit-driver.c",
+      "relative": "libdev/test/digit-driver.c",
+      "sha256": "763de524124d46dfae29c22749213a3268e50eb29e0bfed9432fc9e2a5bcd51d",
+      "bytes": 3787
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/digit-primitives.as",
+      "relative": "libdev/test/digit-primitives.as",
+      "sha256": "f0250838fdb926f076546a461c2e7b6bd7e18b7239aef1f806ba558b28b9ff21",
+      "bytes": 602
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/digit-quality.py",
+      "relative": "libdev/test/digit-quality.py",
+      "sha256": "a87135b91a608fd5c5112d800f7f029b3ed668748335ca3e66681fd90c1642d0",
+      "bytes": 4773
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/division-check.py",
+      "relative": "libdev/test/division-check.py",
+      "sha256": "da319e59770365e40ea3ff4e0e48df3199f072d34aa2f9887164a353995db99b",
+      "bytes": 10302
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/division-code.as",
+      "relative": "libdev/test/division-code.as",
+      "sha256": "f92f3ce26fbcfd5f6d9b1d56dc7dedc628b78e1c5e4a6169fdd64963158e6217",
+      "bytes": 3438
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/division-driver.c",
+      "relative": "libdev/test/division-driver.c",
+      "sha256": "c11ca5f5dfbcd37b9c2f4773662002441892024248912cfe182256762462224a",
+      "bytes": 2551
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/division-errors.as",
+      "relative": "libdev/test/division-errors.as",
+      "sha256": "ee0cbb8eb5a9aa831384497e9863d7210bb8086419fdf77857c2f0916e5b22e6",
+      "bytes": 1246
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/field_parameters.py",
+      "relative": "libdev/test/field_parameters.py",
+      "sha256": "39307a0d2029aa53215dc2f56fe9ee36536179049462368569a4ac411c2b217f",
+      "bytes": 3191
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/fixed-divisor-check.py",
+      "relative": "libdev/test/fixed-divisor-check.py",
+      "sha256": "ecd93b0ad0f81a185d100c3fe61dc3214a23c0bda9f5cea7fa627693b3c4ef1e",
+      "bytes": 4407
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/fixed-divisor-driver.c",
+      "relative": "libdev/test/fixed-divisor-driver.c",
+      "sha256": "ac95d96a720ad8eee946026666310ad51c9ff1cdeee6992644904118cfd0b9be",
+      "bytes": 2242
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/float-kernel.as",
+      "relative": "libdev/test/float-kernel.as",
+      "sha256": "7335eb940d8dff0eadb15ea90efa219ce498b3261667dcf03cd0744c09967c05",
+      "bytes": 1982
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/float-oracle.py",
+      "relative": "libdev/test/float-oracle.py",
+      "sha256": "9f6b4e5602931ec7c898cc4f1408e5b0f079c359e4ca22f953d3a8aaf90e0737",
+      "bytes": 4172
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/float-test.as",
+      "relative": "libdev/test/float-test.as",
+      "sha256": "c942e36e39453416601e9b5d308653de08c7cff6fa4833fb09d36b773ebb4631",
+      "bytes": 4571
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/float16-test.as",
+      "relative": "libdev/test/float16-test.as",
+      "sha256": "7591af38d463c4f59ed4b0a6995aa75a829dbb1c9de2fc0a0b5b966f88214927",
+      "bytes": 45
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/immediate-constant.as",
+      "relative": "libdev/test/immediate-constant.as",
+      "sha256": "3275f38d8f897d4620235df321ee6f75daa2402df7ab4fa1cd4c32d2c3753bd0",
+      "bytes": 609
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/immediate-referral.py",
+      "relative": "libdev/test/immediate-referral.py",
+      "sha256": "15f13f52b71bbfd183c8d5093942466638161413db402c70a9ee7fb50207d3c6",
+      "bytes": 2749
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/integer-oracle.py",
+      "relative": "libdev/test/integer-oracle.py",
+      "sha256": "eea6e1e626a6566921f66261a5548a8dd2fff8ab909e7786b5783895bf45cc0f",
+      "bytes": 1155
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/integer-test.as",
+      "relative": "libdev/test/integer-test.as",
+      "sha256": "1afd1b88ab4422440b328d46ad9d545f6731de39ba9a11f9047bf7eb40053110",
+      "bytes": 6048
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/karatsuba-check.py",
+      "relative": "libdev/test/karatsuba-check.py",
+      "sha256": "2eda6ff9b2de8f1ce099c483805a32f312d433d9f362448c2428e3dbebe9034e",
+      "bytes": 8778
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/karatsuba-code.as",
+      "relative": "libdev/test/karatsuba-code.as",
+      "sha256": "fd0e4efb879f5eca45a93cc6fd4a73016a7c035d61a1dfc09f76352488a85e11",
+      "bytes": 2136
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/karatsuba-driver.c",
+      "relative": "libdev/test/karatsuba-driver.c",
+      "sha256": "5625026bf146b222347300cdcf1e5e41e90fa0a88210f91c0092c6021e0c2b81",
+      "bytes": 2316
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/language-smoke.as",
+      "relative": "libdev/test/language-smoke.as",
+      "sha256": "50234e49b52bd08143cba08c3b04d7fad6e5cc9d099c51b54550fd0815670a3b",
+      "bytes": 1453
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/math-check.py",
+      "relative": "libdev/test/math-check.py",
+      "sha256": "09093180b8131eb9834b0c81d568df47767e95a1a9aabccea9cf7364633ef6ff",
+      "bytes": 7837
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/math-client.as",
+      "relative": "libdev/test/math-client.as",
+      "sha256": "97b3f0bdba0805c26d5e39d66ec48eb37b98443ef99e262df6dccbe8a8948db9",
+      "bytes": 3621
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/math-driver.c",
+      "relative": "libdev/test/math-driver.c",
+      "sha256": "3ddaece3e7875b83173b05a963e43de8a6db2f43568b6fe5a3f0248d2808cf64",
+      "bytes": 1284
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/math-program.as",
+      "relative": "libdev/test/math-program.as",
+      "sha256": "46d6b99da64c6181eaed898222a347b3fc576089b49ff5048365bccb0dd19199",
+      "bytes": 4003
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/mini-compare.as",
+      "relative": "libdev/test/mini-compare.as",
+      "sha256": "989c3536e71d1889105a37c34af4508751e3e1df5803166572a13c36fbb56e00",
+      "bytes": 1699
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/mini-smoke.as",
+      "relative": "libdev/test/mini-smoke.as",
+      "sha256": "1bec56afda918cec37fac329a73c100688a0d49efbd7906f5e0df62652b1d286",
+      "bytes": 1900
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/modular-check.py",
+      "relative": "libdev/test/modular-check.py",
+      "sha256": "bc11ec008a50f693e49dd6a7b5db077b9184181752e022b77b1aa6d97cf3408e",
+      "bytes": 4733
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/modular-code.as",
+      "relative": "libdev/test/modular-code.as",
+      "sha256": "738a682c26770629efdf33049a22ac66dfcc0679e980886bc938d2355230db46",
+      "bytes": 949
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/ntt-check.py",
+      "relative": "libdev/test/ntt-check.py",
+      "sha256": "f223e38fc3d73e6dde341f271e179ae5dee0552f84b2cb28776397cba3392ecb",
+      "bytes": 4537
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/ntt-reference.py",
+      "relative": "libdev/test/ntt-reference.py",
+      "sha256": "1fb478fd20294fb1952a7345a12c73c4e5e11fc43d4b9d00cd4ce18aa59ed3de",
+      "bytes": 1793
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/ntt-transform.c",
+      "relative": "libdev/test/ntt-transform.c",
+      "sha256": "5e716bbe528ebaec7246357f457a912d9549f957282af1c391eea82b63e69132",
+      "bytes": 1302
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/number-errors.py",
+      "relative": "libdev/test/number-errors.py",
+      "sha256": "b7ffa6a7e8a0157fdd38581868d11a5ad3a09c8be09ce38a54394cf3da8093a3",
+      "bytes": 1153
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/number-test.as",
+      "relative": "libdev/test/number-test.as",
+      "sha256": "f24e696245ea6c9f190de02c4bb9d5d8555141a85a630db133576a9dcf028ff2",
+      "bytes": 2325
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/packed-cast.as",
+      "relative": "libdev/test/packed-cast.as",
+      "sha256": "714c1446e2df70b3c64d296e69a9e6f2e4dfcfb112c9dd0eb0c28b572e933840",
+      "bytes": 238
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/packed-dom.as",
+      "relative": "libdev/test/packed-dom.as",
+      "sha256": "4458735e8300ec8afc77c88a68f0ea65767d70ed420995f7a384321bac7bb13e",
+      "bytes": 945
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/packed-fcall.as",
+      "relative": "libdev/test/packed-fcall.as",
+      "sha256": "64207c2cf70313db67618582cbee3dc9042babf2d07d767671bec6ef53f32909",
+      "bytes": 577
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/packed-fplit.as",
+      "relative": "libdev/test/packed-fplit.as",
+      "sha256": "37b7d9caf1b88887a32026c0d9d217e5af9085507998e1e049d59f13f7318a36",
+      "bytes": 824
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/packed-lit.as",
+      "relative": "libdev/test/packed-lit.as",
+      "sha256": "31cebe9acd221f4b009113de5231a7fefdd87031eb16a5f21d7df7502277a2f1",
+      "bytes": 640
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/packed-multi.as",
+      "relative": "libdev/test/packed-multi.as",
+      "sha256": "826286a3ad2a54e8e76521f871e66b228c32e3e12e7f78ccb9a4ec711eeb46fc",
+      "bytes": 402
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/packed-nest.as",
+      "relative": "libdev/test/packed-nest.as",
+      "sha256": "eb8ce714824445a92898288c3d5ac2c559ed2010a2490e63e289fea9a74d6950",
+      "bytes": 212
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/packed-prod.as",
+      "relative": "libdev/test/packed-prod.as",
+      "sha256": "301d33c42989c81eba4064d96061f851b55fa16bffaef99d3d038311285ef804",
+      "bytes": 519
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/packed-use.as",
+      "relative": "libdev/test/packed-use.as",
+      "sha256": "2af37a0d0b965069b56b8fc919446c53660969a33d029c1c20d93d384029d331",
+      "bytes": 866
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/radix-check.py",
+      "relative": "libdev/test/radix-check.py",
+      "sha256": "ed060870796fbd3e337147e096c8b76c72987c37d80d9029625fcb74abee6a7a",
+      "bytes": 11585
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/radix-code.as",
+      "relative": "libdev/test/radix-code.as",
+      "sha256": "aac6d01ca3bf642b558fb664db29e2e282a16cb99fdc831d02e62c7d461b7b05",
+      "bytes": 3852
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/radix-driver.c",
+      "relative": "libdev/test/radix-driver.c",
+      "sha256": "7befd02aef16cb80e6fd8fec54f2350b7712652ec3b6bccbe5af3e30b4b7507f",
+      "bytes": 3209
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/radix-public-check.py",
+      "relative": "libdev/test/radix-public-check.py",
+      "sha256": "24898930095ed2fbb36a1c393bc7d5caabb352edd92d4dde1aabe37473abb1c5",
+      "bytes": 3993
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/radix-public-code.as",
+      "relative": "libdev/test/radix-public-code.as",
+      "sha256": "efd0636cc69aff2b0f51cff1798cb290970b92f352452c485f18f006a0e4584b",
+      "bytes": 1225
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/radix-public-driver.c",
+      "relative": "libdev/test/radix-public-driver.c",
+      "sha256": "29bd36931483b46c1a876d5dc5c446dafbcdb205096b1a5992484cea5dd964b4",
+      "bytes": 2203
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/radix-quality.py",
+      "relative": "libdev/test/radix-quality.py",
+      "sha256": "836b74fbfd4f477dedf792985ff9837815f3cb450c83a3821ab44db3110ee13e",
+      "bytes": 5804
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/radix-text-check.py",
+      "relative": "libdev/test/radix-text-check.py",
+      "sha256": "1060bb3097bcd281427b20489a9d108394dc8d04ea637ca99f9bbc4001691fea",
+      "bytes": 9324
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/radix-text-driver.c",
+      "relative": "libdev/test/radix-text-driver.c",
+      "sha256": "5917fc8286137a3e80408072ab508aae226d7e1bb041db8ba5b94dd5f9e7b913",
+      "bytes": 3590
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/radix-text.as",
+      "relative": "libdev/test/radix-text.as",
+      "sha256": "ab17e157715bafb57feeac9e85a0ac83e754b0e24d3dc765539a44f3f415b05f",
+      "bytes": 1724
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/reciprocal-model.py",
+      "relative": "libdev/test/reciprocal-model.py",
+      "sha256": "79e3a595cc24088a10e698de5a207a5ef541f4169f6e2be823fc0c4c787d61ea",
+      "bytes": 3369
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/replacement-audit.py",
+      "relative": "libdev/test/replacement-audit.py",
+      "sha256": "c2c5393b094737efc517475d024160300012f5c7ca001360ee09da939cd21592",
+      "bytes": 5038
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/replacement-build.py",
+      "relative": "libdev/test/replacement-build.py",
+      "sha256": "e75fe5e17e7f23cdca34c0c81f794cb91716c8c7ab7148999581e8f8cd29b71c",
+      "bytes": 3388
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/replacement-check.c",
+      "relative": "libdev/test/replacement-check.c",
+      "sha256": "3a1b59e503b561b2329ad42d9168c5e5189fe8038476e961737e2c49c9498b9d",
+      "bytes": 4783
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/replacement-check.py",
+      "relative": "libdev/test/replacement-check.py",
+      "sha256": "667f8f6f6f4144249cec96b5ef2836185301437ab0226f4afea350364c2f70ab",
+      "bytes": 4970
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/replacement-dispose.as",
+      "relative": "libdev/test/replacement-dispose.as",
+      "sha256": "1637c20ff65b1f4d5c3cbb3344e227caddfdc6336d0b15b69dcb379035cb7c81",
+      "bytes": 230
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/replacement-disposition.py",
+      "relative": "libdev/test/replacement-disposition.py",
+      "sha256": "98f2694e8357008b518fb689497a6ecd5e6aea110e6bf4f2d7550cc9bb429d1c",
+      "bytes": 8247
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/replacement-entry.as",
+      "relative": "libdev/test/replacement-entry.as",
+      "sha256": "9d9ec3985773d6e0d191ba6872ab8f133acfc00081191b4a188b8bef2f5b4a34",
+      "bytes": 6220
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/replacement-literal.fm",
+      "relative": "libdev/test/replacement-literal.fm",
+      "sha256": "5b2d71c3a3cab236156b68201af03c9aa6663cc008420ab3d30cbcbb963da494",
+      "bytes": 903
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/replacement-provider-check.c",
+      "relative": "libdev/test/replacement-provider-check.c",
+      "sha256": "0cf57bf9f03dbff087f98ece05828da46df00d930ddc0b9e8b67fd8abc4e1da3",
+      "bytes": 9679
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/replacement-provider.c",
+      "relative": "libdev/test/replacement-provider.c",
+      "sha256": "9d7dd1547e4c1c4e659134604f8e1ca5dc4ff924114c9cc70fe03b51a59995fe",
+      "bytes": 7344
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/replacement-provider.py",
+      "relative": "libdev/test/replacement-provider.py",
+      "sha256": "0d6b54257c750242306637766ab48003d2ff34dad64b1d73294eae26b546407b",
+      "bytes": 6818
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/replacement-readiness.py",
+      "relative": "libdev/test/replacement-readiness.py",
+      "sha256": "53cfd9773d105c78889cfe3874481988251c1d8fdd32e31a9d5da33ee136a0d4",
+      "bytes": 1310
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/scalar-check.py",
+      "relative": "libdev/test/scalar-check.py",
+      "sha256": "143f72e006ef817374f7b842814ab2474d2d447bc325d23c76d989231b956e0a",
+      "bytes": 3669
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/scalar-code.as",
+      "relative": "libdev/test/scalar-code.as",
+      "sha256": "fcda350fddf713f7fd8a849e7772f783bd7dcac51471f4f61073f60bc31e04e2",
+      "bytes": 1851
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/scalar-driver.c",
+      "relative": "libdev/test/scalar-driver.c",
+      "sha256": "600646c2187701e66d6d1fe53debae39b24dd7f76cf4346b40d8e1f0dfc89134",
+      "bytes": 2649
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/scalar-errors.py",
+      "relative": "libdev/test/scalar-errors.py",
+      "sha256": "5a6b0b95c485ad531b02e3c11e4b156c42fedd92e9ca7c36fc21c15c6022836d",
+      "bytes": 1975
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/scalar-matrix.py",
+      "relative": "libdev/test/scalar-matrix.py",
+      "sha256": "e850d85799db69fa7b87a806c52e5a04da57553338f96f3488674bbf4b6fb106",
+      "bytes": 6536
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/scan-errors.as",
+      "relative": "libdev/test/scan-errors.as",
+      "sha256": "35580e83ef3af6d77877d3456b17dbd987f4f159f91dbc18bc0a6ec32cc7d782",
+      "bytes": 2931
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/storage-check.py",
+      "relative": "libdev/test/storage-check.py",
+      "sha256": "762e0f1dcd36f07af2d95d094175b7494917167f1e30dc5b4f8de41dcdeb2633",
+      "bytes": 6748
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/storage-code.as",
+      "relative": "libdev/test/storage-code.as",
+      "sha256": "7a95e9377bff65fc6d27580efbdb0bf1ec30d3305ffd02a545b5108fd12fc210",
+      "bytes": 2080
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/storage-count.c",
+      "relative": "libdev/test/storage-count.c",
+      "sha256": "9d9982ae18b6d998e70551340bae28f25325f98435df3f4efad365bf6965caa7",
+      "bytes": 765
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/storage-driver.c",
+      "relative": "libdev/test/storage-driver.c",
+      "sha256": "3bd1d1176e003afd36118b8cff9c3ad6cadeb066a1f050c6c6cff0bef8fb3f46",
+      "bytes": 3336
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/storage-errors.as",
+      "relative": "libdev/test/storage-errors.as",
+      "sha256": "0cb874d80f20544ae6ad42a88e5136be6ded8ffb339735531d69b13b00aa8563",
+      "bytes": 1823
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/storage-test.as",
+      "relative": "libdev/test/storage-test.as",
+      "sha256": "4888af65bc5e11b5f6fc53f4f070ecfd9708808f7c3399b7c8c77154a0d52ecd",
+      "bytes": 6347
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/wide-control.as",
+      "relative": "libdev/test/wide-control.as",
+      "sha256": "89b980144295712f4072da0bfc063c27f5c186d25050dfe313904bbe906e06ae",
+      "bytes": 420
+    },
+    {
+      "original": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/test/wide-export.as",
+      "relative": "libdev/test/wide-export.as",
+      "sha256": "24433df54ab1ca93aaedaf2bf62ac550c9e83a059c436f26d43100cb78a102b9",
+      "bytes": 417
+    }
+  ],
+  "stable_second_scan": true
+}

@@ -165,7 +165,7 @@ UnivariateHenselLifting(Z:IntegerCategory, P:UnivariatePolynomialAlgebra0 Z,
 			(r,liftk) := linearLift(f,lp(1),lp(2),bound);
 			failed? r => return (failed,p);
 			(u,v) := retract r;
-			return ([[u,v]],liftk);
+			return ([[u,v]$List(P)],liftk);
 		}
 		up := first lp; lp := rest lp;
 		vp:PF := 1;

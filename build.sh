@@ -173,6 +173,9 @@ writeLogHeader() {
     printf 'System:         %s\n' "$system"
     printf 'Architecture:   %s\n' "$arch"
     printf 'Toolchain:      %s\n' "$toolchain"
+    printf 'Calling convention: %s\n' "${ALDOR_CALLING_CONVENTION:-default}"
+    printf 'FOAM defaults:  modern (explicit -Q options override)\n'
+    printf 'ALDORARGS:      %s\n' "${ALDORARGS:-}"
     printf 'C compiler:     %s\n' "$cc"
     printf 'C version:      %s\n' "$cc_version"
     printf 'C++ compiler:   %s\n' "$cxx"
@@ -328,8 +331,6 @@ validateBuildRoot() {
             ;;
     esac
 
-    rm -rf "$ALDORTMP"
-    mkdir -p "$ALDORTMP"
 }
 
 # The main work is done by the do* functions, defined in build-fns.sh
@@ -356,7 +357,12 @@ doReset() {
 }
 
 doBuild() {
+    # Invalidate completion before touching a product. A failed rebuild must
+    # never leave the previous installation's success stamp usable.
+    rm -f "$ALDORROOT/.aldor-distro-source" "$ALDORROOT/.aldor-build-identity.json" || return $?
     doBuildInner() {
+        python3 "$ALDORDISTRO_PHYS/modernization/build-identity.py" start \
+            "$ALDORROOT" "$ALDORDISTRO_PHYS" || return $?
         echo "======================= Build Toolchain"
         showAldorToolchain
         echo "======================= Checking GMP"
@@ -371,32 +377,62 @@ doBuild() {
         (cd lib ;   bash build.sh build) || return $?
     }
 
-    local log="$ALDORROOT/build.log" started start_epoch run_status scan_status status
+    local log="$ALDORROOT/build.log" started start_epoch run_status scan_status status footer_status
+    local pipeline_status
     started=$(date '+%Y-%m-%d %H:%M:%S %z' 2>/dev/null || date)
     start_epoch=$(date '+%s' 2>/dev/null || printf 0)
 
     {
         writeLogHeader build "$started"
-        doBuildInner "$@"
+        TIMEFORMAT='Build work: real=%3R user=%3U system=%3S seconds'
+        time doBuildInner "$@"
     } 2>&1 | tee "$log"
-    run_status=${PIPESTATUS[0]}
-
-    # Preserve absolute source/build paths in archival logs.  These logs are
-    # intended to be self-contained records of the exact build configuration.
-    scan_status=0
-    checkForErrors "$log" || scan_status=$?
-    status=$run_status
-    if [ "$status" -eq 0 ] && [ "$scan_status" -ne 0 ]; then
-        status=$scan_status
+    pipeline_status=("${PIPESTATUS[@]}")
+    run_status=${pipeline_status[0]}
+    if [ "$run_status" -eq 0 ]; then
+        run_status=${pipeline_status[1]}
     fi
 
-    appendTimingFooter "$log" Build "$started" "$start_epoch" "$status"
+    # Finalization is part of the archival log, including failures after the
+    # compiler/library pipeline has finished. Preserve the first failure.
+    status=$run_status
+    {
+        if [ "${pipeline_status[0]}" -ne 0 ]; then
+            printf 'Build phase compilation failed (status %s)\n' "${pipeline_status[0]}" >&2
+        elif [ "${pipeline_status[1]}" -ne 0 ]; then
+            printf 'Build phase log failed (status %s)\n' "${pipeline_status[1]}" >&2
+        fi
+        scan_status=0
+        checkForErrors "$log" || scan_status=$?
+        if [ "$scan_status" -ne 0 ]; then
+            printf 'Build phase diagnostic-scan failed (status %s)\n' "$scan_status" >&2
+            if [ "$status" -eq 0 ]; then status=$scan_status; fi
+        fi
+        if [ "$status" -eq 0 ]; then
+            python3 "$ALDORDISTRO_PHYS/modernization/build-identity.py" seal \
+                "$ALDORROOT" "$ALDORDISTRO_PHYS" --started-source || {
+                status=$?
+                printf 'Build phase identity-seal failed (status %s)\n' "$status" >&2
+            }
+        fi
+        if [ "$status" -eq 0 ]; then
+            printf '%s\n' "$ALDORDISTRO_PHYS" > "$ALDORROOT/.aldor-distro-source" || {
+                status=$?
+                printf 'Build phase completion-publication failed (status %s)\n' "$status" >&2
+            }
+        fi
+        exit "$status"
+    } 2>&1 | tee -a "$log"
+    pipeline_status=("${PIPESTATUS[@]}")
+    status=${pipeline_status[0]}
+    if [ "$status" -eq 0 ]; then status=${pipeline_status[1]}; fi
+    footer_status=0
+    appendTimingFooter "$log" Build "$started" "$start_epoch" "$status" || footer_status=$?
+    if [ "$status" -eq 0 ]; then status=$footer_status; fi
 
-    if [ "$status" -eq 0 ]; then
-        # Stamp the completed root with the physical source distro that produced
-        # it.  This prevents a later `build.sh test` from silently exercising an
-        # older installation through a stale ALDORROOT.
-        printf '%s\n' "$ALDORDISTRO_PHYS" > "$ALDORROOT/.aldor-distro-source"
+    # Publication is provisional until finalization and its log both succeed.
+    if [ "$status" -ne 0 ]; then
+        rm -f "$ALDORROOT/.aldor-distro-source" "$ALDORROOT/.aldor-build-identity.json"
     fi
     return "$status"
 }
@@ -404,11 +440,13 @@ doBuild() {
 doTest() {
     expected_root_source=$ALDORDISTRO_PHYS
     if [ ! -f "$ALDORROOT/.aldor-distro-source" ] ||
-       [ "$(cat "$ALDORROOT/.aldor-distro-source" 2>/dev/null)" != "$expected_root_source" ]; then
+       [ ! "$(cat "$ALDORROOT/.aldor-distro-source" 2>/dev/null)" -ef "$expected_root_source" ]; then
         echo "Refusing to test a stale or mismatched ALDORROOT: $ALDORROOT" >&2
         echo "Build this distro into that root before running its tests." >&2
         return 2
     fi
+    python3 "$ALDORDISTRO_PHYS/modernization/build-identity.py" verify \
+        "$ALDORROOT" "$ALDORDISTRO_PHYS" || return $?
     if [ ! -x "$ALDORROOT/toolbin/testaldor" ]; then
         echo "Cannot test: $ALDORROOT/toolbin/testaldor is missing or not executable." >&2
         return 2
@@ -419,26 +457,34 @@ doTest() {
     esac
 
     doTestInner() {
-        local overall=0 phase_status
+        local overall=0 phase_status phase_started
+        printf 'group\tseconds\texit\n' > "$ALDORROOT/test-group-timings.tsv"
 
         # A previous failed smoke in this same build root must not contaminate
         # a later successful test run.  Recreate these markers only if the
         # current smoke actually fails.
         rm -f "$ALDORROOT/testout/RUNTIME-BLOCKED" \
               "$ALDORROOT/testout/lib/aldor/BLOCKED" \
-              "$ALDORROOT/testout/lib/algebra/BLOCKED"
+              "$ALDORROOT/testout/lib/algebra/BLOCKED" \
+              "$ALDORROOT/testout/lib/aldorstd/BLOCKED"
 
         echo "======================= Aldor Self-Tests Without Libraries"
+        phase_started=$SECONDS
         (cd aldor ; bash build.sh test )
         phase_status=$?
+        printf 'Compiler self-tests: %ss exit=%s; evidence: %s/testout/aldor\n' "$((SECONDS-phase_started))" "$phase_status" "$ALDORROOT"
+        printf 'compiler\t%s\t%s\n' "$((SECONDS-phase_started))" "$phase_status" >> "$ALDORROOT/test-group-timings.tsv"
         if [ $phase_status -ne 0 ]; then
             overall=$phase_status
             echo "Self-test phase reported failures; continuing with remaining test phases."
         fi
 
         echo "======================= Generated Runtime Smoke"
+        phase_started=$SECONDS
         bash "$ALDORDISTRO_PHYS/modernization/runtime-smoke.sh" "$ALDORROOT"
         smoke_status=$?
+        printf 'Runtime smoke: %ss exit=%s\n' "$((SECONDS-phase_started))" "$smoke_status"
+        printf 'runtime-smoke\t%s\t%s\n' "$((SECONDS-phase_started))" "$smoke_status" >> "$ALDORROOT/test-group-timings.tsv"
 
         echo "======================= Aldor Tests With Libraries"
         if [ $smoke_status -ne 0 ]; then
@@ -464,7 +510,12 @@ doTest() {
             echo "Library-test phase reported failures; continuing with release gates."
         fi
 
-        bash "$ALDORDISTRO_PHYS/modernization/classify-results.sh" "$ALDORROOT" >/dev/null || true
+        bash "$ALDORDISTRO_PHYS/modernization/classify-results.sh" "$ALDORROOT" >/dev/null
+        phase_status=$?
+        if [ "$phase_status" -ne 0 ]; then
+            [ "$overall" -ne 0 ] || overall=$phase_status
+            echo "Result classification reported a failure; continuing with release gates."
+        fi
 
         echo "======================= Modernization Release Gates"
         bash "$ALDORDISTRO_PHYS/modernization/validate.sh" \
@@ -475,54 +526,52 @@ doTest() {
             echo "Modernization release gates reported failures; continuing."
         fi
 
-        echo "======================= Relative Performance Timing"
-        bench_baseline_compiler=${ALDOR_BENCH_BASELINE_COMPILER:-${ALDOR_V001_COMPILER:-}}
-        bench_baseline_support=${ALDOR_BENCH_BASELINE_SUPPORT_ROOT:-${ALDOR_V001_SUPPORT_ROOT:-}}
-        bench_current_support=${ALDOR_BENCH_CURRENT_SUPPORT_ROOT:-$ALDORROOT}
-
-        if [ -n "$bench_baseline_compiler" ] && [ -n "$bench_baseline_support" ]; then
-            bench_out="$ALDORROOT/relative-timing"
-            rm -rf "$bench_out"
-            mkdir -p "$bench_out"
-            BENCH_BASELINE_SUPPORT_ROOT="$bench_baseline_support" \
-            BENCH_CURRENT_SUPPORT_ROOT="$bench_current_support" \
-            "$ALDORDISTRO_PHYS/modernization/benchmark/run-generated-code-benchmark.sh" \
-                "$ALDORROOT" \
-                "$bench_baseline_compiler" \
-                "$ALDORROOT/bin/aldor" \
-                "$bench_out"
-            phase_status=$?
-            if [ $phase_status -ne 0 ]; then
-                [ $overall -ne 0 ] || overall=$phase_status
-                echo "Relative timing phase reported a failure."
-            fi
-        elif [ -n "$bench_baseline_compiler" ]; then
-            echo "NOT RUN: Aldor 1.2 reference compiler is configured but its ABI-matched support root is not."
-            echo "Set ALDOR_BENCH_BASELINE_SUPPORT_ROOT or ALDOR_V001_SUPPORT_ROOT."
-            echo "Do not use the corrected-hash current support root for the historical compiler."
-        else
-            echo "NOT RUN: configure the Aldor 1.2 reference compiler and historical-hash support root."
-            echo "Use ALDOR_BENCH_BASELINE_COMPILER + ALDOR_BENCH_BASELINE_SUPPORT_ROOT"
-            echo "or ALDOR_V001_COMPILER + ALDOR_V001_SUPPORT_ROOT."
-        fi
+        # The matrix driver owns timing: measure the installed historical
+        # reference once and reuse it for all selected current configurations.
 
         return $overall
     }
 
-    local log="$ALDORROOT/test.log" started start_epoch status
+    local log="$ALDORROOT/test.log" started start_epoch status report_status footer_status
+    local pipeline_status
     started=$(date '+%Y-%m-%d %H:%M:%S %z' 2>/dev/null || date)
     start_epoch=$(date '+%s' 2>/dev/null || printf 0)
 
     {
         writeLogHeader test "$started"
-        doTestInner "$@"
+        TIMEFORMAT='Validation work: real=%3R user=%3U system=%3S seconds'
+        time doTestInner "$@"
     } 2>&1 | tee "$log"
-    status=${PIPESTATUS[0]}
+    pipeline_status=("${PIPESTATUS[@]}")
+    status=${pipeline_status[0]}
+    if [ "$status" -eq 0 ]; then
+        status=${pipeline_status[1]}
+    fi
 
-    # Preserve absolute source/build paths in archival logs.
-    bash "$ALDORDISTRO_PHYS/modernization/make-test-report.sh" \
-        "$ALDORROOT" "$ALDORDISTRO_PHYS" || true
-    appendTimingFooter "$log" Test "$started" "$start_epoch" "$status"
+    # Keep reporter and post-test identity diagnostics beside the test output.
+    {
+        report_status=0
+        bash "$ALDORDISTRO_PHYS/modernization/make-test-report.sh" \
+            "$ALDORROOT" "$ALDORDISTRO_PHYS" || report_status=$?
+        if [ "$report_status" -ne 0 ]; then
+            printf 'Test phase report failed (status %s)\n' "$report_status" >&2
+            if [ "$status" -eq 0 ]; then status=$report_status; fi
+        fi
+        report_status=0
+        python3 "$ALDORDISTRO_PHYS/modernization/build-identity.py" verify \
+            "$ALDORROOT" "$ALDORDISTRO_PHYS" || report_status=$?
+        if [ "$report_status" -ne 0 ]; then
+            printf 'Test phase identity-verify failed (status %s)\n' "$report_status" >&2
+            if [ "$status" -eq 0 ]; then status=$report_status; fi
+        fi
+        exit "$status"
+    } 2>&1 | tee -a "$log"
+    pipeline_status=("${PIPESTATUS[@]}")
+    status=${pipeline_status[0]}
+    if [ "$status" -eq 0 ]; then status=${pipeline_status[1]}; fi
+    footer_status=0
+    appendTimingFooter "$log" Test "$started" "$start_epoch" "$status" || footer_status=$?
+    if [ "$status" -eq 0 ]; then status=$footer_status; fi
     return $status
 }
 
@@ -558,4 +607,11 @@ fi
 # Never search PATH for build-fns.sh.  A prior Aldor build may have placed an
 # older toolbin at the front of PATH; the driver must use the helper beside
 # this exact source distro.
-source "$ALDORDISTRO_PHYS/build-fns.sh" ; doMain "$@"
+source "$ALDORDISTRO_PHYS/build-fns.sh" || exit $?
+if [ "${1:-build}" != junk ]; then
+    aldor_require_build_profile "${1:-build}" || exit $?
+    # Check the profile before changing even temporary files in an old root.
+    rm -rf "$ALDORTMP" || exit $?
+    mkdir -p "$ALDORTMP" || exit $?
+fi
+doMain "$@"

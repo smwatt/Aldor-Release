@@ -10,44 +10,20 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{DifferentialRing}
-\History{Manuel Bronstein}{21/12/94}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of commutative differential rings.}
-\begin{exports}
-\category{\astype{CommutativeRing}}\\
-\asexp{derivation}: & $\to$ \astype{Derivation} \% & The derivation\\
-\asexp{differentiate}:
-& (\%, \astype{Integer}) $\to$ \% & Differentiate an element\\
-\end{exports}
-#endif
 
+-- Historical documentation: DifferentialRing: Manuel Bronstein; 21/12/94; created.
++++: Commutative differential rings.
 define DifferentialRing: Category == CommutativeRing with {
+	+++: Returns the derivation of the ring.
+	+++:
+	+++: See differentiate(DifferentialRing).
 	derivation: Derivation %;
-#if ALDOC
-\aspage{derivation}
-\Usage{\name}
-\alconstant{\astype{Derivation} \%}
-\Retval{Returns the derivation of the ring.}
-\alseealso{differentiate(\this)}
-#endif
+	+++: Returns $x\prime$, the derivative of the argument.
+	+++:
+	+++: See derivation(DifferentialRing).
 	differentiate: % -> %;
+	+++: Returns $x^{(n)}$, the $n$-th derivative of the argument.
 	differentiate: (%, Integer) -> %;
-#if ALDOC
-\aspage{differentiate}
-\Usage{\name~x\\\name(x, n)}
-\Signature{(\%, \astype{Integer})}{\%}
-\Params{
-{\em x} & \% & The element to differentiate\\
-{\em n} & \astype{Integer} & The order of differentiation (optional)\\
-}
-\Retval{
-\name~x returns $x'$, the derivative of $x$.\\
-\name(x, n) returns $x^{(n)}$, the \Th{n} derivative of $x$.
-}
-\alseealso{derivation(\this)}
-#endif
 	default {
 		derivation:Derivation % ==
 			derivation((r:%):% +-> differentiate r);

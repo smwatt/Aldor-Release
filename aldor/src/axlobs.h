@@ -205,14 +205,24 @@ union symCoInfoU {
                 }     phaseVal;         /* phase varying info */
 
                 AbSynTag abTagVal;
-                FoamTag foamTagVal;
+                /* Shared by FOAM node tags, builtin selectors, protocols and
+                 * declaration usages, including FOAM_BVAL_LIMIT. These are
+                 * distinct enum ranges; FoamTag cannot carry all of them. */
+                int foamTagVal;
         } val;
         MostAlignedType         align;  /* Force alignment. */
 };
 
 extern  union symCoInfoU * symCoInfoNew  (void);
 
-#define symCoInfo(sym)     (&(((union symCoInfoU *) (sym).info())->val))
+/* Forming a member address through null is undefined even when the member
+ * starts at offset zero. In particular, callers test this result before
+ * allocating compiler information for a newly interned symbol. */
+static inline auto symCoInfo(Symbol sym)
+{
+        auto *info = (union symCoInfoU *) sym.info();
+        return info ? &info->val : nullptr;
+}
 #define symCoInfoInit(sym) ((sym).setInfo(&(symCoInfoNew()->align)))
 
 
@@ -241,6 +251,8 @@ extern  union symCoInfoU * symCoInfoNew  (void);
 #define FTYPE_MSG              "cat"
 #define FTYPE_EXEC             osExecFileType
 #define FTYPE_AXLMAINC          "c"
+#define FTYPE_DOC_MARKDOWN      "md"
+#define FTYPE_DOC_LATEX         "tex"
 
 enum ftypeNo {
     FTYPENO_START,
@@ -266,6 +278,8 @@ enum ftypeNo {
         FTYPENO_MSG,
         FTYPENO_EXEC,
         FTYPENO_AXLMAINC,
+        FTYPENO_DOC_MARKDOWN,
+        FTYPENO_DOC_LATEX,
     FTYPENO_LIMIT
 };
 

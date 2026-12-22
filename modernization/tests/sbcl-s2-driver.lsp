@@ -1,0 +1,27 @@
+;;; Execute actual compiler output and the production runtime. No loader or
+;;; semantic adapters. Treat non-style compiler warnings as failed acceptance.
+(declaim (optimize (safety 3)))
+(handler-bind ((warning (lambda (condition)
+                          (unless (typep condition 'style-warning)
+                            (error "S2 runtime warning: ~A" condition)))))
+  (load (second sb-ext:*posix-argv*)))
+(handler-bind ((warning (lambda (condition)
+                          (unless (typep condition 'style-warning)
+                            (error "S2 generated-code warning: ~A" condition)))))
+  (let ((source (third sb-ext:*posix-argv*)))
+    (if (equal (fourth sb-ext:*posix-argv*) "fasl")
+        (multiple-value-bind (output warnings failure) (compile-file source)
+          (declare (ignore warnings))
+          (when failure (error "Generated Lisp compilation failed"))
+          (load output))
+        (load source))))
+(in-package "FOAM-USER")
+(assert (null (multiple-value-list (|CCall| |G-smoke|))))
+(assert (= |G-answer| 42))
+(when (equal (fifth sb-ext:*posix-argv*) "overflow")
+  ;; Characterize the existing hosted SInt assertion at high safety. This does
+  ;; not choose native signed overflow or MIN/-1 semantics.
+  (assert (handler-case (progn (|CCall| |G-overflow| (|SIntMax|)) nil)
+            (type-error () t)))
+  (format t "S2 OBSERVATION hosted-SInt-overflow TYPE-ERROR; range ~D .. ~D~%" (|SIntMin|) (|SIntMax|)))
+(format t "S2 PASS~%")

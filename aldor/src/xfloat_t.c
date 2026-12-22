@@ -123,8 +123,14 @@ _ubPrintDF(UByte *ub)
  *
  *****************************************************************************/
 
-struct sfTestCase { CBool isTest; UByte data[sizeof(float)];  };
-struct dfTestCase { CBool isTest; UByte data[sizeof(double)]; };
+struct sfTestCase {
+        CBool isTest;
+        UByte data[sizeof(float)];
+};
+struct dfTestCase {
+        CBool isTest;
+        UByte data[sizeof(double)];
+};
 
 extern struct sfTestCase        sfTestCase[];
 extern struct dfTestCase        dfTestCase[];

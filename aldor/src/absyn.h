@@ -113,6 +113,12 @@ enum abSynTag {
         AB_With,
         AB_Yield,
 
+        /* Serialized infix provenance; the reader restores an AB_Apply. */
+        AB_Infix,
+        AB_TypeOf,
+        AB_TypedPair,
+        AB_Splice, /* one expression supplying zero or more list items */
+
     AB_NODE_LIMIT,
     AB_LIMIT = AB_NODE_LIMIT
 };
@@ -295,6 +301,10 @@ struct abSeman {
         AbEmbed embed;          /* Implicit embedding for product contexts. */
         SImpl   impl;           /* Syme implementation, if any */
         int     extendFrontier; /* Latest extension visible here. */
+        // TI only: Apply/TypeOf keep their preferred n-ary elaboration; TypedPair
+        // keeps a Comma of ordinary pair applications, one per operand type.
+        // A selected alternative replaces the source node before generation.
+        AbSyn elaboration;
 };
 
 typedef struct abSeman *AbSeman;
@@ -307,6 +317,9 @@ struct abHdr {
         BPack(AbSynTag)         tag;
         BPack(AbUse)            use;
         BPack(AbState)          state;
+        bool                    infix;          /* Parsed infix, not prefix. */
+        bool                    infixInterior;  /* Binary part of one chain. */
+        bool                    elaborated;     /* Syntax selected during TI. */
 
         Length                  argc;
         SrcPosStack             pos;
@@ -958,6 +971,13 @@ extern AbSyn    abNewOfOpAndList        (AbSynTag t, SrcPos,AbSyn op,AbSynList);
 extern AbSyn    abNewOfToken            (AbSynTag t, Token);
 
 extern AbSyn    abCopy                  (AbSyn);
+extern AbSyn    abNaryApplication       (AbSyn);
+extern AbSyn    abElaboration           (AbSyn);
+extern AbSyn    abPreferred             (AbSyn);
+extern void     abSetElaboration        (AbSyn, AbSyn);
+extern void     abElaborate             (AbSyn, AbSyn);
+extern bool     abIsTypeOfSyntax        (AbSyn);
+extern bool     abNeedsExtendedSyntaxReader(AbSyn);
 extern AbSyn    abReposition            (AbSyn, SrcPos pos, SrcPos end);
 extern AbSyn    abMarkAsMacroExpanded   (AbSyn);
 extern bool     abEqual                 (AbSyn, AbSyn);
@@ -988,9 +1008,14 @@ extern AbSeman  abNewSemantics          (void);
 
 extern Doc      abSetComment            (AbSyn, Doc);
 extern Stab     abSetStab               (AbSyn, Stab);
+extern AbSyn    abSkipParens            (AbSyn);
 extern Syme     abSetSyme               (AbSyn, Syme);
 extern TForm    abSetTForm              (AbSyn, TForm);
 extern AbSyn    abSetImplicit           (AbSyn, AbSyn);
+extern AbSyn    abPackedRaw             (AbSyn);
+extern AbSyn    abPackedBox             (AbSyn);
+extern void     abSetPackedCallbacks    (AbSyn, AbSyn box, AbSyn raw);
+extern void     abCopyValueContext      (AbSyn from, AbSyn to);
 extern AbEmbed  abSetTContext           (AbSyn, AbEmbed);
 extern AbEmbed  abAddTContext           (AbSyn, AbEmbed);
 extern void     abSetDefineIdx          (AbSyn, int);
@@ -1089,6 +1114,10 @@ extern AbSyn    abSetArgf               (AbSyn ab, Length i);
 
 extern AbSyn    abDefineeId             (AbSyn ab);
 extern AbSyn    abDefineeIdOrElse       (AbSyn ab, AbSyn failure);
+extern List<AbSyn> abDeclaredIds         (AbSyn ab);
+/* Fresh source-ordered list of the identifiers in a
+                 * declaration or comma of declarations; nil otherwise.
+                 * Borrows the identifiers. Does not infer or rewrite ab. */
 extern AbSyn    abDefineeType           (AbSyn ab);
 extern AbSyn    abDefineeTypeOrElse     (AbSyn ab, AbSyn failed);
 

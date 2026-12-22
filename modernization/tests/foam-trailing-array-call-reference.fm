@@ -1,0 +1,30 @@
+; A managed record reference survives a call, return and forced collection.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init))
+ (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "relay" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+ (DDecl Records (Decl SInt "payload" -1 4)))
+ (DDef
+  (Def (Const 0) (Prog 0 2 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals (Decl Clos "relay" -1 4)
+    (Decl Rec "original" -1 5) (Decl Rec "returned" -1 5))
+   (DFluid) (DEnv 4)
+   (Seq
+    (Set (Loc 0) (Clos (Env 0) (Const 1)))
+    (Set (Loc 1) (RNew 5))
+    (Set (RElt 5 (Loc 1) 0) (SInt 41))
+    (Set (Loc 2) (CCall Rec (Loc 0) (Loc 1)))
+    (If (BCall SIntEQ (RElt 5 (Loc 1) 0) (SInt 42)) 0)
+    (BCall Halt (SInt 107)) (Label 0)
+    (Set (Loc 1) (Cast Rec (Nil)))
+    (BCall StoForceGC)
+    (If (BCall SIntEQ (RElt 5 (Loc 2) 0) (SInt 42)) 1)
+    (BCall Halt (SInt 108)) (Label 1)
+    (Return (Values)))))
+  (Def (Const 1) (Prog 0 0 Rec 5 0 0 0 0
+   (DDecl Params (Decl Rec "value" -1 5))
+   (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq
+    (Set (RElt 5 (Par 0) 0) (SInt 42))
+    (Return (Par 0)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))))

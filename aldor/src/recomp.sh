@@ -105,7 +105,7 @@ function buildlib () {
     for SrcFile in "$@" ; do
         echo "Compiling $SrcFile"
         ObjFile="${SrcFile%.*}.$OBJEXT"
-        "$CXX" $CXXFLAGS -c "$SrcFile" -o "$ObjFile"
+        "$CXX" "${GLOBAL_GMP_INCLUDE_ARGS[@]}" $CXXFLAGS -c "$SrcFile" -o "$ObjFile"
         arReplaceCmd "$Lib" "$ObjFile" || return $?
         rm -f "$ObjFile"
     done
@@ -119,11 +119,11 @@ buildlib "libascomp.$LIBEXT" "$@"
 
 # Main programs
 echo "--- aldor_t"
-"$CXX" $CXXFLAGS main_t.cpp -L"$ALDORROOT/lib" -lascomp -lm \
+"$CXX" "${GLOBAL_GMP_INCLUDE_ARGS[@]}" $CXXFLAGS main_t.cpp -L"$ALDORROOT/lib" -lascomp "${GLOBAL_GMP_LIB_ARGS[@]}" $GLOBAL_LDFLAGS -lm -lz \
     -o "aldor_t$EXEEXT"
 mv "aldor_t$EXEEXT" "$ALDORROOT/bin/aldor_t$EXEEXT"
 
 echo "--- aldor"
-"$CXX" $CXXFLAGS main.cpp -L"$ALDORROOT/lib" -lascomp -lm \
+"$CXX" "${GLOBAL_GMP_INCLUDE_ARGS[@]}" $CXXFLAGS main.cpp -L"$ALDORROOT/lib" -lascomp "${GLOBAL_GMP_LIB_ARGS[@]}" $GLOBAL_LDFLAGS -lm -lz \
     -o "aldor$EXEEXT"
 mv "aldor$EXEEXT" "$ALDORROOT/bin/aldor$EXEEXT"

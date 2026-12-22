@@ -7,19 +7,11 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{Module}
-\History{Manuel Bronstein}{17/2/97}{created}
-\Usage{\this~R:Category}
-\Params{{\em R} & \altype{Ring} & The coefficient ring\\}
-\Descr{\this~R is the category of modules over R.}
-\begin{exports}
-\category{\altype{AbelianGroup}}\\
-\category{\altype{ExpressionType}}\\
-\category{\altype{LinearCombinationType} R}\\
-\end{exports}
-#endif
 
+-- Historical documentation: Module: Manuel Bronstein; 17/2/97; created.
++++: Module R is the category of modules over R.
++++:
++++: $R$ denotes the coefficient ring.
 define Module(R:Ring): Category ==
 	Join(AbelianGroup, ExpressionType, LinearCombinationType R) with {
 		default (n:Integer) * (p:%):% == { import from R; n::R * p; }

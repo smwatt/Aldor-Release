@@ -187,7 +187,7 @@ abCheck(AbSyn absyn)
                 break;
 
         case AB_Qualify:
-                if (!abHasTag(absyn->abQualify.what, AB_Id))
+                if (!abHasTag(abSkipParens(absyn->abQualify.what), AB_Id))
                         comsgError(absyn, ALDOR_E_ChkBadQualification);
                 break;
 
@@ -246,7 +246,7 @@ abCheckAdd(AbSyn absyn)
 local void
 abCheckApply(AbSyn absyn)
 {
-        AbSyn   op = absyn->abApply.op;
+        AbSyn   op = abSkipParens(absyn->abApply.op);
         Length  i;
 
         if (abIsRecordOrUnion(op)) {
@@ -436,6 +436,7 @@ abCheckExport(AbSyn absyn)
 local bool
 abCheckExportCategory(AbSyn ab)
 {
+        ab=abSkipParens(ab);
         switch (abTag(ab)) {
         case AB_Nothing:
         case AB_Id:
@@ -453,6 +454,7 @@ abCheckExportCategory(AbSyn ab)
 local bool
 abCheckExportSource(AbSyn ab)
 {
+        ab=abSkipParens(ab);
         switch (abTag(ab)) {
         case AB_Nothing:
         case AB_Id:
@@ -470,6 +472,7 @@ abCheckExportSource(AbSyn ab)
 local bool
 abCheckExportTarget(AbSyn ab)
 {
+        ab=abSkipParens(ab);
         return  abIsNothing(ab) ||
                 abIsTheId(ab, ssymBuiltin) ||
                 abIsApplyOf(ab, ssymForeign);
@@ -963,6 +966,7 @@ abCheckLOFDeclare(AbSyn decl, bool isComma, String context)
 local void
 abCheckOneOrMoreForms(AbSyn ab, String str, AbCheckFn check)
 {
+        ab=abSkipParens(ab);
         int     i;
 
         switch (abTag(ab)) {
@@ -983,6 +987,7 @@ abCheckOneOrMoreForms(AbSyn ab, String str, AbCheckFn check)
 local void
 abCheckOneDefine(AbSyn ab, String str)
 {
+        ab=abSkipParens(ab);
         if (abHasTag(ab, AB_Define))
                 ab = ab->abDefine.lhs;
 
@@ -993,6 +998,7 @@ abCheckOneDefine(AbSyn ab, String str)
 local void
 abCheckWithin(AbSyn ab, String str)
 {
+        ab=abSkipParens(ab);
         int i;
 
         switch (abTag(ab)) {

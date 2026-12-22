@@ -11,20 +11,12 @@
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{SortedList}
-\History{Marc Moreno Maza}{23/5/2001}{created}
-\History{Manuel Bronstein}{24/3/2004}{fixed bugs 1357 and 1358 (remove!)}
-\Usage{import from \this~T}
-\Params{ {\em T} & \altype{PartiallyOrderedType} & the type of the entries\\ }
-\Descr{\this(T) provides sorted lists whose entries belong 
-to a partially ordered type. Duplicate entries are allowed.}
-\begin{exports}
-\category{\altype{BoundedFiniteLinearStructureType} T}\\
-\category{\altype{DynamicDataStructureType} T}\\
-\end{exports}
-#endif
 
+-- Historical documentation: SortedList: Marc Moreno Maza; 23/5/2001; created.
+-- Historical documentation: SortedList: Manuel Bronstein; 24/3/2004; fixed bugs 1357 and
+-- 1358 (remove!).
++++: Sorted lists whose entries belong to the partially ordered type $T$. Duplicate
++++: entries are allowed.
 SortedList(T: PartiallyOrderedType):
 	Join(BoundedFiniteLinearStructureType T, DynamicDataStructureType T) ==
 		List T add {

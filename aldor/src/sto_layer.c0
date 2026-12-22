@@ -48,7 +48,8 @@ stoDefaultError(int errnum)
         String msg;
         switch (errnum) {
         case StoErr_OutOfMemory:
-                return 0;
+                msg = "out of memory";
+                break;
         case StoErr_UsedNonalloc:
                 msg = "using non-allocated space";
                 break;
@@ -59,12 +60,25 @@ stoDefaultError(int errnum)
                 msg = "unexpected";
                 break;
         }
-        fprintf(osStderr, "Storage allocation error (%s).\n", msg);
+        fprintf(osStderr ? osStderr : stderr, "Storage allocation error (%s).\n", msg);
+        if (errnum == StoErr_OutOfMemory || errnum == StoErr_CantBuild)
+                osExit(EXIT_FAILURE);
         exitFailure();
         NotReached(return 0);
 }
 
 static StoErrorFun stoError = stoDefaultError;
+
+/* Failure path only; preserve the success path and the manager's own fallible
+ * allocation/resize primitives, including preservation of an old block. */
+NoInlinePlease ColdPlease
+local MostAlignedType *
+stoAllocError(int errnum)
+{
+        MostAlignedType *p = (*stoError)(errnum);
+        if (!p || errnum == StoErr_CantBuild) return stoDefaultError(errnum);
+        return p;
+}
 
 /*
  * This is intentionally static/compile-time polymorphism.  There is no
@@ -82,7 +96,7 @@ public:
 
                 if (sz == 0) sz = 1;
                 p = StoreManager::allocate(sz);
-                if (!p) return (*stoError)(StoErr_OutOfMemory);
+                if (!p) return stoAllocError(StoErr_OutOfMemory);
 
                 q = (struct stoHdr *) p;
                 p = stoHdrToPtr(q);
@@ -114,7 +128,7 @@ public:
                 q0 = stoPtrToHdr(p0);
                 q1 = (struct stoHdr *)
                         StoreManager::resize(q0, q0->size, nsz);
-                if (!q1) return (*stoError)(StoErr_OutOfMemory);
+                if (!q1) return stoAllocError(StoErr_OutOfMemory);
                 q1->size = nsz;
                 return (MostAlignedType *) stoHdrToPtr(q1);
         }
@@ -180,6 +194,30 @@ stoIsPointer(void *p)
 
 void stoGc(void) { }
 void stoRootRegion(void *base, void *limit) { }
+void stoRemoveRootRegion(void *base, void *limit) { }
+/* Non-collecting stores need no liveness action. BDW owns its independent
+ * root API; its scanner policy is outside BTree PGC1 qualification. */
+struct StoReferenceObj { void *base; };
+StoReference stoExportReference(void *base) {
+        if (!base) return nullptr;
+#if STO_USE == STO_USE_BOEHM
+        auto ref = static_cast<StoReference>(GC_malloc_uncollectable(sizeof(StoReferenceObj)));
+#else
+        auto ref = static_cast<StoReference>(malloc(sizeof(StoReferenceObj)));
+#endif
+        if (!ref) { stoAllocError(StoErr_CantBuild); return nullptr; }
+        ref->base = base;
+        return ref;
+}
+int stoReleaseReference(StoReference ref) {
+        if (!ref) return 0;
+#if STO_USE == STO_USE_BOEHM
+        GC_free(ref);
+#else
+        free(ref);
+#endif
+        return 1;
+}
 void stoWeakRegion(void *base, void *limit,
                    void (*collectOneAction)(void **),
                    void (*collectDoneAction)(void)) { }

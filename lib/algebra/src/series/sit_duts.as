@@ -14,23 +14,15 @@ macro {
 	SEQ == Sequence;
 }
 
-#if ALDOC
-\thistype{DenseUnivariateTaylorSeries}
-\History{Manuel Bronstein}{30/5/2000}{created}
-\History{Manuel Bronstein}{22/7/2003}{added dot}
-\Usage{ import from \this~R\\ import from \this(R, x) }
-\Params{
-{\em R} & \altype{ExpressionType} & The coefficient domain\\
-        & \altype{ArithmeticType} &\\
-{\em x} & \altype{Symbol} & The variable name (optional)\\
-}
-\Descr{\this(R, x) implements univariate Taylor series with coefficients
-in R.}
-\begin{exports}
-\category{\altype{UnivariateTaylorSeriesType} R}\\
-\end{exports}
-#endif
 
+-- Historical documentation: DenseUnivariateTaylorSeries: Manuel Bronstein; 30/5/2000;
+-- created.
+-- Historical documentation: DenseUnivariateTaylorSeries: Manuel Bronstein; 22/7/2003;
+-- added dot.
++++: DenseUnivariateTaylorSeries(R, x) implements univariate Taylor series with
++++: coefficients in R.
++++:
++++: $R$ denotes the coefficient domain. $x$ denotes the variable name (optional).
 DenseUnivariateTaylorSeries(R:Join(ArithmeticType, ExpressionType),
 	avar:Symbol == new()): UnivariateTaylorSeriesType R == SEQ R add {
 	Rep == SEQ R;

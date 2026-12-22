@@ -29,14 +29,22 @@ macro {
 	-- the third argument is the degree bound
 	-- After evaluation, we use the generic algorithm 
 	-- for resultants in Z/pZ[v]
+-- Historical documentation: ResultantOfBivariatePolynomialsOverSmallPrimeField: Yuzhen Xie
+-- and Marc Moreno Maza; Mars 2003; created.
++++: ResultantOfBivariatePolynomialsOverSmallPrimeField (Kp, Up, Vp) provides resultant
++++: computations for two bivariate polynomials over a small prime field.
 ResultantOfBivariatePolynomialsOverSmallPrimeField(
 	Kp: SmallPrimeFieldCategory,
 	Up: UnivariatePolynomialAlgebra(Kp),
 	Vp: UnivariatePolynomialAlgebra(Up)): with {
 
+	+++: resultant computed by an evaluation and interpolation scheme.
+	+++: Arg 3 is a degree bound.
 	evaluationResultant: (Vp, Vp, Z) -> Up;
 	interpolationResultant: (Vp, Vp, Z) -> Up;
+	+++: evaluation at a point.
 	evaluationReduction: (Vp, Kp) -> Up;	
+	+++: Lagrange interpolant where the arrays give points and values resp.
 	interpolation: (ARR Kp, ARR Kp) -> Up;
 	lagrangeLi: (M, ARR Kp) -> Up;
 	integerImage: Up -> DUPM;
@@ -188,33 +196,3 @@ ResultantOfBivariatePolynomialsOverSmallPrimeField(
 		f__A;
 	}
 }
-
-#if ALDOC
-\thistype{ResultantOfBivariatePolynomialsOverSmallPrimeField}
-\History{Yuzhen Xie and Marc Moreno Maza}{Mars 2003}{created}
-\Usage{import from \this~(Kp, Up, Vp)}
-\Params{
-{\em Kp} & \altype{SmallPrimeFieldCategory} \\
-{\em Up} & \altype{UnivariatePolynomialAlgebra}  {Kp} \\
-{\em Vp} & \altype{UnivariatePolynomialAlgebra} {Up} \\
-}
-\Descr{\this~(Kp, Up, Vp) provides resultant computations 
-       for two bivariate polynomials over a small prime field.
-}
-\begin{exports}
-\alexp{evaluationResultant}: & (Vp, Vp, Z)  $\to$ Up & resultant computed by an evaluation \\
-                             &                       & and interpolation scheme. \\
-                             &                                      & Arg 3 is a degree bound. \\
-\alexp{evaluationReduction}: & (Vp, Kp)  $\to$ Up                   & evaluation at a point \\
-\alexp{interpolation}:       & (A Kp, A Kp) $\to$ Up & Lagrange interpolant where the arrays give \\
-                             &                                      & points and values resp. \\
-\alexp{integerImage}:        & Up  $\to$ DUP
-                                          I  & conversion. \\
-\end{exports}                
-\begin{aswhere}
-DUP &==& \altype{DenseUnivariatePolynomial}\\
-I &==& \altype{MachineInteger}\\
-Z &==& \altype{Integer}\\
-A &==& \altype{Array} \\
-\end{aswhere}
-#endif    

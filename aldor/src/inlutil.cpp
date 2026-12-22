@@ -14,6 +14,7 @@
 // Copyright (C) 1990-2026 Stephen M. Watt.
 
 #include "inlutil.h"
+#include "foamop.h"
 #include "opttools.h"
 #include "of_inlin.h"
 #include "loops.h"
@@ -207,24 +208,19 @@ inuIsLocalEnv(Foam foam)
 Foam
 inuPeepExpr(Foam foam)
 {
-        Foam core;
-
-        foamIter(foam, arg, *arg = inuPeepExpr(*arg); );
-
-        if (foamTag(foam) != FOAM_Cast) return foam;
-
-        core = foam;
-
-        otDereferenceCast(core);
-
-        if (foamTag(core) == FOAM_BCall &&
-            foamBValInfo(core->foamBCall.op).retType == foam->foamCast.type)
-                return core;
-
-        if (foamTag(core) == FOAM_CCall &&
-            core->foamCCall.type == foam->foamCast.type)
-                return core;
-
+        foamIter(foam, arg, *arg = inuPeepExpr(*arg););
+        if(foamTag(foam)!=FOAM_Cast) return foam;
+        Foam core=foam->foamCast.expr;
+        // Preserve composition: equal outer/producer tags do not justify
+        // erasing intervening width, floating or opaque aggregate conversions.
+        // Only a direct identity is established by the existing call metadata.
+        if(foamTag(core)==FOAM_BCall) {
+                FoamOpInfo info{};
+                if(foamOpInfo(core->foamBCall.op,info) && info.resultCount()==1 &&
+                   info.result(0).type==foam->foamCast.type) return core;
+        }
+        if(foamTag(core)==FOAM_CCall && core->foamCCall.type!=FOAM_NOp &&
+           core->foamCCall.type==foam->foamCast.type) return core;
         return foam;
 }
 
@@ -408,6 +404,10 @@ inuAnalyseProg(Foam foam, int constNum)
         AInt    timeCost;
         OptInfo optInfo = foamOptInfo(foam);
 
+        if (foamHasNewBuiltins(foam->foamProg.body) &&
+            foamHasSideEffect(foam->foamProg.body))
+                foam->foamProg.infoBits |= IB_SIDE;
+
         assert(foamTag(foam) == FOAM_Prog);
 
         if (foamArgc(foam->foamProg.body) == 1)
@@ -503,7 +503,10 @@ inuAnalyseExpr(Foam foam, Foam father, int constNum)
                 break;
         }
 
-        inuProgInfo.size++;
+        /* NonAssoc has no emitted operation. Its child has already been
+         * counted; charging for grouping changes historical inlining budgets
+         * and can retain otherwise removable aggregate/domain allocations. */
+        if (foamTag(foam) != FOAM_NonAssoc) inuProgInfo.size++;
 }
 
 /******************************************************************************
@@ -606,7 +609,8 @@ inuProgSizeComputeWithConsts(Foam foam, Foam prog, int constNum)
                 break;
         }
 
-        prog->foamProg.size++;
+        /* Keep the refreshed estimate consistent with inuAnalyseExpr. */
+        if (foamTag(foam) != FOAM_NonAssoc) prog->foamProg.size++;
 
 
 

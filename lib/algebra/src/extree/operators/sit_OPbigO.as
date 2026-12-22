@@ -1,21 +1,12 @@
 -------------------------- sit_OPbigO.as --------------------------
 -- Copyright (c) Manuel Bronstein 2000
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"
 #include "algebrauid"
 
-#if ALDOC
-\thistype{ExpressionTreeBigO}
-\History{Manuel Bronstein}{31/5/2000}{created}
-\Usage{import from \this}
-\Descr{\this~is the $\cal O$ operator for expression trees.}
-\begin{exports}
-\category{\astype{ExpressionTreeOperator}}\\
-\end{exports}
-#endif
 
 macro {
 	Z	== MachineInteger;
@@ -23,6 +14,8 @@ macro {
 	TREE 	== ExpressionTree;
 }
 
+-- Historical documentation: ExpressionTreeBigO: Manuel Bronstein; 31/5/2000; created.
++++: ExpressionTreeBigO is the $\cal O$ operator for expression trees.
 ExpressionTreeBigO:ExpressionTreeOperator == add {
 	import from String, TREE, ExpressionTreeOperatorTools;
 

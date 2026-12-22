@@ -13,97 +13,42 @@ macro {
 	I  == MachineInteger;
 }
 
-#if ALDOC
-\thistype{Vector}
-\History {Marco Codutti}{10 May 1995}{created.}
-\History {Manuel Bronstein}{30/11/1999}{redesigned using Array}
-\Usage   {import from \this~R}
-\Params{
-{\em R} & \altype{ExpressionType} & The coefficient domain\\
-        & \altype{AdditiveType} &\\
-}
-\Descr   {\this~R provides vectors of arbitrary size with entries in R.
-They are 1--indexed and without bound checking.}
-\begin{exports}
-\category{\altype{AdditiveType}}\\
-\category{\altype{BoundedFiniteLinearStructureType} R}\\
-\category{\altype{ExpressionType}}\\
-\alexp{zero}: & \altype{MachineInteger} $\to$ \% & zero vector\\
-\alexp{zero!}: & \% $\to$ () & make all the entries zero\\
-\alexp{zero?}: & \% $\to$ \altype{Boolean} & test if all entries are zero\\
-\end{exports}
-\begin{exports}[if R has \altype{ArithmeticType} then]
-\category{\altype{LinearCombinationType} R}\\
-\alexp{dot}: & (\%, \%) $\to$ R & dot product\\
-\alexp{tensor}: & (\%, \%) $\to$ \% & tensor product\\
-\end{exports}
-\begin{exports}[if R has \altype{Ring} then]
-\alexp{random}: & () $\to$ \% & random vector\\
- & \altype{MachineInteger} $\to$ \% & \\
-\end{exports}
-#endif
 
+-- Historical documentation: Vector: Marco Codutti; 10 May 1995; created..
+-- Historical documentation: Vector: Manuel Bronstein; 30/11/1999; redesigned using Array.
++++: Vector R provides vectors of arbitrary size with entries in R. They are 1-indexed
++++: and without bound checking.
++++:
++++: $R$ denotes the coefficient domain.
 Vector(R:Join(AdditiveType, ExpressionType)):
 	Join(AdditiveType, BoundedFiniteLinearStructureType R,
 							ExpressionType) with {
 		if R has ArithmeticType then {
 			LinearCombinationType R;
+			+++: Returns $u \cdot v = \sum_i u_i v_i$.
+			+++:
+			+++: $u, v$ denote vectors of the same size.
 			dot: (%, %) -> R;
-#if ALDOC
-\alpage{dot}
-\Usage{\name(u,v)}
-\Signature{(\%,\%)}{R}
-\Params{{\em u, v} & \% & Vectors of the same size\\ }
-\Retval{Returns $u \cdot v = \sum_i u_i v_i$.}
-#endif
 		}
 		if R has Ring then {
+			+++: Returns a random vector of size at most 100.
 			random:        ()        -> %;
+			+++: Returns a random vector of dimension $n$.
 			random:        I        -> %;
-#if ALDOC
-\alpage    {random}
-\Usage     {\name()\\ \name~n}
-\Signatures{
-\name: & () $\to$ \%\\
-\name: & \altype{MachineInteger} $\to$ \%\\
-}
-\Params  {{\em n} & \altype{MachineInteger} & The dimension of the new vector.}
-\Retval    {\name() returns a random vector of size at most 100, while
-\name(n) returns a random vector of size n.}
-#endif
 		}
 		if R has ArithmeticType then {
+			+++: Returns
+			+++: $u \otimes v = (u_1 v_1, u_1 v_2, …, u_1 v_m, u_2 v_1, …, u_n v_m)$.
+			+++:
+			+++: $u, v$ denote vectors with coefficients from R.
 			tensor:	(%, %) -> %;
-#if ALDOC
-\alpage{tensor}
-\Usage{\name(u,v)}
-\Signature{(\%,\%)}{\%}
-\Params{{\em u}, {\em v} & \% & Vectors with coefficients from R.}
-\Retval{Returns
-$u \otimes v = (u_1 v_1, u_1 v_2, \dots, u_1 v_m, u_2 v_1, \dots, u_n v_m)$.}
-#endif
 		}
+		+++: Returns a zero vector of dimension $n$.
 		zero:		I	-> %;
+		+++: Fills the vector with zeros in place.
 		zero!:		%	-> ();
+		+++: Tests whether every entry is zero.
 		zero?:		%	-> Boolean;
-#if ALDOC
-\alpage{zero}
-\altarget{\name!}
-\altarget{\name?}
-\Usage     {\name~n\\ \name!~v\\ \name?~v}
-\Signatures{
-\name:  & \altype{MachineInteger}) $\to$ \%\\
-\name!: & \% $\to$ ()\\
-\name?: & \% $\to$ \altype{Boolean}\\
-}
-\Params{
-{\em n} & \altype{MachineInteger} & The dimension of the new vector\\
-{\em v} & \% & A vector with coefficients from R\\
-}
-\Descr{\name(n) returns a zero vector of size $n$, while
-\name!(v) fills $v$ with $0$'s and \name?(v)
-returns \true if all the entries of {\em v} are $0$, \false otherwise.}
-#endif
 } == ARR R add {
 	Rep == ARR R;
 

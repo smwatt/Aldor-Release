@@ -8,15 +8,6 @@
 #include "algebra"
 #include "algebrauid"
 
-#if ALDOC
-\thistype{ExpressionTreeMinus}
-\History{Manuel Bronstein}{22/12/94}{created}
-\Usage{import from \this}
-\Descr{\this~is the unary/binary minus operator for expression trees.}
-\begin{exports}
-\category{\altype{ExpressionTreeOperator}}\\
-\end{exports}
-#endif
 
 macro {
 	Z	== MachineInteger;
@@ -24,6 +15,8 @@ macro {
 	TREE 	== ExpressionTree;
 }
 
+-- Historical documentation: ExpressionTreeMinus: Manuel Bronstein; 22/12/94; created.
++++: ExpressionTreeMinus is the unary/binary minus operator for expression trees.
 ExpressionTreeMinus:ExpressionTreeOperator == add {
 	import from String, TREE, ExpressionTreeOperatorTools;
 

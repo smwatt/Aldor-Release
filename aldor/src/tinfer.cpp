@@ -201,6 +201,89 @@ typeInferAs(Stab stab, AbSyn absyn, TForm type)
         return abTUnique(absyn);
 }
 
+/* A resolved source definition is sufficient for local operation admission.
+ * Do not construct or serialize a second identity. Imported operations retain
+ * their existing defining binding, selected signature and exporting domain. */
+local AbSyn
+tiPropertyDefinition(AbSyn tree, Syme binding)
+{
+        if (abHasTag(tree, AB_Define)) {
+                AbSyn id = abDefineeIdOrElse(tree->abDefine.lhs, NULL);
+                if (id && abSyme(id) &&
+                    symeOriginal(abSyme(id)) == symeOriginal(binding))
+                        return tree->abDefine.rhs;
+        }
+        if (!abIsLeaf(tree))
+                for (Length i = 0; i < abArgc(tree); ++i)
+                        if (AbSyn rhs = tiPropertyDefinition(abArgv(tree)[i],
+                                                             binding))
+                                return rhs;
+        return NULL;
+}
+
+local bool
+tiPropertyOperation(AbSyn unit, AbSyn argument)
+{
+        argument = abSkipParens(argument);
+        while (abHasTag(argument, AB_Qualify))
+                argument = abSkipParens(argument->abQualify.what);
+        if (!abIsId(argument) || !abSyme(argument))
+                return false;
+        Syme binding = abSyme(argument);
+        if (symeIsLexVar(binding) || symeIsFluid(binding))
+                return false;
+        if (symeIsParam(binding))
+                return true; // symbolic dependent identity
+        if (AbSyn rhs = tiPropertyDefinition(unit, binding))
+                return abHasTag(rhs, AB_Lambda) || abHasTag(rhs, AB_PLambda);
+        if (symeIsImport(binding)) {
+                TForm owner = symeExporter(binding);
+                if (tfIsLibrary(owner) || tfIsArchive(owner))
+                        return true;
+                if (!tfHasExpr(owner))
+                        return false;
+                AbSyn origin = abSkipParens(tfExpr(owner));
+                if (!abIsId(origin) || !abSyme(origin))
+                        return false;
+                Syme meaning = abSyme(origin);
+                return symeIsSelf(meaning) || symeIsParam(meaning) ||
+                       symeIsLexConst(meaning) || symeIsImport(meaning) ||
+                       symeIsExport(meaning);
+        }
+        return symeIsExport(binding) || symeIsBuiltin(binding) ||
+               symeIsForeign(binding);
+}
+
+local void
+tiCheckPropertyOperations(AbSyn unit, AbSyn value, bool propertyContext)
+{
+        if (abIsApply(value)) {
+                AbSyn op = abApplyOp(value);
+                TForm signature = abState(op) == AB_State_HasUnique
+                                          ? tfDefineeType(abTUnique(op))
+                                          : tfUnknown;
+                if (tfIsAnyMap(signature) && tfSatCat(tfMapRet(signature)) &&
+                    sefoHasOperationParameters(value))
+                        propertyContext = true;
+                if (tfIsAnyMap(signature) && propertyContext)
+                        for (Length i = 0;
+                             i < abApplyArgc(value) && i < tfMapArgc(signature);
+                             ++i)
+                                if (tfIsAnyMap(tfDefineeType(
+                                            tfMapArgN(signature, i))) &&
+                                    !tiPropertyOperation(unit,
+                                                         abApplyArg(value, i)))
+                                        comsgError(
+                                                abApplyArg(value, i),
+                                                ALDOR_E_ExplicitMsg,
+                                                "Property argument requires a statically resolved operation");
+        }
+        if (!abIsLeaf(value))
+                for (Length i = 0; i < abArgc(value); ++i)
+                        tiCheckPropertyOperations(unit, abArgv(value)[i],
+                                                  propertyContext);
+}
+
 TForm
 typeInfer(Stab stab, AbSyn absyn)
 {
@@ -210,6 +293,7 @@ typeInfer(Stab stab, AbSyn absyn)
         typeInferTForms(stab);
         tf = typeInferAs(stab, absyn, tfUnknown);
         tcFini();
+        if (!comsgErrorCount()) tiCheckPropertyOperations(absyn, absyn, false);
 
         return tf;
 }
@@ -505,9 +589,135 @@ tiAddSymes(Stab astab, AbSyn capsule, TForm base, TForm context, List<Syme> *p)
  *  Get a cached or create and cache a new type form for the expression.
  *  It is most likely placed there by scobind.
  */
+// TypeOf and typed-pair arguments denote a single value type. Use the same
+// unary/Cross embedding already provided by ordinary multiple-value transport;
+// a singleton comma does not introduce a different mathematical domain.
+// A typed pair carries a domain witness for dependent arguments. Its
+// ordinary value type must be expressible without a definition in the
+// first field. Leave explicitly declared dependent products intact.
+static TForm
+tiPairCarrier(TForm type)
+{
+        if (tfIsCross(type) && tfCrossArgc(type) == 2) {
+                TForm first = tfCrossArgN(type, 0);
+                if (tfIsDefine(first) && !tfIsDeclare(tfDefineDecl(first)))
+                        return tfCross(2, tfType, tfCrossArgN(type, 1));
+        }
+        return type;
+}
+
+TForm
+tiOperandValueType(TForm type)
+{
+        type = tfDefineeType(type);
+        if (!tfIsMulti(type))
+                return tiPairCarrier(type);
+        if (tfMultiArgc(type) == 1)
+                return tiPairCarrier(tfMultiArgN(type, 0));
+        TForm product = tfCrossFrMulti(type);
+        for (int i = 0; i < tfMultiArgc(type); ++i)
+                tfArgv(product)[i] = tiPairCarrier(tfMultiArgN(type, i));
+        return product;
+}
+
+static TPoss
+tiPreferredProduct(void *argv, Length i)
+{
+        return tiPreferredTPoss(static_cast<AbSyn *>(argv)[i]);
+}
+
+// Build the product before splicing, preserving the correlation between
+// the results of each producer. In the reverse direction, return only
+// the partitions which give the selected result type.
+TPoss
+tiProductTPoss(AbSyn list, bool preferred, TForm selected)
+{
+        auto raw = [](void *args, Length i) {
+                return abReferTPoss(static_cast<AbSyn *>(args)[i]);
+        };
+        TPoss groups = tpossMulti(abArgc(list), abArgv(list),
+                                  preferred ? tiPreferredProduct : +raw);
+        bool splice = false;
+        for (int i = 0; i < abArgc(list); ++i)
+                if (abHasTag(abArgv(list)[i], AB_Splice)) {
+                        splice = true;
+                        break;
+                }
+        if (!splice)
+                return groups;
+
+        TPoss         result = tpossEmpty();
+        TPossIterator it;
+        for (tpossITER(it, groups); tpossMORE(it); tpossSTEP(it)) {
+                TForm group = tpossELT(it);
+                TForm flat = tfSpliceMulti(list, group);
+                if (!selected)
+                        result = tpossAdd1(result, flat);
+                else if (tfEqual(flat, selected))
+                        result = tpossAdd1(result, group);
+        }
+        tpossFree(groups);
+        return result;
+}
+
+// An unknown context must see the preferred interpretation through ordinary
+// grouping and products, before unique-result checks or inferred bindings.
+// Keep the full bottom-up sets for an explicit later context that requires
+// binary fallback. This is a view of existing application candidates, not a
+// second overload resolver; ambiguity within the preferred set is preserved.
+TPoss
+tiPreferredTPoss(AbSyn ab)
+{
+        if (abState(ab) == AB_State_HasUnique)
+                return abReferTPoss(ab);
+        AbSyn preferred = abPreferred(ab);
+        if (preferred && abState(preferred) != AB_State_Error) {
+                TPoss tp = tiPreferredTPoss(preferred);
+                if (tpossCount(tp))
+                        return tp;
+                tpossFree(tp);
+        }
+        if (abHasTag(ab, AB_TypedPair) && abElaboration(ab)) {
+                // In old source an explicitly supplied pair operation can
+                // determine an inferred result. Keep that preference only
+                // when no surrounding type selects the built-in product.
+                AbSyn apps = abElaboration(ab);
+                TPoss hooks = tpossEmpty();
+                for (int i = 0; i < abArgc(apps); ++i) {
+                        AbSyn app = abArgv(apps)[i];
+                        if (!abIsApply(app) || abState(app) == AB_State_Error)
+                                continue;
+                        TPoss tp = abReferTPoss(app),
+                              next = tpossUnion(hooks, tp);
+                        tpossFree(hooks);
+                        tpossFree(tp);
+                        hooks = next;
+                }
+                if (tpossCount(hooks))
+                        return hooks;
+                tpossFree(hooks);
+        }
+        if (abHasTag(ab, AB_Splice))
+                return tiPreferredTPoss(abArgv(ab)[0]);
+        if (abHasTag(ab, AB_Paren))
+                return tiPreferredTPoss(ab->abParen.expr);
+        if (abHasTag(ab, AB_Comma) && abUse(ab) != AB_Use_Declaration &&
+            abUse(ab) != AB_Use_Default && abUse(ab) != AB_Use_Type)
+                return tiProductTPoss(ab, true);
+        return abReferTPoss(ab);
+}
+
 TForm
 tiGetTForm(Stab stab, AbSyn type)
 {
+        // The cached TForm describes the enclosed type. Its wrapper must also
+        // receive the inferred state; semantic transfer aligns past grouping.
+        if (abHasTag(type, AB_Paren)) {
+                TForm tf = tiGetTForm(stab, type->abParen.expr);
+                abSetState(type, AB_State_HasUnique);
+                abTUnique(type) = abTUnique(type->abParen.expr);
+                return abSetTForm(type, tf);
+        }
         TForm   tf, ntf;
 
         tf  = abTForm(type) ? abTForm(type) : tfSyntaxFrAbSyn(stab, type);
@@ -532,6 +742,247 @@ tiGetTForm(Stab stab, AbSyn type)
 
         tfFollow(tf);
         return abSetTForm(type, tf);
+}
+
+/* The DataType extension of the language map constructor must not make an
+ * existing ordinary mapping ambiguous or change its constructor identity.
+ * This preference applies only to the two canonical arrow signatures. */
+int
+tiMapConstructorKind(TForm sig)
+{
+        sig = tfKindConstraint(sig);
+        if (!tfIsMap(sig) || tfMapArgc(sig) != 2) return 0;
+        int kind = 0;
+        for (int i = 0; i < 2; ++i) {
+                TForm arg = tfKindConstraint(tfMapArgN(sig, i));
+                int next = tfIsTypeTuple(arg) ? 1 : tfIsDataTypeTuple(arg) ? 2 : 0;
+                if (!next && tfIsSyntax(arg)) {
+                        AbSyn ab = abSkipParens(tfGetExpr(arg));
+                        ab = abDefineeTypeOrElse(ab, ab);
+                        if (abHasTag(ab, AB_Apply) && abApplyArgc(ab) == 1 &&
+                            abIsTheId(abApplyOp(ab), ssymTuple)) {
+                                AbSyn universe = abApplyArg(ab, 0);
+                                next = abIsTheId(universe, ssymType) ? 1 :
+                                       abIsTheId(universe, ssymDataType) ? 2 : 0;
+                        }
+                }
+                if (!next || (kind && next != kind)) return 0;
+                kind = next;
+        }
+        return kind;
+}
+
+/* Read public kind constraints without asking recursive category exports to
+ * finish. A Category definition exposes its kind through its value restriction,
+ * even when that restriction mentions the category itself (topsort0/1). */
+local int
+tiTypeObjectArgumentKind(Stab stab, TForm type, unsigned depth = 0)
+{
+        if (depth > 32) return 0;
+        type = tfKindConstraint(type);
+        if (tfIsDataCategory(type)) return 2;
+        if (tfIsType(type) || tfIsTypeSyntax(type) || tfIsCategory(type) ||
+            tfIsCategorySyntax(type) || tfIsThird(type))
+                return 1;
+        if (tfIsWith(type) || tfIsWithSyntax(type)) return 1;
+        if (tfIsTuple(type))
+                return tiTypeObjectArgumentKind(stab, tfArgv(type)[0], depth + 1);
+        if (tfIsMulti(type) || tfIsCross(type)) {
+                int result = 1;
+                for (Length i = 0; i < tfArgc(type); ++i) {
+                        int next = tiTypeObjectArgumentKind(stab, tfArgv(type)[i], depth + 1);
+                        if (next == 2) return 2;
+                        if (!next) result = 0;
+                }
+                return result;
+        }
+        if (tfIsAbSyn(type) && abIsId(tfGetExpr(type))) {
+                Symbol name = tfGetExpr(type)->abId.sym;
+                int result = 0;
+                bool found = false;
+                for (List<Syme> sl = stabGetMeanings(stab, abCondKnown, name);
+                     sl; sl = cdr(sl)) {
+                        TForm declared = car(sl)->type;
+                        if (!declared) return 0;
+                        int next = 0;
+                        if (tfIsDefine(declared)) {
+                                TForm kind = tfKindConstraint(tfArgv(declared)[0]);
+                                if (tfIsCategory(kind) || tfIsCategorySyntax(kind))
+                                        next = tiTypeObjectArgumentKind(stab, tfArgv(declared)[1], depth + 1);
+                        }
+                        TForm kind = tfKindConstraint(declared);
+                        if (tfIsThird(kind))
+                                next = tfIsDataCategory(tfArgv(kind)[0]) ? 2 : 1;
+                        if (!next || (found && next != result)) return 0;
+                        found = true;
+                        result = next;
+                }
+                return result;
+        }
+        return 0;
+}
+
+TPoss
+tiMapConstructorCandidates(Stab stab, AbSyn op, AbSyn call, Length argc,
+                           AbSynGetter argf, TPoss choices)
+{
+        if (!abIsTheId(op, ssymArrow) || argc != 2 || tpossCount(choices) < 2)
+                return tpossRefer(choices);
+        bool ordinary = false, intrinsic = false, generalized = false;
+        TPossIterator it;
+        for (tpossITER(it, choices); tpossMORE(it); tpossSTEP(it)) {
+                int kind = tiMapConstructorKind(tpossELT(it));
+                if (kind == 1) ordinary = true;
+                if (kind == 2) generalized = true;
+        }
+        for (Length i = 0; generalized && i < argc; ++i) {
+                TPoss types = abReferTPoss(argf(call, i));
+                if (tpossIsUnique(types) && tiTypeObjectArgumentKind(stab, tpossUnique(types)) == 2)
+                        intrinsic = true;
+                tpossFree(types);
+        }
+        /* Test the canonical argument kinds directly. During language bootstrap
+         * the constructors' own dependent parameter forms are still pending. */
+        for (Length i = 0; !intrinsic && ordinary && i < argc; ++i) {
+                ordinary = false;
+                AbSyn arg = argf(call, i);
+                TPoss types = abReferTPoss(arg);
+                TPossIterator ai;
+                for (tpossITER(ai, types); tpossMORE(ai); tpossSTEP(ai)) {
+                        if (tiTypeObjectArgumentKind(stab, tpossELT(ai)) == 1) {
+                                ordinary = true;
+                                break;
+                        }
+                        SatMask match = tfSat(tfSatBupMask(), tpossELT(ai), tfTypeTuple);
+                        if (tfSatSucceed(match) && !tfSatPending(match)) {
+                                ordinary = true;
+                                break;
+                        }
+                }
+                tpossFree(types);
+        }
+        if (!intrinsic && !ordinary) return tpossRefer(choices);
+        TPoss kept = tpossEmpty();
+        for (tpossITER(it, choices); tpossMORE(it); tpossSTEP(it)) {
+                int kind = tiMapConstructorKind(tpossELT(it));
+                if (kind == (intrinsic ? 1 : 2)) continue;
+                kept = tpossAdd1(kept, tpossELT(it));
+        }
+        return kept;
+}
+
+local SatMask
+tiProbeApplication(Stab stab, TForm sig, AbSyn call, Length argc,
+                   AbSynGetter argf, SatMask mask)
+{
+        AbSub   sigma = absNew(stab);
+        SatMask match;
+
+        match = tfSatMapArgs(mask, sigma, sig, call, argc, argf);
+        absFreeDeeply(sigma);
+        return match;
+}
+
+/* A direct fixed-arity match precedes a singleton conversion. Keep ties and
+ * pending alternatives: neither argument position nor result type breaks a
+ * tie between two applicable converted mappings. */
+local TPoss
+tiSingletonApplicationCandidates(Stab stab, AbSyn call, Length argc,
+                                 AbSynGetter argf, TPoss choices)
+{
+        TPossIterator   it;
+        SatMask         mask = tfSatSingletonFreeMask();
+        bool            direct = false;
+        TPoss           kept;
+
+        if (tpossCount(choices) < 2)
+                return choices;
+
+        for (tpossITER(it, choices); tpossMORE(it); tpossSTEP(it)) {
+                TForm   sig = tfDefineeType(tpossELT(it));
+                SatMask match;
+
+                if (!tfIsAnyMap(sig) || tfIsTuple(tfDefineeType(tfMapArg(sig))))
+                        continue;
+                match = tiProbeApplication(stab, sig, call, argc, argf, mask);
+                if (tfSatSucceed(match) && !tfSatPending(match)) {
+                        direct = true;
+                        break;
+                }
+        }
+        if (!direct)
+                return choices;
+
+        kept = tpossEmpty();
+        for (tpossITER(it, choices); tpossMORE(it); tpossSTEP(it)) {
+                TForm   sig = tfDefineeType(tpossELT(it));
+                SatMask match;
+
+                if (!tfIsAnyMap(sig)) {
+                        kept = tpossAdd1(kept, tpossELT(it));
+                        continue;
+                }
+                match = tiProbeApplication(stab, sig, call, argc, argf, mask);
+                if (tfSatSucceed(match)) {
+                        kept = tpossAdd1(kept, tpossELT(it));
+                        continue;
+                }
+                match = tiProbeApplication(stab, sig, call, argc, argf,
+                                           tfSatBupMask());
+                if (tfSatPending(match))
+                        kept = tpossAdd1(kept, tpossELT(it));
+        }
+        tpossFree(choices);
+        return kept;
+}
+
+/* Fixed arity owns an argument list before result-context filtering. This is
+ * deliberately stronger than selecting a fixed map only when its result fits:
+ * an expected result must not resurrect a losing Tuple interpretation. The
+ * ordinary argument satisfier handles arity, defaults and dependencies. A
+ * pending argument match is not a proof of ownership; retain its alternatives
+ * and let top-down inference diagnose unresolved ownership rather than commit
+ * an otherwise apparently unique Tuple result. */
+TPoss
+tiApplicationCandidates(Stab stab, AbSyn op, AbSyn call, Length argc,
+                        AbSynGetter argf, TPoss choices, TForm *pendingFixed)
+{
+        if (pendingFixed) *pendingFixed = nullptr;
+        TPoss selected = tiMapConstructorCandidates(stab, op, call, argc, argf, choices);
+        bool tuple = false, fixed = false;
+        TPossIterator it;
+        for (tpossITER(it, selected); tpossMORE(it); tpossSTEP(it)) {
+                TForm sig = tfDefineeType(tpossELT(it));
+                if (tfIsAnyMap(sig) && tfIsTuple(tfDefineeType(tfMapArg(sig)))) tuple = true;
+        }
+        if (!tuple)
+                return tiSingletonApplicationCandidates(stab, call, argc,
+                                                        argf, selected);
+        for (tpossITER(it, selected); tpossMORE(it); tpossSTEP(it)) {
+                TForm sig = tfDefineeType(tpossELT(it));
+                if (tfIsAnyMap(sig) && !tfIsTuple(tfDefineeType(tfMapArg(sig)))) {
+                        AbSub sigma = absNew(stab);
+                        SatMask match = tfSatMapArgs(tfSatBupMask(), sigma, sig, call, argc, argf);
+                        absFreeDeeply(sigma);
+                        if (tfSatSucceed(match)) {
+                                if (!tfSatPending(match)) {
+                                        fixed = true;
+                                        break;
+                                }
+                                if (pendingFixed) *pendingFixed = sig;
+                        }
+                }
+        }
+        if (!fixed) return selected;
+        if (pendingFixed) *pendingFixed = nullptr;
+        TPoss kept = tpossEmpty();
+        for (tpossITER(it, selected); tpossMORE(it); tpossSTEP(it)) {
+                TForm sig = tfDefineeType(tpossELT(it));
+                if (tfIsAnyMap(sig) && !tfIsTuple(tfDefineeType(tfMapArg(sig))))
+                        kept = tpossAdd1(kept, tpossELT(it));
+        }
+        tpossFree(selected);
+        return tiSingletonApplicationCandidates(stab, call, argc, argf, kept);
 }
 
 bool
@@ -688,7 +1139,7 @@ abNewBoxOf(AbSyn arg)
 bool
 tiUnaryToRaw(Stab stab, AbSyn ab, TForm tf)
 {
-        AbSyn   imp = abImplicit(ab);
+        AbSyn   imp = abPackedRaw(ab);
 
         if (!imp) {
                 imp = sefoCopy(ab);
@@ -697,13 +1148,12 @@ tiUnaryToRaw(Stab stab, AbSyn ab, TForm tf)
                         abTUnique(imp) = tf;
                 }
                 imp = abNewRawOf(imp);
-                abSetImplicit(ab, imp);
         }
 
         tiBottomUp(stab, imp, tfUnknown);
         tiTopDown (stab, imp, tfUnknown);
         if (abState(imp) == AB_State_HasUnique) {
-                abAddTContext(ab, AB_Embed_UnaryToRaw);
+                abSetPackedCallbacks(ab, abPackedBox(ab), imp);
                 return true;
         }
         else
@@ -713,7 +1163,7 @@ tiUnaryToRaw(Stab stab, AbSyn ab, TForm tf)
 bool
 tiRawToUnary(Stab stab, AbSyn ab, TForm tf)
 {
-        AbSyn   imp = abImplicit(ab);
+        AbSyn   imp = abPackedBox(ab);
 
         if (!imp) {
                 imp = sefoCopy(ab);
@@ -722,13 +1172,12 @@ tiRawToUnary(Stab stab, AbSyn ab, TForm tf)
                         abTUnique(imp) = tf;
                 }
                 imp = abNewBoxOf(abNewRawOf(imp));
-                abSetImplicit(ab, imp);
         }
 
         tiBottomUp(stab, imp, tf);
         tiTopDown (stab, imp, tf);
         if (abState(imp) == AB_State_HasUnique) {
-                abAddTContext(ab, AB_Embed_RawToUnary);
+                abSetPackedCallbacks(ab, imp, abPackedRaw(ab));
                 return true;
         }
         else
@@ -749,6 +1198,21 @@ tiDefineFilter(AbSyn absyn, TForm type)
                 return abTForm(lhs->abDeclare.type);
         else
                 return type;
+}
+
+TForm
+tiIdType(AbSyn id, Syme syme)
+{
+        Syme extension = symeExtension(syme);
+        // An extension definition implements its own declared component,
+        // not an assignment of the combined Meet/conditional-Join mapping.
+        if (!extension || abUse(id) != AB_Use_Define ||
+            !tfIsAnyMap(symeType(extension)))
+                return symeType(syme);
+        symeSetExtension(syme, NULL);
+        TForm type = symeType(syme);
+        symeSetExtension(syme, extension);
+        return type;
 }
 
 TPoss
@@ -1587,7 +2051,8 @@ tiTfCategory1(Stab stab, TFormUses tfu, TForm tf, List<AbSyn> params)
                                 abd = abNewApplyOfComma(abd, car(pl));
                         params = listNReverse<AbSyn>(params);
                         tfd = tfSyntaxFrAbSyn(istab, abd);
-                        tfd = tfDefineOfType(tfd);
+                        tfd = tfDefineOfType(tfd,
+                                            tfIsDataCategory(tfw) ? tfDataType : tfType);
                         xsyme = stabDefExtend(nstab, ssymSelf, tfd);
                         symeAddExtendee(xsyme, asyme);
                         symeSetExtension(asyme, xsyme);
@@ -1598,7 +2063,9 @@ tiTfCategory1(Stab stab, TFormUses tfu, TForm tf, List<AbSyn> params)
                                 stabGetSubstable(nstab);
                         }
 
-                        typeInferAs(istab, abd, tfType);
+                        typeInferAs(istab, abd,
+                                    tfIsDataCategory(tfw) ? tfDataType
+                                                          : tfType);
                         val = tfDefineVal(tfd);
                         if (tfIsSyntax(val)) {
                                 tfMeaningFrSyntax(istab, abd, val);
@@ -1795,7 +2262,7 @@ tiTfBottomUp1(Stab stab, TFormUses tfu, TForm tf)
 {
         List<Symbol>      ol = listNil<Symbol>;
         AbSyn           absyn = tfGetExpr(tf);
-        TForm           type = tfTypeTuple;
+        TForm           type = tfTuple(tfDataType);
 
         if (abUse(absyn) == AB_Use_Define || abUse(absyn) == AB_Use_Assign)
                 type = tfUnknown;
@@ -1823,7 +2290,7 @@ local void
 tiTfTopDown1(Stab stab, TForm tf)
 {
         AbSyn           absyn = tfGetExpr(tf);
-        TForm           type = tfTypeTuple;
+        TForm           type = tfTuple(tfDataType);
 
         if (abUse(absyn) == AB_Use_Define || abUse(absyn) == AB_Use_Assign)
                 type = tfUnknown;
@@ -2571,6 +3038,15 @@ abExpandDefs(Stab stab, AbSyn ab)
 
         /* Recursively expand the definition */
         switch (abTag(newAb)) {
+        case AB_Paren:
+                // Boolean test inference may have filtered the wrapper's
+                // possibilities without changing its child. Expand the copy
+                // under that same selected natural type, rather than asking
+                // an overloaded child to infer itself in an unknown context.
+                if (abState(newAb->abParen.expr) == AB_State_HasPoss)
+                        abResetTPoss(newAb->abParen.expr, tpossSingleton(tf));
+                newAb->abParen.expr = abExpandDefs(stab, newAb->abParen.expr);
+                break;
            case AB_Not:
                 tmpAb = newAb->abNot.expr;
                 tmpAb = abExpandDefs(stab, tmpAb);

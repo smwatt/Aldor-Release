@@ -14,6 +14,7 @@
 // Copyright (C) 1990-2026 Stephen M. Watt.
 
 # include "axlgen0.h"
+#include <cmath>
 
 /*****************************************************************************
  *
@@ -191,19 +192,18 @@ memlset(void * p, int c, ULong l)
 {
         char    *s = (char *) p;
         ULong   l0 = l;
-        int     i;
 
         while (l0 >= memchunk) {
                 s = (char *) ptrCanon(s);
-
-                for (i = 0; i < memchunk; i++) *s++ = c;
+                memset(s, c, memchunk);
+                s += memchunk;
 
                 l0 -= memchunk;
         }
         if (l0 > 0) {
                 s = (char *) ptrCanon(s);
-
-                for (i = 0; i < l0; i++) *s++ = c;
+                memset(s, c, l0);
+                s += l0;
         }
         assert(l == ptrDiff((char *) s, (char *) p));
         return p;
@@ -398,18 +398,18 @@ DFloatSprint(MutString buf, DFloat d)
         if (cmdFloatRepFlag) {
                 if (d == 0.0)
                         /*ugly hack to fix output of 0.0 under windows*/
-                        sprintf(buf, "0.0000000000000000");
+                        snprintf(buf, MAX_FLOAT_SIZE, std::signbit(d) ? "-0.0000000000000000" : "0.0000000000000000");
                 else
-                        sprintf(buf, "%#.*g", DBL_DIG, d);
+                        snprintf(buf, MAX_FLOAT_SIZE, "%#.*g", DBL_DIG, d);
         } else {
 #if 1
                 if (d == 0.0)
                         /*ugly hack to fix output of 0.0 under windows*/
-                        sprintf(buf, "0.0000000000000000");
+                        snprintf(buf, MAX_FLOAT_SIZE, std::signbit(d) ? "-0.0000000000000000" : "0.0000000000000000");
                 else
-                        sprintf(buf, "%#.*g", DBL_DIG+2, d);
+                        snprintf(buf, MAX_FLOAT_SIZE, "%#.*g", DBL_DIG+2, d);
 #else
-                sprintf(buf, "%#.*g", DBL_DIG+3, d);
+                snprintf(buf, MAX_FLOAT_SIZE, "%#.*g", DBL_DIG+3, d);
 #endif
         }
 

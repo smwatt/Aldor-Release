@@ -4,140 +4,43 @@
 --
 -- Copyright (c) Helene Prieto 2000
 -- Copyright (c) INRIA 2000, Version 9-2-2000
--- Logiciel Salli ©INRIA 2000, dans sa version du 9/2/2000
+-- Logiciel Salli Â©INRIA 2000, dans sa version du 9/2/2000
 -------------------------------------------------------------------------------
 
 #include "aldor"
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{GMPFloat}
-\Usage{import from \this}
-\History{Helene Prieto}{2/8/2000}{created}
-\Descr{\this~implements arbitrary precision floats with the float
-arithmetic provided by GMP.}
-\begin{exports}
-\category{\altype{CopyableType}}\\
-\category{\altype{FloatType}}\\
-\alexp{coerce}: & \altype{SingleFloat} $\to$ \% & conversion\\
-                & \altype{DoubleFloat} $\to$ \% & \\
-                & \altype{GMPInteger} $\to$ \% & \\
-\alexp{defaultPrecision}: & () $\to$ Z & default precision\\
-\alexp{limbs}: & \% $\to$ \altype{Generator} Z & iteration\\
-\alexp{machine}:
-& \% $\to$ \altype{DoubleFloat} & conversion to double precision\\
-\alexp{new}: & () $\to$ \% & initialization (for calling GMP)\\
-\alexp{precision}: & \% $\to$ Z & precision\\
-\alexp{setDefaultPrecision}: & Z $\to$ Z & adjust default precision\\
-\alexp{setPrecision!}: & (\%, Z) $\to$ \% & adjust precision\\
-\alexp{single}:
-& \% $\to$ \altype{SingleFloat} & conversion to single precision\\
-\end{exports}
-\begin{alwhere}
-Z &==& \altype{MachineInteger}\\
-\end{alwhere}
-#endif
 
+-- Historical documentation: GMPFloat: Helene Prieto; 2/8/2000; created.
++++: Arbitrary-precision floating-point values using GMP arithmetic.
 GMPFloat: Join(FloatType, CopyableType) with {
 	coerce: SingleFloat -> %;
 	coerce: DoubleFloat -> %;
 	coerce: GMPInteger -> %;
-#if ALDOC
-\alpage{coerce}
-\Usage{x::\%}
-\Signatures{
-\name: & \altype{SingleFloat} $\to$ \%\\
-\name: & \altype{DoubleFloat} $\to$ \%\\
-\name: & \altype{GMPInteger} $\to$ \%\\
-}
-\Params{
-{\em x} & \altype{SingleFloat} & a number\\
-        & \altype{DoubleFloat} & \\
-        & \altype{GMPInteger} & \\
-}
-\Retval{Converts {\em x} to a GMP float.}
-#endif
+	+++: Returns the current default precision, in bits, for newly created GMP floats.
 	defaultPrecision: () -> Z;
+	+++: Sets the default precision for subsequently created floats to at least $p$ bits
+	+++: and returns the previous default. Establish the desired default before creating any
+	+++: floats.
 	setDefaultPrecision: Z -> Z;
-#if ALDOR
-\alpage{defaultPrecision,setDefaultPrecision}
-\altarget{defaultPrecision}
-\altarget{setDefaultPrecision}
-\Usage{defaultPrecision()\\ setDefaultPrecision~p}
-\Signatures{
-defaultPrecision: & () $\to$ \altype{MachineInteger}\\
-setDefaultPrecision: & \altype{MachineInteger} $\to$ \altype{MachineInteger}\\
-}
-\Params{ \emph{p} & \altype{MachineInteger} & precision in bits\\ }
-\Descr{defaultPrecision() returns the current default precision for
-newly created floats, while
-setDefaultPrecision(p) sets the default precision for floats created
-after this call to be at least \emph{p} bits and returns the value of the
-previous default precision.}
-\Remarks{setDefaultPrecision must be called once before creating any floats,
-otherwise the precision is undefined.}
-\alseealso{\alexp{precision},\alexp{setPrecision!}}
-#endif
+	+++: Yields the limbs from least to most significant, independently of machine size.
+	+++: They describe $|x|$; combine them with the sign when a complete description of
+	+++: $x$ is required.
 	limbs: % -> Generator Z;
-#if ALDOC
-\alpage{limbs}
-\Usage{ for d in \name~x repeat \{ \dots \} }
-\Signature{\%}{\altype{Generator} \altype{MachineInteger}}
-\Params{ {\em x} & \% & a float\\ }
-\Descr{This function allows the individual limbs of a GMP float
-to be iterated independently of the machine size.
-This generator yields the limbs from the least to the most significant.}
-\Remarks{The limbs of $x$ describe $|x|$, so combine it with
-\alfunc{OrderedArithmeticType}{sign}
-if you need a complete description of $x$.}
-#endif
+	+++: Truncates to a double-precision machine float.
 	machine: % -> DoubleFloat;
+	+++: Truncates to a single-precision machine float.
 	single: % -> SingleFloat;
-#if ALDOC
-\alpage{machine,single}
-\altarget{machine}
-\altarget{single}
-\Usage{machine~x\\ single~x}
-\Signatures{
-machine: & \% $\to$ \altype{DoubleFloat}\\
-single: & \% $\to$ \altype{SingleFloat}\\
-}
-\Params{ \emph{x} & \% & a float\\ }
-\Descr{machine(x) and single(x) truncate x respectively to a double precision
-or single precision float.}
-#endif
+	+++: Creates initialized GMP float storage without setting its value. The result is for
+	+++: use only as an argument to explicit GMP mpf_ calls.
 	new: () -> %;
-#if ALDOC
-\alpage{new}
-\Usage{\name()}
-\Signature{()}{\%}
-\Retval{Returns an initialized GMP float but with no value
-stored into it. Results from this function can be used only
-as parameters to explicit calls to {\tt mpf\_} functions.}
-#endif
+	+++: Returns the precision actually used for the value, in bits; this wraps GMP
+	+++: mpf_get_prec.
 	precision: % -> Z;
+	+++: Sets the precision to at least $n$ bits and returns the value. This wraps GMP
+	+++: mpf_set_prec and may reallocate storage.
 	setPrecision!: (%,Z) -> %;
-#if ALDOC
-\alpage{precision,setPrecision!}
-\altarget{precision}
-\altarget{setPrecision!}
-\Usage{precision~x\\setPrecision!(x, n)}
-\Signatures{
-precision: & \% $\to$ \altype{MachineInteger}\\
-setPrecision!: & (\%, \altype{MachineInteger}) $\to$ \%\\
-}
-\Params{
-{\em x} & \% & a float\\
-{\em n} & \altype{MachineInteger} & a precision\\
-}
-\Descr{precision(x) returns the precision acutally used for $x$,
-while setPrecision!(x, n) sets the precision for $x$ to be at least $n$ bits.}
-\Remarks{Those functions are wrapper to the {\tt mpf\_get\_prec} and
-{\tt mpf\_set\_prec} GMP functions, so setPrecision! can involve a
-call to {\tt realloc}.}
-\alseealso{\alexp{defaultPrecision},\alexp{setDefaultPrecision}}
-#endif
 } == add {
 	macro Rep == Pointer;
 

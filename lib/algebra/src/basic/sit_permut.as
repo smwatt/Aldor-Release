@@ -4,7 +4,7 @@
 --
 -- Copyright (c) Manuel Bronstein 1999
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it �INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"
@@ -14,82 +14,36 @@ macro {
 	A == PrimitiveArray;
 }
 
-#if ALDOC
-\thistype{Permutation}
-\History{Manuel Bronstein}{9/12/1999}{created}
-\History{Manuel Bronstein}{30/01/2003}{bug fix: transpose! does not trash 1}
-\Usage{import from \this~n}
-\Params{{\em n} & \altype{MachineInteger} & The number of elements\\}
-\Descr{\this(n) implements the group of permutations on $n$ elements.}
-\begin{exports}
-\category{\altype{CopyableType}}\\
-\category{\altype{Group}}\\
-\alexp{apply}: & (\%, Z) $\to$ Z & Image of an element\\
-\alexp{mapping}: & \% $\to$ (Z $\to$ Z) & Action of a permutation\\
-\alexp{sign}: & \% $\to$ Z & Sign\\
-\alexp{transpose}: & (Z, Z) $\to$ \% & Transposition\\
-\alexp{transpose!}: & (\%, Z, Z) $\to$ \% & Compose with a transposition\\
-\end{exports}
-\begin{alwhere}
-Z &==& \altype{MachineInteger}\\
-\end{alwhere}
-#endif
 
+-- Historical documentation: Permutation: Manuel Bronstein; 9/12/1999; created.
+-- Historical documentation: Permutation: Manuel Bronstein; 30/01/2003; bug fix: transpose!
+-- does not trash 1.
++++: Permutation(n) implements the group of permutations on $n$ elements.
++++:
++++: $n$ denotes the number of elements.
 Permutation(n:Z):Join(CopyableType, Group) with {
+	+++: Returns $σ x$.
+	+++:
+	+++: $σ$ denotes a permutation. $x$ denotes an index.
 	apply: (%, Z) -> Z;
-#if ALDOC
-\alpage{apply}
-\Usage{ \name($\sigma$, x) \\ $\sigma x$}
-\Signature{(\%, \altype{MachineInteger})}{\altype{MachineInteger}}
-\Params{
-{\em $\sigma$} & \% & A permutation\\
-{\em x} & \altype{MachineInteger} & An index\\
-}
-\Retval{Returns $\sigma x$.}
-#endif
+	+++: Returns the map corresponding to $σ$.
+	+++:
+	+++: See apply.
+	+++:
+	+++: $σ$ denotes a permutation.
 	mapping: % -> (Z -> Z);
-#if ALDOC
-\alpage{mapping}
-\Usage{\name~$\sigma$}
-\Signature{\%}{(\altype{MachineInteger} $\to$ \altype{MachineInteger})}
-\Params{ {\em $\sigma$} & \% & A permutation\\ }
-\Retval{Returns the map corresponding to $\sigma$.}
-\alseealso{\alexp{apply}}
-#endif
+	+++: Returns the sign of $σ$, i.e. $(-1)^ϵ$ where $ϵ$ is the
+	+++: number of transpositions in the factorization of $σ$.
+	+++:
+	+++: Arguments: $σ$: a permutation.
 	sign: % -> Z;
-#if ALDOC
-\alpage{sign}
-\Usage{\name~$\sigma$}
-\Signature{\%}{\altype{MachineInteger}}
-\Params{ {\em $\sigma$} & \% & A permutation\\ }
-\Retval{Returns the sign of $\sigma$, \ie $(-1)^\epsilon$
-where $\epsilon$ is the number of tranpositions in the factorization
-of $\sigma$.}
-#endif
+	+++: Returns the transposition $(x\ y)$ of the two indices.
 	transpose: (Z, Z) -> %;
+	+++: Returns $(x\ y)\circ σ$ for the permutation $σ$ and indices
+	+++: $x,y$. The permutation may be destroyed or reused. It must be locally allocated
+	+++: and must not share storage with other elements; operations can create aliases. Use
+	+++: the returned value after the call.
 	transpose!: (%, Z, Z) -> %;
-#if ALDOC
-\alpage{transpose}
-\altarget{\name!}
-\Usage{\name(x,y)\\ \name!($\sigma$,x,y)}
-\Signatures{
-\name: & (\altype{MachineInteger}, \altype{MachineInteger}) $\to$ \%\\
-\name!: & (\%, \altype{MachineInteger}, \altype{MachineInteger}) $\to$ \%\\
-}
-\Params{
-{\em $\sigma$} & \% & A permutation\\
-{\em x,y} & \altype{MachineInteger} & Indices\\
-}
-\Retval{\name(x,y) returns the transposition $(x y)$, while
-\name!($\sigma$,x,y) returns the composition $(x y) \circ \sigma$.}
-\Remarks{When using \name!, the storage used by $\sigma$ is allowed to
-be destroyed or reused, so do not use it unless $\sigma$ has been
-locally allocated, and is guaranteed not to share space
-with other elements. Some functions are not necessarily copying their
-arguments and can thus create memory aliases. Since there is no
-guarantee of reuse, you should always use the permutation returned
-by \name! rather than $\sigma$ after the call.}
-#endif
 } == {
 	assert(n >= 0);
 	add {

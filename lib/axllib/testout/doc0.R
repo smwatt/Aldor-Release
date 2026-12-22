@@ -2,7 +2,7 @@
 *** Result of parse:
 [Sequ: 
   [Macr: [Sequ: 
-    [Defi: [Appl: safePretend [Pare: [Comm: a T1 T2]]] [Pret: [Rest: a T1] T2]]
+    [Defi: [Appl: safePretend a T1 T2] [Pret: [Rest: a T1] T2]]
     [Defi: [Appl: rep x] [Pret: [Rest: x %] Rep]]
     [Defi: [Appl: per r] [Pret: [Rest: r Rep] %]]
     ]
@@ -44,7 +44,7 @@
     ]
      TextWriter]
   [Impo: _ FormattedOutput]
-  [Defi: [Decl: [Appl: ListCat [Pare: [Decl: S Type]]] Category] [With: [Appl: Join [Pare: [Comm: BasicType [Appl: Aggregate S] Conditional]]] [Sequ: 
+  [Defi: [Decl: [Appl: ListCat [Decl: S Type]] Category] [With: [Appl: Join BasicType [Appl: Aggregate S] Conditional] [Sequ: 
     [Docu: [Docu: [Decl: nil %] ++ that is an empty list
 ] ++ nil is a literal constant
 ]
@@ -89,10 +89,10 @@
 ]
     ]
     ]]
-  [Docu: [Defi: [Decl: [Appl: List [Pare: [Decl: S BasicType]]] [Appl: ListCat S]] [Pret: [Add: _ [Sequ: 
+  [Docu: [Defi: [Decl: [Appl: List [Decl: S BasicType]] [Appl: ListCat S]] [Pret: [Add: _ [Sequ: 
     [Macr: [Defi: Rep0 P]]
     [Macr: [Defi: Rep P]]
-    [Macr: [Defi: R [Appl: Record [Pare: [Comm: [Decl: first S] [Decl: rest Rep0]]]]]]
+    [Macr: [Defi: R [Appl: Record [Decl: first S] [Decl: rest Rep0]]]]
     ]
     ] [Appl: ListCat S]]] ++ List(S) provides an implementation of linked lists.
 ]
@@ -107,7 +107,7 @@
     ]
     ]] ++ TestMonoid is slightly more complicated.
 ]
-  [Docu: [Defi: [Decl: [Appl: TestOperator [Pare: [Decl: T Type]]] Category] [With: _ [Docu: [Decl: * [Appl: -> [Pare: [Comm: T %]] %]] ++ t * o is the operation that we want to see.
+  [Docu: [Defi: [Decl: [Appl: TestOperator [Decl: T Type]] Category] [With: _ [Docu: [Decl: * [Appl: -> [Pare: [Comm: T %]] %]] ++ t * o is the operation that we want to see.
 ]]] ++ TestOperator is now reporting its operations.
 ]
   ]

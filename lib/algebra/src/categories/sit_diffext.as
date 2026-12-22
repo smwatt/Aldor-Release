@@ -10,31 +10,16 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{DifferentialExtension}
-\History{Manuel Bronstein}{22/12/94}{created}
-\Usage{\this~R: Category}
-\Params{ {\em R} & \astype{CommutativeRing} & The base ring\\ }
-\Descr{\this(R)~is the category of differential extensions of R.}
-\begin{exports}
-\category{\astype{CommutativeRing}}\\
-\asexp{lift}: & \astype{Derivation} R $\to$ \astype{Derivation} \% &
-Extension of a derivation\\
-\end{exports}
-\begin{exports}[if R has \astype{DifferentialRing} then]
-\category{\astype{DifferentialRing}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: DifferentialExtension: Manuel Bronstein; 22/12/94; created.
++++: DifferentialExtension(R) is the category of differential extensions of R.
++++:
++++: $R$ denotes the base ring.
 define DifferentialExtension(R:CommutativeRing):Category==CommutativeRing with {
+	+++: Returns the derivation $D$ extended to the ring extension.
+	+++:
+	+++: $D$ denotes a derivation on R.
 	lift: Derivation R -> Derivation %;
-#if ALDOC
-\aspage{lift}
-\Usage{\name~D}
-\Signature{\astype{Derivation} R}{\astype{Derivation} \%}
-\Params{ {\em D} & \astype{Derivation} R & A derivation on R\\ }
-\Retval{Returns the derivation $D$ extended to the ring extension.}
-#endif
 	if R has DifferentialRing then DifferentialRing;
 	default {
 		if R has DifferentialRing then {

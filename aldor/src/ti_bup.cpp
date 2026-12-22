@@ -17,6 +17,7 @@
 #include "ti_tdn.h"
 #include "tinfer.h"
 #include "terror.h"
+#include "abuse.h"
 
 
 /*****************************************************************************
@@ -158,6 +159,28 @@ local void      tibupYield      (Stab, AbSyn, TForm);
 
       void tibup0RefImps(Stab, AbSyn, TForm);
 
+static AbSyn
+tibupPreferredOperand(AbSyn expr)
+{
+        TPoss raw = abReferTPoss(expr), preferred = tiPreferredTPoss(expr);
+        bool different = tpossCount(raw) != tpossCount(preferred);
+        TPossIterator it;
+        for (tpossITER(it, preferred); !different && tpossMORE(it); tpossSTEP(it))
+                different = !tpossHas(raw, tpossELT(it));
+        tpossFree(raw);
+        if (!different) {
+                tpossFree(preferred);
+                return nullptr;
+        }
+        // This copy is only the preferred alternative. Keep the source's full
+        // set for contextual fallback. Product/grouping structure stays intact;
+        // ordinary top-down product constraints select its constituent meanings.
+        AbSyn copy = sefoCopy(expr);
+        abResetTPoss(copy, preferred);
+        abSetState(copy, AB_State_HasPoss);
+        return copy;
+}
+
 /*****************************************************************************
  *
  * :: Bottom up pass
@@ -227,6 +250,115 @@ tibup(Stab stab, AbSyn absyn, TForm type)
         });
 
         switch (abTag(absyn)) {
+        case AB_TypedPair: {
+                // Each operand meaning determines both the type component
+                // and the value component. Evaluate only the selected value.
+                AbSyn expr = abArgv(absyn)[1], hook = abArgv(absyn)[0];
+                tibup(stab, expr, tfUnknown);
+                TPoss     choices = abReferTPoss(expr), result = tpossEmpty();
+                AbSynList apps = listNil<AbSyn>;
+                bool      hasHook =
+                        abIsId(hook) &&
+                        (abSyme(hook) ||
+                         stabGetMeanings(stab, abCondKnown, hook->abId.sym));
+                auto add = [&](AbSyn app) {
+                        apps = listCons<AbSyn>(app, apps);
+                        TPoss tp = abReferTPoss(app),
+                              next = tpossUnion(result, tp);
+                        tpossFree(tp);
+                        tpossFree(result);
+                        result = next;
+                };
+                TPossIterator it;
+                for (tpossITER(it, choices); tpossMORE(it); tpossSTEP(it)) {
+                        TForm t = tiOperandValueType(tpossELT(it));
+                        AbSyn value =
+                                abNewRestrictTo(abPos(expr), sefoCopy(expr),
+                                                sefoCopy(tfExpr(t)));
+                        abPutUse(value, AB_Use_Value);
+                        // Retain an existing pair overload as a contextual
+                        // conversion for clients such as Object(C).
+                        if (hasHook) {
+                                AbSyn app = abNewApply2(
+                                        abPos(absyn), sefoCopy(hook),
+                                        sefoCopy(tfExpr(t)), sefoCopy(value));
+                                abUse(app) = abUse(absyn);
+                                tibup(stab, app, type);
+                                add(app);
+                        }
+                        // The carrier is an ordinary product. Remember the
+                        // specific domain as a witness when checking a
+                        // dependent formal such as Cross(T: BasicType, T).
+                        AbSyn domain = sefoCopy(tfExpr(t));
+                        tibup(stab, domain, tfUnknown);
+                        TPoss kinds = abReferTPoss(domain);
+                        TForm kind = tpossIsUnique(kinds) ? tpossUnique(kinds)
+                                                          : tfType;
+                        tpossFree(kinds);
+                        TForm witness = tfCross(
+                                2, tfDefine(kind, sefoCopy(tfExpr(t))), t);
+                        TForm carrier = tfCross(2, tfType, t);
+                        AbSyn pair = abNewComma2(abPos(absyn), domain, value);
+                        AbSyn product = abNewRestrictTo(
+                                abPos(absyn), pair, sefoCopy(tfExpr(carrier)));
+                        abPutUse(product, AB_Use_Value);
+                        tibup(stab, product, type);
+                        abResetTPoss(product, tpossSingleton(witness));
+                        add(product);
+                }
+                // Project the operand's n-ary preference through the pair.
+                // A fixed result such as Object would otherwise hide it.
+                AbSyn operand = tibupPreferredOperand(expr);
+                if (operand) {
+                        AbSyn preferred =
+                                abNew(AB_TypedPair, abPos(absyn), 2,
+                                      sefoCopy(abArgv(absyn)[0]), operand);
+                        abUse(preferred) = abUse(absyn);
+                        tibup(stab, preferred, type);
+                        apps = listCons<AbSyn>(preferred, apps);
+                }
+                abSetElaboration(absyn,
+                                 abNewOfList(AB_Comma, abPos(absyn), apps));
+                listFree<AbSyn>(apps);
+                tpossFree(choices);
+                abTPoss(absyn) = result;
+                break;
+        }
+        case AB_Splice:
+                tibup(stab, abArgv(absyn)[0], tfUnknown);
+                abTPoss(absyn) = abReferTPoss(abArgv(absyn)[0]);
+                break;
+        case AB_Paren:
+                tibup(stab, absyn->abParen.expr, type);
+                abTPoss(absyn) = abReferTPoss(absyn->abParen.expr);
+                break;
+        case AB_TypeOf: {
+                AbSyn expr = abArgv(absyn)[0];
+                tibup(stab, expr, tfUnknown);
+                TPoss choices = abReferTPoss(expr), result = tpossEmpty();
+                TPossIterator it;
+                for (tpossITER(it, choices); tpossMORE(it); tpossSTEP(it)) {
+                        AbSyn domain = sefoCopy(
+                                tfExpr(tiOperandValueType(tpossELT(it))));
+                        tibup(stab, domain, tfUnknown);
+                        TPoss cats = abReferTPoss(domain);
+                        TPoss next = tpossUnion(result, cats);
+                        tpossFree(result);
+                        tpossFree(cats);
+                        result = next;
+                }
+                tpossFree(choices);
+                abTPoss(absyn) = result;
+                AbSyn operand = tibupPreferredOperand(expr);
+                if (operand) {
+                        AbSyn preferred =
+                                abNew(AB_TypeOf, abPos(absyn), 1, operand);
+                        abUse(preferred) = abUse(absyn);
+                        tibup(stab, preferred, type);
+                        abSetElaboration(absyn, preferred);
+                }
+                break;
+        }
         case AB_Id:          tibupId         (stab, absyn, type); break;
         case AB_IdSy:        tibupIdSy       (stab, absyn, type); break;
         case AB_Blank:       tibupBlank      (stab, absyn, type); break;
@@ -431,6 +563,17 @@ tibup0Within(Stab stab, AbSyn absyn, List<Syme> bsymes, bool doDefault)
 
         xsymes = isymes = dsymes = ssymes = listNil<Syme>;
         for (i = 0; i < argc; i += 1) {
+                List<AbSyn> ids = abDeclaredIds(argv[i]);
+                if (ids) {
+                        // Infer the original group once; retain every export.
+                        typeInferAs(stab, argv[i], tfUnknown);
+                        for (; ids; ids = listFreeCons<AbSyn>(ids)) {
+                                Syme syme = abSyme(car(ids));
+                                if (syme && symeIsExport(syme))
+                                        xsymes = listCons<Syme>(syme, xsymes);
+                        }
+                        continue;
+                }
                 AbSyn   id = abDefineeIdOrElse(argv[i], NULL);
 
                 /* Empty body. */
@@ -724,6 +867,12 @@ tibup0ApplyFType(Stab stab, AbSyn absyn, TForm type,
         for (i = 0; i < argc; i += 1)
                 tibup(stab, argf(absyn, i), tfUnknown);
 
+        TForm pendingFixed = nullptr;
+        TPoss selected = tiApplicationCandidates(stab, op, absyn, argc, argf,
+                                                 opTypes, &pendingFixed);
+        tpossFree(opTypes);
+        opTypes = selected;
+
         /* Filter opTypes based on the argument and return types. */
         for (tpossITER(it, opTypes); tpossMORE(it); tpossSTEP(it)) {
                 TForm   opType = tpossELT(it), retType;
@@ -736,6 +885,7 @@ tibup0ApplyFType(Stab stab, AbSyn absyn, TForm type,
                 sigma   = absNew(stab);
 
                 result = tfSatMapArgs(mask, sigma, opType, absyn, argc, argf);
+                SatMask argumentMatch = result;
 
                 if (tfSatSucceed(result)) {
                         retType = tformSubst(sigma, retType);
@@ -744,6 +894,16 @@ tibup0ApplyFType(Stab stab, AbSyn absyn, TForm type,
                                 nopTypes = tpossAdd1(nopTypes, opType);
                                 retTypes = tpossAdd1(retTypes, retType);
                         }
+                }
+
+                // Keep an undecided argument owner available for top-down
+                // rechecking even when its result fails this early context.
+                // Otherwise that context could resurrect a losing Tuple map.
+                if (pendingFixed &&
+                    !tfIsTuple(tfDefineeType(tfMapArg(opType)))) {
+                        if (tfSatSucceed(argumentMatch) &&
+                            tfSatPending(argumentMatch))
+                                nopTypes = tpossAdd1(nopTypes, opType);
                 }
 
                 absFreeDeeply(sigma);
@@ -873,7 +1033,7 @@ tibupId(Stab stab, AbSyn absyn, TForm type)
         if (abUse(absyn) == AB_Use_Default)
                 tp = tpossSingleton(type);
         else if (abSyme(absyn))
-                tp = tpossSingleton(symeType(abSyme(absyn)));
+                tp = tpossSingleton(tiIdType(absyn, abSyme(absyn)));
         else {
                 /*
                  * Get all possible types for this symbol which satisfy
@@ -1034,12 +1194,6 @@ tibup0Literal(Symbol sym, Stab stab, AbSyn absyn, TForm type)
  *
  ***************************************************************************/
 
-local TPoss
-abGetArgTPoss(AbSyn *abv, Length i)
-{
-        return abReferTPoss(abv[i]);
-}
-
 local bool
 abSymeInducesDependency(AbSyn id, AbSyn absyn)
 {
@@ -1176,7 +1330,7 @@ tibupComma(Stab stab, AbSyn absyn, TForm type)
         if (decl)
                 tp = tpossSingleton(tfNone());
         else
-                tp = tpossMulti(argc, argv, (TPossGetter) abGetArgTPoss);
+                tp = tiProductTPoss(absyn, false);
 
         abTPoss(absyn) = tp;
 }
@@ -1187,11 +1341,52 @@ tibupComma(Stab stab, AbSyn absyn, TForm type)
  *
  ***************************************************************************/
 
+/*
+ * Revisit argument ownership when top-down inference can have more information
+ * than the original bottom-up pass (notably dependent and implicit apply
+ * operations). The common filter also runs before bottom-up result collection.
+ *
+ * Only a real overlap needs work. Most applications have one mapping meaning,
+ * and no expression is rebound or evaluated by this preference step.
+ */
+void
+tibupApplyPreference(Stab stab, AbSyn absyn, TForm type)
+{
+        if (!abIsApply(absyn) || abState(absyn) != AB_State_HasPoss)
+                return;
+        AbSyn       op = abApplyOp(absyn);
+        TPoss       types = abReferTPoss(op);
+        Length      argc = abApplyArgc(absyn);
+        AbSynGetter argf = abApplyArgf;
+        if (!tpossHasMapType(types) && abImplicit(absyn)) {
+                tpossFree(types);
+                op = abImplicit(absyn);
+                types = abReferTPoss(op);
+                argc = abArgc(absyn);
+                argf = abArgf;
+        }
+        TPoss preferred =
+                tiApplicationCandidates(stab, op, absyn, argc, argf, types);
+        if (tpossCount(preferred) < tpossCount(types)) {
+                abResetTPoss(op, preferred);
+                tibup0ApplyFType(stab, absyn, type, op, argc, argf);
+        }
+        else
+                tpossFree(preferred);
+        tpossFree(types);
+}
+
 local void
 tibupApply(Stab stab, AbSyn absyn, TForm type)
 {
         AbSyn           op = abApplyOp(absyn);
         TPoss           tp;
+
+        AbSyn nary = abNaryApplication(absyn);
+        if (nary) {
+                abSetElaboration(absyn, nary);
+                tibup(stab, nary, type);
+        }
 
         tibup(stab, op, tfUnknown);
 
@@ -1205,6 +1400,28 @@ tibupApply(Stab stab, AbSyn absyn, TForm type)
                                ssymApply, abArgc(absyn), abArgf, NULL);
 
         tpossFree(tp);
+
+        // Keep binary possibilities for a context that cannot accept any
+        // n-ary result. Top-down inference gives n-ary meanings priority;
+        // multiple applicable n-ary meanings remain an ordinary ambiguity.
+        if (nary && abState(nary) != AB_State_Error) {
+                TPoss preferred = abReferTPoss(nary);
+                if (tpossCount(preferred)) {
+                        // The application helper has filled its TPoss, but
+                        // the outer tibup dispatcher has not yet promoted an
+                        // ordinary syntax node to HasPoss. Publish that slot
+                        // before asking abReferTPoss for the binary meanings.
+                        if (abState(absyn) == AB_State_AbSyn ||
+                            abState(absyn) == AB_State_Error)
+                                abSetState(absyn, AB_State_HasPoss);
+                        TPoss binary = abReferTPoss(absyn);
+                        TPoss both = tpossUnion(binary, preferred);
+                        tpossFree(binary);
+                        abResetTPoss(absyn, both);
+                        abSetState(absyn, AB_State_HasPoss);
+                }
+                tpossFree(preferred);
+        }
 }
 
 /****************************************************************************
@@ -1255,7 +1472,7 @@ tibupDefine(Stab stab, AbSyn absyn, TForm type)
 
                 /* Compute possible types for the RHS */
                 tibup(stab, rhs, type);
-                tpnew = abReferTPoss(rhs);
+                tpnew = tiPreferredTPoss(rhs);
 
 
                 /* Filter out void types */
@@ -1298,7 +1515,7 @@ tibupDefine(Stab stab, AbSyn absyn, TForm type)
                 abTPoss(absyn) = abReferTPoss(idtype);
         }
         else
-                abTPoss(absyn) = abReferTPoss(rhs);
+                abTPoss(absyn) = tiPreferredTPoss(rhs);
 
 
         tipDefineDEBUG({
@@ -1327,8 +1544,15 @@ tibup0InferLhs(Stab stab, AbSyn absyn, AbSyn lhs, AbSyn rhs, TPoss tprhs)
         TForm   trhs;
         AbSub   sigma;
 
-        if (!tpossIsUnique(tprhs)) return;
-        trhs = tpossUnique(tprhs);
+        if (tpossIsUnique(tprhs)) trhs = tpossUnique(tprhs);
+        else {
+                TPoss preferred = tiPreferredTPoss(rhs);
+                TPoss narrowed = tpossIntersect(tprhs, preferred);
+                trhs = tpossIsUnique(narrowed) ? tpossUnique(narrowed) : nullptr;
+                tpossFree(narrowed);
+                tpossFree(preferred);
+                if (!trhs) return;
+        }
         tfFollow(trhs);
         if (tfIsUnknown(trhs)) return;
 
@@ -2206,9 +2430,16 @@ tibupWith(Stab stab, AbSyn absyn, TForm type)
         Fluid fluidBinding_terrorIdComplaints(terrorIdComplaints,
                                                listNil<Symbol>);
 
-        typeInferAs(stab, base, tfCategory);
-        typeInferCheck(stab, base, tfCategory);
-        bsymes = abGetCatExports(base);
+        if (abIsTheId(base, ssymDataType)) {
+                typeInferAs(stab, base, tfType);
+                typeInferCheck(stab, base, tfType);
+                bsymes = listNil<Syme>;
+        }
+        else {
+                typeInferAs(stab, base, tfCategory);
+                typeInferCheck(stab, base, tfCategory);
+                bsymes = abGetCatExports(base);
+        }
 
         wtf = tibup0Within(stab, within, bsymes, true);
         wsymes = tfGetThdExports(wtf);

@@ -70,6 +70,8 @@ enum tformTag {
         TF_Variable,
         TF_With,
         TF_Except,
+        /* Appended: keep every existing serialized tag ordinal unchanged. */
+        TF_DataType,
     TF_NODE_LIMIT,
     TF_LIMIT = TF_NODE_LIMIT
 };
@@ -319,6 +321,14 @@ extern SymeList         abGetCatSelf            (Sefo);
 extern Stab             tfDefStab               (Stab, TForm);
 extern Stab             tfGetStab               (TForm);
 extern TForm            tfGetCategory           (TForm);
+/* Representation knowledge; NULL is ordinary, Unknown is runtime-dependent. */
+extern bool             tfIsDataCategory        (TForm);
+extern TForm            tfKindConstraint        (TForm);
+extern bool             tfIsIntrinsicDomain     (TForm);
+extern FoamTag          tfDataCarrier           (TForm);
+extern bool             tfDataCarrierSupported  (FoamTag);
+extern TForm            tfDataType;
+#define                 tfIsDataType(tf)        (tfTag(tf) == TF_DataType)
 
 #define                 tfHasSelf(tf)           ((tf)->hasSelf)
 extern SymeList         tfCopySelf              (TForm, TForm);
@@ -335,6 +345,7 @@ extern SymeList         abGetCatSelfSelf        (Sefo);
 extern SymeList         tfGetCatSelfSelf        (TForm);
 extern SymeList         tfGetThdSelfSelf        (TForm);
 extern SymeList         tfGetCatParents         (TForm, bool);
+extern bool             tfHasOperationProperties(TForm);
 extern SymeList         tfGetThdParents         (TForm);
 
 extern void             tfAuditExportList       (SymeList);
@@ -367,6 +378,7 @@ extern Syme             tfHasDomImport          (TForm, Symbol, TForm);
 
 extern bool             tfTagHasSymes           (TFormTag);
 extern bool             tfSymeInducesDependency (Syme, TForm);
+extern bool             tfMapArgUsedInType      (TForm, Length);
 extern void             tfGetSymes              (Stab, TForm, AbSyn);
 
 #define                 tfUseCatExports(tf)     \
@@ -384,9 +396,9 @@ extern void             tfGetSymes              (Stab, TForm, AbSyn);
  * Type form utility functions
  */
 
-#define tfIsSymTag(t)   (/*TF_SYM_START   <= (t) &&*/ (t) < TF_SYM_LIMIT)
+#define tfIsSymTag(t)   ((t) < TF_SYM_LIMIT || (t) == TF_DataType)
 #define tfIsAbSynTag(t) (  TF_ABSYN_START <= (t) &&   (t) < TF_ABSYN_LIMIT)
-#define tfIsNodeTag(t)  (  TF_NODE_START  <= (t) &&   (t) < TF_NODE_LIMIT)
+#define tfIsNodeTag(t)  (TF_NODE_START <= (t) && (t) < TF_NODE_LIMIT && (t) != TF_DataType)
 
 #define                 tfIsSym(tf)             tfIsSymTag(tfTag(tf))
 #define                 tfIsAbSyn(tf)           tfIsAbSynTag(tfTag(tf))
@@ -537,6 +549,7 @@ extern TForm            tfDefine                (TForm, AbSyn);
 #define                 tfDefineDecl(tf)        tfFollowArg(tf, 0)
 #define                 tfDefineVal(tf)         tfFollowArg(tf, 1)
 extern TForm            tfDefineOfType          (TForm);
+extern TForm            tfDefineOfType          (TForm, TForm kind);
 extern bool             tfIsDefineOfType        (TForm);
 extern bool             tfIsDefinedType         (TForm);
 extern TForm            tfDefinedVal            (TForm);
@@ -601,6 +614,7 @@ extern bool             tfIsDependentMulti      (TForm);
 
 extern TForm            tfMultiFrList           (TFormList);
 extern TForm            tfMultiFrTUnique        (Sefo);
+extern TForm            tfSpliceMulti           (AbSyn, TForm);
 extern Length           tfMultiArgc             (TForm);
 #define                 tfMultiArgN(tf,n)       tfFollowArg(tf, n)
 #define                 tfMultiArgv(tf)         tfArgv(tf)
@@ -683,7 +697,7 @@ extern TForm            tfWithFrAbSyn           (AbSyn);
 #define                 tfIsWithSyntax(tf)      \
         (tfIsSyntax(tf) && abHasTag(tfGetExpr(tf), AB_With))
 #define                 tfIsNotDomain(tf)       \
-        (tfIsType(tf) || tfIsWith(tf) || tfIsWithSyntax(tf) || \
+        (tfIsType(tf) || tfIsDataType(tf) || tfIsWith(tf) || tfIsWithSyntax(tf) || \
          tfIsJoin(tf) || tfIsIf(tf) || tfIsThird(tf))
 
 /*
@@ -882,6 +896,7 @@ extern TForm            tfGeneratorOpTypeArg    (TForm);
 extern TForm            tfGeneratorOpTypeRet    (TForm);
 
 extern bool             tfIsTypeTuple           (TForm);
+extern bool             tfIsDataTypeTuple       (TForm);
 extern bool             tfIsCategoryContext     (TForm, AbSyn);
 extern bool             tfIsNoValueContext      (TForm, AbSyn);
 

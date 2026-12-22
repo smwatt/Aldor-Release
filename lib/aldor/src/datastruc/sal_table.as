@@ -14,162 +14,50 @@ macro {
 	Ch == Character;
 }
 
-#if ALDOC
-\thistype{TableException}
-\History{Manuel Bronstein}{24/06/2003}{created}
-\Usage{
-throw \this\\
-try \dots catch E in \{ E has \altype{TableExceptionType} $=>$ \dots \}
-}
-\Descr{\this~is an exception type thrown by table access.}
-#endif
+-- Historical documentation: TableException: Manuel Bronstein; 24/06/2003; created.
+-- Historical documentation: TableExceptionType: Manuel Bronstein; 24/06/2003; created.
+-- Historical documentation: TableType: Manuel Bronstein; 16/10/98; created.
++++: TableException is an exception type thrown by table access.
++++:
++++: ~~~aldor
++++: throw TableException
++++: try ... catch E in { E has TableExceptionType => ... }
++++: ~~~
 TableException: TableExceptionType == add;
 
-#if ALDOC
-\thistype{TableExceptionType}
-\History{Manuel Bronstein}{24/06/2003}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of exceptions thrown by table access.}
-#endif
++++: Exceptions raised by table access.
 define TableExceptionType:Category == with;
 
-#if ALDOC
-\thistype{TableType}
-\History{Manuel Bronstein}{16/10/98}{created}
-\Usage{\this(K, V): Category}
-\Params{
-{\em K} & \altype{PrimitiveType} & the type of the keys\\
-{\em V} & Type & the type of the entries\\
-}
-\Descr{\this(K, V) is the category of tables, \ie~discrete
-many-to-one mappings from keys to entries. More precisely,
-every element of a domain of this category is a table
-whose slots contain elements from {\em V} and such that every
-slot is given by a unique key from {\em K}.}
-\begin{exports}
-\category{\altype{BoundedFiniteDataStructureType} \builtin{Cross}(K, V)}\\
-\alexp{[]}:
-& \builtin{Tuple} \builtin{Cross}(K, V) $\to$ \% & creation of a table\\
-\alexp{apply}: & (\%, K) $\to$ V & extraction of an entry\\
-\alexp{entries}: & \% $\to$ \altype{Generator} V & iterate through the entries\\
-\alexp{find}: & (K, \%) $\to$ \altype{Partial} V & search for an entry\\
-\alexp{keys}: & \% $\to$ \altype{Generator} K & iterate through the keys\\
-\alexp{numberOfEntries}: & \% $\to$ \altype{MachineInteger}& number of entries\\
-\alexp{set!}: & (\%, K, V) $\to$ V & modification of an entry\\
-\alexp{table}: & () $\to$ \% & creation of a table\\
-               & \altype{MachineInteger} $\to$ \% & \\
-\end{exports}
-\begin{exports}
-[if $K$ has \altype{InputType} and $V$ has \altype{InputType} then]
-\category{\altype{InputType}}\\
-\end{exports}
-\begin{exports}
-[if $K$ has \altype{OutputType} and $V$ has \altype{OutputType} then]
-\category{\altype{OutputType}}\\
-\end{exports}
-\begin{exports}
-[if $K$ has \altype{SerializableType} and $V$ has \altype{SerializableType}
-then]
-\category{\altype{SerializableType}}\\
-\end{exports}
-#endif
 
++++: Discrete many-to-one mappings from unique keys in $K$ to entries in $V$. Each
++++: table slot is identified by one key.
 define TableType(K:PrimitiveType, V:Type): Category ==
 	BoundedFiniteDataStructureType Cross(K, V) with {
 	if K has InputType and V has InputType then InputType;
 	if K has OutputType and V has OutputType then OutputType;
 	if K has SerializableType and V has SerializableType then
 							SerializableType;
+	+++: Creates the table $[k_1=v_1,\dots,k_n=v_n]$.
 	bracket: Tuple Cross(K, V) -> %;
-#if ALDOC
-\alpage{[]}
-\Usage{[$(k_1, v_1),\dots,(k_n, v_n)$]}
-\Signature{\builtin{Tuple} \builtin{Cross}(K, V)}{\%}
-\Params{
-$k_1,\dots,k_n$ & K & keys\\
-$v_1,\dots,v_n$ & V & values\\
-}
-\Retval{Returns the table $[k_1 = t_1,\dots,k_n = v_n]$.}
-\alseealso{\alexp{table}}
-#endif
+	+++: Returns the entry for key $k$, which must be present. An absent key causes an
+	+++: error; use \aldor{find} when membership is unknown.
 	apply: (%, K) -> V;
-#if ALDOC
-\alpage{apply}
-\Usage{\name(t, k)\\ t.k}
-\Signature{(\%, K)}{V}
-\Params{
-{\em t} & \% & a table\\
-{\em k} & K & a key\\
-}
-\Retval{Returns the element of {\em t} with key {\em k},
-which must be present in the table.}
-\Remarks{Produces an error if {\em k} is not in {\em t}, use
-\alexp{find} if it is not known whether {\em k} is present in table.}
-#endif
+	+++: Yields every entry in the table.
 	entries: % -> Generator V;
+	+++: Yields every key in the table.
 	keys: % -> Generator K;
-#if ALDOC
-\alpage{entries, keys}
-\altarget{entries}
-\altarget{keys}
-\Usage{
-for v in entries t repeat \{\dots \}\\
-for k in keys t repeat \{\dots \}}
-\Signatures{
-entries: \% $\to$ \altype{Generator} V\\
-keys: \% $\to$ \altype{Generator} K\\
-}
-\Params{{\em t} & \% & a table\\}
-\Descr{These generators yield respectively all the entries,
-or keys in the table {\em t}.}
-#endif
+	+++: Returns the entry with key $k$ when present, or failed otherwise.
 	find: (K, %) -> Partial V;
-#if ALDOC
-\alpage{find}
-\Usage{\name(k, t)}
-\Signature{(K, \%)}{\altype{Partial} V}
-\Params{
-{\em k} & K & a key\\
-{\em t} & \% & a table\\
-}
-\Retval{Returns \failed if there is no element with key {\em k} in {\em t},
-the element of {\em t} with key {\em k} otherwise.}
-\alseealso{\alexp{apply}}
-#endif
+	+++: Returns the number of actual entries, which may differ from the table's allocated
+	+++: size.
 	numberOfEntries: % -> Z;
-#if ALDOC
-\alpage{numberOfEntries}
-\Usage{\name~t}
-\Params{{\em t} & \% & a table\\}
-\Retval{Returns the actual number of entries in the table {\em t}.
-That number can be different from the size of the table.}
-#endif
+	+++: Sets the entry with key $k$ to $v$ and returns $v$.
 	set!: (%, K, V) -> V;
-#if ALDOC
-\alpage{set!}
-\Usage{\name(t, k, v)\\ t.k := v; }
-\Signature{(\%, K, V)}{V}
-\Params{
-{\em t} & \% & a table\\
-{\em k} & K & a key\\
-{\em v} & V & an entry\\
-}
-\Retval{Sets the element of {\em t} with key {\em k} to {\em v}
-and returns {\em v}.}
-#endif
+	+++: Creates an empty table. Storage grows as entries are inserted.
 	table: () -> %;
+	+++: Creates an empty table with initial space for $n$ entries. Storage grows as
+	+++: entries are inserted.
 	table: Z -> %;
-#if ALDOC
-\alpage{table}
-\Usage{\name()\\ \name~n}
-\Signature{\altype{MachineInteger}}{\%}
-\Params{
-{\em n} & \altype{MachineInteger} & a starting size (optional)\\
-}
-\Retval{Returns an empty table with initial space for {\em n} entries.
-That space grows when needed as elements are inserted in the table.}
-\alseealso{\alexp{[]}}
-#endif
 	default {
 		local leftBracket:Ch	== { import from String; char "[" }
 		local rightBracket:Ch	== { import from String; char "]" }

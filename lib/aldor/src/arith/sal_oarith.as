@@ -4,43 +4,20 @@
 --
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli Â©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
 
-#if ALDOC
-\thistype{OrderedArithmeticType}
-\History{Manuel Bronstein}{26/8/99}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of ordered types with
-the standard arithmetic operations.}
-\begin{exports}
-\category{\altype{ArithmeticType}}\\
-\category{\altype{TotallyOrderedType}}\\
-\alexp{abs}: & \% $\to$ \% & norm\\
-\alexp{sign}: & \% $\to$ \altype{MachineInteger} & sign\\
-\end{exports}
-#endif
 
+-- Historical documentation: OrderedArithmeticType: Manuel Bronstein; 26/8/99; created.
++++: Ordered types with the standard arithmetic operations.
 define OrderedArithmeticType:Category ==
 	Join(ArithmeticType, TotallyOrderedType) with {
+	+++: Returns the norm $|x|$.
 	abs: % -> %;
-#if ALDOC
-\alpage{abs}
-\Usage{\name~x}
-\Signature{\%}{\%}
-\Params{{\em x} & \% & an element of the type\\ }
-\Retval{Returns the norm $|x|$ of x.}
-#endif
+	+++: Returns $1$ for $x>0$, $0$ for $x=0$, and $-1$ for $x<0$.
 	sign: % -> MachineInteger;
-#if ALDOC
-\alpage{sign}
-\Usage{\name~x}
-\Signature{\%}{\altype{MachineInteger}}
-\Params{{\em x} & \% & an element of the type\\ }
-\Retval{Returns $1$ if $x > 0$, $0$ if $x = 0$ and $-1$ if $x < 0$.}
-#endif
 	default {
 		abs(a:%):% == { a < 0 => -a; a }
 

@@ -14,6 +14,7 @@
 // Copyright (C) 1990-2026 Stephen M. Watt.
 # include "axlphase.h"
 # include "cmdline.h"
+# include "doclinks.h"
 # include "of_emerg.h"
 
 String     cmdName             = "aldor";    /* Could use argv[0]. */
@@ -352,7 +353,7 @@ cmdHandleOption(int opt, MutString arg)
         }
         if (rc < 0) {
                 char    s[3];
-                sprintf(s, "-%c", opt);
+                snprintf(s, sizeof s, "-%c", opt);
                 cmdUseError(bad, s);
         }
 }
@@ -1014,6 +1015,12 @@ cmdDoOptDeveloper(MutString arg)
                 sscanf(darg, "%ld", &rtsize);
                 gen0SetRtCacheSize((AInt)rtsize);
         }
+        else if (strAIsPrefix("doc-targets", arg))
+                aldor::documentation::docSetTargets(
+                        cmdDGetOptArg(arg, "doc-targets", NULL));
+        else if (strAIsPrefix("doc-bundle", arg))
+                aldor::documentation::docSetBundle(
+                        cmdDGetOptArg(arg, "doc-bundle", NULL));
         else if (strAIsPrefix("D", arg)) {
                 char    sep;
                 MutString  darg = cmdDGetOptArg(arg, "D", &sep);

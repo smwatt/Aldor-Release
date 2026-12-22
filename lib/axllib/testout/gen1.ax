@@ -30,5 +30,5 @@
       (Lambda
         (Comma (Declare n Integer))
         Integer
-        (Label f (Apply * (Apply + n \1) n))))
+        (Label f (Infix * (Paren (Infix + n \1)) n))))
     (Apply f \1)))

@@ -42,6 +42,8 @@
 # include <string.h>
 # include <time.h>
 # include <unistd.h>
+# include <errno.h>
+# include <sys/wait.h>
 # include "zacc.h"
 # include "zaccgram.h"
 # include "cenum.h"
@@ -197,13 +199,23 @@ main(int argc, char **argv)
 		zacc(argv[1], yfile);
 	}
 	if (hadcfile) {
-		char cmd[500];
 		int  rc;
-
-		sprintf(cmd, "yacc %s", yfile);
-		if (verbose) printf("Exec: %s\n", cmd);
-		rc = system(cmd);
-		if (rc != 0) {
+		pid_t child, waited;
+		if (verbose) printf("Exec: yacc %s\n", yfile);
+		/* A pathname is one argument, not shell source. */
+		child = fork();
+		if (child == 0) {
+			execlp("yacc", "yacc", yfile, (char *)0);
+			perror("Cannot execute yacc");
+			_exit(127);
+		}
+		if (child < 0) {
+			perror("Cannot start yacc");
+			exit(3);
+		}
+		do { waited = waitpid(child, &rc, 0); }
+		while (waited < 0 && errno == EINTR);
+		if (waited < 0 || !WIFEXITED(rc) || WEXITSTATUS(rc) != 0) {
 			fprintf(stderr, "Yacc failed on file \"%s\"\n", yfile);
 			exit(3);
 		}

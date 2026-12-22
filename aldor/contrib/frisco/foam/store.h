@@ -25,6 +25,9 @@ typedef struct _stoInfo {
 #define stoResize(p,size)	mswRealloc((p), (size))
 #define stoRegister(code,hasPtr)		Nothing
 
+/* This alternate substrate is CMM mark-and-sweep, not BDW. */
+#define stoUsesBdw()             0
+
 #if KILLMELATER
 # define STO_CODE_LIMIT	32
 

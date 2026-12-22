@@ -15,6 +15,9 @@
 
 # include "axlobs.h"
 
+static_assert(OB_LIMIT <= STO_SCALAR_CODE);
+static_assert(OB_String == STO_STRING_FORMAT_CODE);
+
 /*
  * Initialize specific list parameterizations.
  */
@@ -33,7 +36,7 @@ struct ob_info  obInfo[] = {
         {OB_Bitv,       "OB_Bitv",      0},
         {OB_Buffer,     "OB_Buffer",    1},
         {OB_List,       "OB_List",      1},
-        {OB_String,     "OB_String",    1},
+        {OB_String,     "OB_String",    0},
         {OB_Symbol,     "OB_Symbol",    1},
         {OB_Table,      "OB_Table",     1},
         {OB_DNF,        "OB_DNF",       1},
@@ -131,7 +134,7 @@ symCoInfoNew(void)
 
         info->val.phaseVal.generic = 0;
         info->val.abTagVal         = AB_LIMIT;
-        info->val.foamTagVal       = (FoamTag) FOAM_BVAL_LIMIT;
+        info->val.foamTagVal       = FOAM_BVAL_LIMIT;
 
         return info;
 }
@@ -146,6 +149,8 @@ FTypeNo
 ftypeNo(String ftype)
 {
         if (!ftype)                             return FTYPENO_NONE;
+        if (ftypeEqual(ftype, FTYPE_DOC_MARKDOWN)) return FTYPENO_DOC_MARKDOWN;
+        if (ftypeEqual(ftype, FTYPE_DOC_LATEX))    return FTYPENO_DOC_LATEX;
         if (ftypeEqual(ftype, FTYPE_SRC))       return FTYPENO_SRC;
         if (ftypeEqual(ftype, FTYPE_INCLUDED))  return FTYPENO_INCLUDED;
         if (ftypeEqual(ftype, FTYPE_ABSYN))     return FTYPENO_ABSYN;
@@ -172,6 +177,8 @@ String
 ftypeString(FTypeNo ftype)
 {
         switch (ftype) {
+        case FTYPENO_DOC_MARKDOWN: return FTYPE_DOC_MARKDOWN;
+        case FTYPENO_DOC_LATEX:    return FTYPE_DOC_LATEX;
         case FTYPENO_SRC:       return FTYPE_SRC;
         case FTYPENO_INCLUDED:  return FTYPE_INCLUDED;
         case FTYPENO_ABSYN:     return FTYPE_ABSYN;
@@ -217,5 +224,6 @@ ftypeIs(String ft, FTypeNo fno)
 bool
 ftypeHas(FileName fn, FTypeNo fno)
 {
-        return ftypeEqual(fn.type(), ftypeString(fno));
+        String type = fn.type();
+        return type && ftypeIs(type, fno);
 }

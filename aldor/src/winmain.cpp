@@ -149,7 +149,7 @@ void
 callCompiler(void)
 {
     int         argc;
-    MutString *    argv;
+    MutString  *argv;
 
     hParent = (HWND) pfcLParam();
     argv = &cmdLine;
@@ -229,7 +229,6 @@ wglEvalLines(int editBox, int fromLine, int toLine)
 
     wglShowOutput(editBox);
     evalBuf.free();
-
 }
 
 local void

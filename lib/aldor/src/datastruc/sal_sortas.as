@@ -11,23 +11,11 @@
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{SortedAssociationSet}
-\History{Marc Moreno Maza}{23/5/2001}{created}
-\Usage{import from \this(K, V)}
-\Params{
-{\em K} & \astype{TotallyOrderedType} & the type of the keys\\
-{\em V} & \builtin{Type} & the type of the entries\\
-}
-\Descr{\this(K, V) implements sorted sets of key-entry pairs.
-The keys come from {\em K} with a total ordering and the entries come
-from {\em T} which is any type. A sorted association set can be viewed
-as a hash-table with the identity as hash-function.}
-\begin{exports}
-\category{\altype{TableType}(K, V)}\\
-\end{exports}
-#endif
 
+-- Historical documentation: SortedAssociationSet: Marc Moreno Maza; 23/5/2001; created.
++++: Sorted sets of key-entry pairs, with totally ordered keys in $K$ and arbitrary
++++: values in $V$. They can be viewed as hash tables using the identity as their hash
++++: function.
 SortedAssociationSet(K: TotallyOrderedType, V: Type): TableType(K, V) == add {
 	macro KV == KeyEntry(K, V);
         macro SKV == SortedSet KV;

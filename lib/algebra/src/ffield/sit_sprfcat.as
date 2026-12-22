@@ -1,24 +1,11 @@
 --------------------------- sit_sprfcat.as ------------------------------
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it �INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"
 
-#if ALDOC
-\thistype{SmallPrimeFieldCategory}
-\History{Manuel Bronstein}{24/7/98}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category for prime fields of the form $\ZZ / p \ZZ$
-where $p \in \ZZ$ is a machine prime.}
-\begin{exports}
-% \category{\astype{FFTRing}}\\
-\category{\astype{PrimeFieldCategory}}\\
-\category{\astype{SmallPrimeFieldCategory0}}\\
-\category{\astype{UnivariateGcdRing}}\\
-\end{exports}
-#endif
 
 macro {
 	Z	== MachineInteger;
@@ -30,6 +17,9 @@ macro {
 	LINALG	== SmallPrimeFieldCategoryLinearAlgebra;
 }
 
+-- Historical documentation: SmallPrimeFieldCategory: Manuel Bronstein; 24/7/98; created.
++++: SmallPrimeFieldCategory is the category for prime fields of the form
++++: $ℤ / p ℤ$ where $p ∈ ℤ$ is a machine prime.
 define SmallPrimeFieldCategory: Category ==
 	Join(PrimeFieldCategory, SmallPrimeFieldCategory0,
 		UnivariateGcdRing, LinearAlgebraRing) with {

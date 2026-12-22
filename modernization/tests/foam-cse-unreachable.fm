@@ -1,0 +1,22 @@
+; Unreachable input sets are not initialized by forward dataflow. CSE must
+; ignore them, independently of their allocator contents. Both return paths
+; contain the same expression so fabricated availability would change the IR.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init))
+ (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "worker" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0) (Prog 0 4 NOp 1 8192 0 0 0 (DDecl Params)
+   (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq
+    (If (BCall SIntEQ
+         (OCall SInt (Const 1) (Env 0) (SInt 10) (SInt 32)) (SInt 42)) 0)
+    (BCall Halt (SInt 83)) (Label 0) (Return (Values)))))
+  (Def (Const 1) (Prog 0 4 SInt 1 0 0 0 0
+   (DDecl Params (Decl SInt "x" -1 4) (Decl SInt "y" -1 4))
+   (DDecl Locals (Decl SInt "sum" -1 4)) (DFluid) (DEnv 4)
+   (Seq
+    (Set (Loc 0) (BCall SIntPlus (Par 0) (Par 1)))
+    (Return (Loc 0))
+    (Label 0) (Return (BCall SIntPlus (Par 0) (Par 1))))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))))

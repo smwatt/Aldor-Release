@@ -34,6 +34,7 @@ static FiClos *pG_NQYQM_noOperation;
 static FiClos *pG_XIPRL_runtime;
 static FiWord *pG_Z4122_textwrit__TextWriter;
 static FiClos *pG_KK8CX_rtLazyDomFrInit;
+static FiClos *pG_QMH1R_domainWithLayout;
 static FiClos *pG_LD0B5_domainHash_BANG_;
 static FiClos *pG_4NZQI_lazyGetExport_BANG_;
 static FiClos *pG_R3D1K_lazyForceImport;
@@ -51,9 +52,11 @@ static FiClos *pG_EC2QI_textwrit;
 static void
 CF0_triv3(FiEnv e1)
 {
-        FiWord T4, T7;
-        FiSInt T3, T5, T6;
-        FiClos T0, T1, T2;
+        FiWord T3, T27, T28, T29;
+        struct _FiClos  T24, T26;
+        FiClos T0, T1, T2, T23, T25;
+        FiBits32 T5, T6, T7, T8, T11, T12, T13, T14, T15, T16, T17, T18, T19, T20, T21, T22;
+        FiSInt T4, T9, T10;
         PFmt5 l0;
         FiEnv e0;
         l0 = fi0New(struct Fmt5 , CENSUS_EnvLevel);
@@ -66,59 +69,110 @@ CF0_triv3(FiEnv e1)
         l0->X11 = 0L;
         l0->X12 = 0L;
         l0->X13 = 0L;
-        l0->X2_TextWriter = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T0, 0L);
+        T3 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T0, 0L);
+        l0->X2_TextWriter = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T3, ((FiWord)UINT64_C(1288)));
         l0->X8_dom = l0->X2_TextWriter;
-        T3 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
+        T4 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
         	X2_TextWriter);
         l0->X3_print = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), 
-        	l0->X8_dom, 828947258L, T3);
-        l0->X1_String = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T1, 
-        	0L);
+        	l0->X8_dom, 828947258L, T4);
+        T3 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T1, 0L);
+        l0->X1_String = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T3, 
+        	((FiWord)UINT64_C(1288)));
         l0->X9_dom = l0->X1_String;
-        T3 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->X1_String);
-        T4 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X9_dom, 
-        	585283853L, fiAldorHash32Combine((FiSInt) T3, (FiSInt) 
-        	-616151683L));
+        T4 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->X1_String);
+        T5 = (FiBits32) (FiWord) T4;
+        T6 = (FiBits32) UINT64_C(3678815613);
+        T7 = (FiBits32) ((uint64_t) T5 ^ (uint64_t) T6);
+        T8 = (FiBits32) UINT64_C(16777619);
+        T3 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X9_dom, 
+        	585283853L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) T7 * (uint64_t) T8))));
         l0->X6_string = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T4);
-        T3 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
+        	T3);
+        T4 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
         	X2_TextWriter);
-        T5 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->X1_String);
-        T6 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
+        T5 = (FiBits32) (FiWord) T4;
+        T6 = (FiBits32) UINT64_C(32236);
+        T9 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->X1_String);
+        T7 = (FiBits32) (FiWord) T9;
+        T10 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
         	X2_TextWriter);
-        T4 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X9_dom, 
-        	51492426L, fiAldorHash32Combine((FiSInt) T3, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T5, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T6, (FiSInt) 51489085L)))));
+        T8 = (FiBits32) (FiWord) T10;
+        T11 = (FiBits32) UINT64_C(51489085);
+        T12 = (FiBits32) ((uint64_t) T8 ^ (uint64_t) T11);
+        T13 = (FiBits32) UINT64_C(16777619);
+        T14 = (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) T12 * (uint64_t) T13)));
+        T15 = (FiBits32) ((uint64_t) T7 ^ (uint64_t) T14);
+        T16 = (FiBits32) UINT64_C(16777619);
+        T17 = (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) T15 * (uint64_t) T16)));
+        T18 = (FiBits32) ((uint64_t) T6 ^ (uint64_t) T17);
+        T19 = (FiBits32) UINT64_C(16777619);
+        T20 = (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) T18 * (uint64_t) T19)));
+        T21 = (FiBits32) ((uint64_t) T5 ^ (uint64_t) T20);
+        T22 = (FiBits32) UINT64_C(16777619);
+        T3 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X9_dom, 
+        	51492426L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) T21 * (uint64_t) T22))));
         l0->X7__LT__LT_ = fiCall(FiClos, (*
-        	pG_DLXW8_stdGetWordWordRetWord), T4);
-        l0->X0_Character = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T2, 0L);
+        	pG_DLXW8_stdGetWordWordRetWord), T3);
+        T3 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T2, 0L);
+        l0->X0_Character = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T3, ((FiWord)UINT64_C(1288)));
         l0->X10_dom = l0->X0_Character;
-        T3 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
+        T4 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
         	X0_Character);
         l0->X5_newline = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), 
-        	l0->X10_dom, 493486801L, T3);
-        T3 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
+        	l0->X10_dom, 493486801L, T4);
+        T4 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
         	X2_TextWriter);
-        T5 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
+        T5 = (FiBits32) (FiWord) T4;
+        T6 = (FiBits32) UINT64_C(32236);
+        T9 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
         	X0_Character);
-        T6 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
+        T7 = (FiBits32) (FiWord) T9;
+        T10 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), l0->
         	X2_TextWriter);
-        T4 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X10_dom, 
-        	51492426L, fiAldorHash32Combine((FiSInt) T3, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T5, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T6, (FiSInt) 51489085L)))));
+        T8 = (FiBits32) (FiWord) T10;
+        T11 = (FiBits32) UINT64_C(51489085);
+        T12 = (FiBits32) ((uint64_t) T8 ^ (uint64_t) T11);
+        T13 = (FiBits32) UINT64_C(16777619);
+        T14 = (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) T12 * (uint64_t) T13)));
+        T15 = (FiBits32) ((uint64_t) T7 ^ (uint64_t) T14);
+        T16 = (FiBits32) UINT64_C(16777619);
+        T17 = (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) T15 * (uint64_t) T16)));
+        T18 = (FiBits32) ((uint64_t) T6 ^ (uint64_t) T17);
+        T19 = (FiBits32) UINT64_C(16777619);
+        T20 = (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) T18 * (uint64_t) T19)));
+        T21 = (FiBits32) ((uint64_t) T5 ^ (uint64_t) T20);
+        T22 = (FiBits32) UINT64_C(16777619);
+        T3 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X10_dom, 
+        	51492426L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) T21 * (uint64_t) T22))));
         l0->X4__LT__LT_ = fiCall(FiClos, (*
-        	pG_DLXW8_stdGetWordWordRetWord), T4);
-        T4 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X3_print);
-        T7 = fiCall(FiWord, l0->X6_string, (FiWord) "!");
-        T4 = fiCall(FiWord, l0->X7__LT__LT_, T4, T7);
-        T7 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X5_newline);
-        fiCall(FiWord, l0->X4__LT__LT_, T4, T7);
+        	pG_DLXW8_stdGetWordWordRetWord), T3);
+        T23 = l0->X4__LT__LT_;
+        T24 = *T23;
+        T23 = &T24;
+        T25 = l0->X7__LT__LT_;
+        T26 = *T25;
+        T25 = &T26;
+        T3 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X3_print);
+        T27 = T3;
+        T28 = fiCall(FiWord, l0->X6_string, (FiWord) "!");
+        T29 = T28;
+        T3 = fiCall(FiWord, T25, T27, T29);
+        T27 = T3;
+        T28 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X5_newline);
+        T29 = T28;
+        fiCall(FiWord, T23, T27, T29);
         return ;
 }
 
@@ -210,6 +264,8 @@ INIT__0_triv3(void)
         fiImportGlobal("G_Z4122_textwrit__TextWriter__", 
         	pG_Z4122_textwrit__TextWriter);
         fiImportGlobal("G_KK8CX_rtLazyDomFrInit", pG_KK8CX_rtLazyDomFrInit);
+        fiImportGlobal("G_QMH1R_domainWithLayout_BANG_", 
+        	pG_QMH1R_domainWithLayout);
         fiImportGlobal("G_LD0B5_domainHash_BANG_", pG_LD0B5_domainHash_BANG_);
         fiImportGlobal("G_4NZQI_lazyGetExport_BANG_", 
         	pG_4NZQI_lazyGetExport_BANG_);

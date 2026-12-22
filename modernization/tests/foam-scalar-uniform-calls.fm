@@ -1,0 +1,49 @@
+; Uniform generic-call coverage for Bits64, SFlo and DFlo, including a
+; multi-result closure call and a long compiler-enforced direct tail chain.
+(Unit (DFmt
+ (DDecl Globals
+  (GDecl Clos "smoke" -1 4 0 Init)
+  (GDecl Bits64 "bitsAnswer" -1 4 0 Foam)
+  (GDecl SFlo "floatAnswer" -1 4 0 Foam)
+  (GDecl DFlo "doubleAnswer" -1 4 0 Foam))
+ (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "loop" -1 4)
+  (Decl Prog "pair" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+ (DDecl Multis (Decl Bits64 "bits" -1 4) (Decl SFlo "float" -1 4)))
+ (DDef
+  (Def (Const 0) (Prog 0 4 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals (Decl Clos "loop" -1 4) (Decl Clos "pair" -1 4)
+    (Decl Bits64 "bits" -1 4) (Decl SFlo "float" -1 4))
+   (DFluid) (DEnv 4)
+   (Seq
+    (Set (Loc 0) (Clos (Env 0) (Const 1)))
+    (Set (Loc 1) (Clos (Env 0) (Const 2)))
+    (Set (Glo 1) (CCall Bits64 (Loc 0)
+      (Bits64 42 0 0 0 0 0 0 0) (SInt 2000000)))
+    (If (Cast Bool (ScalarOp Bits64_EQ (Glo 1) (Bits64 42 0 0 0 0 0 0 0))) 0)
+    (BCall Halt (SInt 104)) (Label 0)
+    (Set (Values (Loc 2) (Loc 3)) (MFmt 5
+      (CCall NOp (Loc 1) (Glo 1) (SFlo 3.5))))
+    (If (Cast Bool (ScalarOp Bits64_EQ (Loc 2) (Bits64 42 0 0 0 0 0 0 0))) 1)
+    (BCall Halt (SInt 104)) (Label 1)
+    (If (BCall SFloEQ (Loc 3) (SFlo 3.5)) 2)
+    (BCall Halt (SInt 104)) (Label 2)
+    (Set (Glo 2) (Loc 3))
+    (Set (Glo 3) (Cast DFlo (Glo 1)))
+    (Return (Values)))))
+  (Def (Const 1) (Prog 0 1 Bits64 0 0 0 0 0
+   (DDecl Params (Decl Bits64 "value" -1 4) (Decl SInt "remaining" -1 4))
+   (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq
+    (If (BCall SIntEQ (Par 1) (SInt 0)) 0)
+    (Return (OCall Bits64 (Const 1) (Env 0) (Par 0)
+      (BCall SIntMinus (Par 1) (SInt 1))))
+    (Label 0) (Return (Par 0)))))
+  (Def (Const 2) (Prog 0 5 NOp 0 0 0 0 0
+   (DDecl Params (Decl Bits64 "bits" -1 4) (Decl SFlo "float" -1 4))
+   (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq (Return (Values (Par 0) (Par 1))))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))
+  (Def (Glo 1) (Bits64 0 0 0 0 0 0 0 0))
+  (Def (Glo 2) (SFlo 0.0))
+  (Def (Glo 3) (DFlo 0.0))))

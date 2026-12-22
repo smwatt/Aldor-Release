@@ -11,53 +11,20 @@
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{BinaryReader}
-\History{Manuel Bronstein}{1/10/98}{created}
-\Usage{import from \this}
-\Descr{\this~provides various binary input streams.}
-\begin{exports}
-\alexp{bin}: & \% & standard input stream\\
-\alexp{binaryReader}: & () $\to$ \altype{Byte} $\to$ \% & create a stream\\
-\alexp{options}: & \altype{SymbolTable} \altype{MachineInteger} & global options\\
-\alexp{read!}: & \% $\to$ \altype{Byte} & read from a stream\\
-\end{exports}
-#endif
 
+-- Historical documentation: BinaryReader: Manuel Bronstein; 1/10/98; created.
+-- Historical documentation: BinaryWriter: Manuel Bronstein; 8/12/98; created.
++++: Binary input streams.
++++: The options extension supplies a table of global binary-input options for
++++: serialization readers.
 BinaryReader: with {
+	+++: The standard binary input stream.
 	bin: %;
-#if ALDOC
-\alpage{bin}
-\Usage{\name}
-\alconstant{\%}
-\Retval{bin is the standard input stream.}
-#endif
+	+++: Creates a binary input stream whose read callback $f()$ supplies one byte.
 	binaryReader: (() -> Byte) -> %;
-#if ALDOC
-\alpage{binaryReader}
-\Usage{\name~f}
-\Signature{(() $\to$ \altype{Byte})}{\%}
-\Params{ {\em f} & () $\to$ \altype{Byte} & the single--byte read function\\ }
-\Retval{Returns the input stream for which $f()$ reads a byte.}
-#endif
 	-- options is provided by an extension in ald_symtab.as
-#if ALDOC
-\alpage{options}
-\Usage{\name}
-\alconstant{\altype{SymbolTable} \altype{MachineInteger}}
-\Retval{Returns a table of global options for binary input.
-Those options can be queried by your
-implementations of~\alfunc{SerializableType}{$<<$}.}
-#endif
+	+++: Reads and returns one byte. Some streams return Byte.eof at end of file.
 	read!: % -> Byte;
-#if ALDOC
-\alpage{read!}
-\Usage{\name~s}
-\Signature{\%}{\altype{Byte}}
-\Params{ {\em s} & \% & a stream\\ }
-\Retval{Reads a byte from $s$ and returns it. Some streams may return
-the byte \alfunc{Byte}{eof} if the end of file is reached.}
-#endif
 } == add {
 	macro Rep == (() -> Byte);
 
@@ -73,83 +40,26 @@ the byte \alfunc{Byte}{eof} if the end of file is reached.}
 	bin:%				== creader stdinFile();
 }
 
-#if ALDOC
-\thistype{BinaryWriter}
-\History{Manuel Bronstein}{8/12/98}{created}
-\Usage{import from \this}
-\Descr{\this~provides various binary output streams.}
-\begin{exports}
-\alexp{berr}: & \% & the binary standard error stream\\
-\alexp{bout}: & \% & the binary standard output stream\\
-\alexp{binaryWriter}:
-& (\altype{Byte} $\to$ ()) $\to$ \% & create a stream\\
-\alexp{binaryWriter}:
-& (\altype{Byte} $\to$ (), () $\to$ ()) $\to$ \% & create a stream\\
-\alexp{flush!}: & \% $\to$ \% & flush a stream\\
-\alexp{options}: & \altype{SymbolTable} \altype{MachineInteger} & global options\\
-\alexp{write!}: & (\altype{Byte}, \%) $\to$ () & write to a stream\\
-\end{exports}
-#endif
 
++++: Binary output streams.
++++: The options extension supplies a table of global binary-output options for
++++: serialization writers.
 BinaryWriter: with {
+	+++: The standard binary error stream.
 	berr: %;
+	+++: The standard binary output stream.
 	bout: %;
-#if ALDOC
-\alpage{berr,bout}
-\altarget{berr}
-\altarget{bout}
-\Usage{berr\\bout}
-\alconstant{\%}
-\Retval{berr and bout are the binary standard error and standard
-output streams respectively.}
-#endif
+	+++: Creates a binary writer using $f(c)$ to write a byte. Flushing this writer has
+	+++: no effect.
 	binaryWriter: (Byte -> ()) -> %;
+	+++: Creates a binary writer using $f(c)$ to write a byte and $g()$ to flush.
 	binaryWriter: (Byte -> (), () -> ()) -> %;
-#if ALDOC
-\alpage{binaryWriter}
-\Usage{\name~f\\ \name(f, g)}
-\Signatures{
-\name: & (\altype{Byte} $\to$ ()) $\to$ \%\\
-\name: & (\altype{Byte} $\to$ (), () $\to$ ()) $\to$ \%\\
-}
-\Params{
-{\em f} & \altype{Byte} $\to$ () & the single--byte write function\\
-{\em g} & () $\to$ () & the flush function (optional)\\
-}
-\Retval{Returns the output stream for which $f(c)$ writes the byte $c$
-and such that $g()$ flushes the stream.
-If g is not given, then flushing the resulting stream has no effect.}
-#endif
+	+++: Writes all buffered output and returns the writer. It has no effect on an
+	+++: unbuffered writer such as berr.
 	flush!: % -> %;
-#if ALDOC
-\alpage{flush!}
-\Usage{\name~s}
-\Signature{\%}{\%}
-\Params{ {\em s} & \% & a stream\\ }
-\Descr{\name(s) causes all previous values inserted into s to be really
-written and returns the stream.
-Has no effect on unbuffered streams, such as \alexp{berr}.}
-#endif
 	-- options is provided by an extension in ald_symtab.as
-#if ALDOC
-\alpage{options}
-\Usage{\name}
-\alconstant{\altype{SymbolTable} \altype{MachineInteger}}
-\Retval{Returns a table of global options for binary output.
-Those options can be queried by your
-implementations of~\alfunc{SerializableType}{$<<$}.}
-#endif
+	+++: Writes byte $c$ to stream $s$.
 	write!: (Byte, %) -> ();
-#if ALDOC
-\alpage{write!}
-\Usage{\name(c, s)}
-\Signature{(\altype{Byte}, \%)}{()}
-\Params{
-{\em c} & \altype{Byte} & byte to write\\
-{\em s} & \% & a stream\\
-}
-\Retval{Writes the byte $c$ to the stream $s$ and returns $c$.}
-#endif
 } == add {
 	Rep == Record(write: Byte -> (), flush: () -> ());
 

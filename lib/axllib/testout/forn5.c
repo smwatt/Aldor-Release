@@ -45,68 +45,68 @@ struct Fmt13 {
 };
 struct Fmt14 {
         FiClos X0_xl;
-        FiWord X1_SingleInteger;
-        FiWord X2_Character;
-        FiClos X3_Array;
-        FiWord X4_String;
-        FiWord X5_SingleFloat;
-        FiWord X6_DoubleFloat;
-        FiClos X7_Complex;
-        FiWord X8_TextWriter;
-        FiClos X9_string;
-        FiClos X10__LT__LT_;
-        FiClos X11_copy;
-        FiClos X12__LT__LT_;
-        FiWord X13_newline;
-        FiWord X14_print;
-        FiClos X15__LT__LT_;
-        FiClos X16_coerce;
+        FiWord X1_Machine;
+        FiWord X2_SingleInteger;
+        FiWord X3_Character;
+        FiClos X4_Array;
+        FiWord X5_String;
+        FiWord X6_SingleFloat;
+        FiWord X7_DoubleFloat;
+        FiClos X8_Complex;
+        FiWord X9_TextWriter;
+        FiClos X10_string;
+        FiClos X11__LT__LT_;
+        FiClos X12_copy;
+        FiClos X13__LT__LT_;
+        FiWord X14_newline;
+        FiWord X15_print;
+        FiClos X16__LT__LT_;
         FiClos X17_coerce;
-        FiClos X18_float;
-        FiClos X19__LT__LT_;
-        FiClos X20_coerce;
+        FiClos X18_coerce;
+        FiClos X19_float;
+        FiClos X20__LT__LT_;
         FiClos X21_coerce;
-        FiClos X22_float;
-        FiClos X23_complex;
-        FiClos X24_real;
-        FiClos X25_imag;
-        FiClos X26__LT__LT_;
-        FiClos X27__PLUS_;
-        FiWord X28_1;
-        FiClos X29_integer;
-        FiClos X30__DOT__DOT_;
-        FiClos X31_Segment;
-        FiClos X32_generator;
-        FiClos X33_complex;
-        FiClos X34_real;
-        FiClos X35_imag;
-        FiClos X36_apply;
-        FiClos X37_new;
-        FiClos X38_apply;
-        FiClos X39_extend_BANG_;
-        FiClos X40_empty;
-        FiClos X41_apply;
-        FiClos X42_extend_BANG_;
-        FiClos X43_empty;
-        FiClos X44_convert;
-        FiWord X45_dom;
-        FiClos X46_convert;
-        FiClos X47_convert;
-        FiWord X48_dom;
+        FiClos X22_coerce;
+        FiClos X23_float;
+        FiClos X24_complex;
+        FiClos X25_real;
+        FiClos X26_imag;
+        FiClos X27__LT__LT_;
+        FiClos X28__PLUS_;
+        FiWord X29_1;
+        FiClos X30_integer;
+        FiClos X31__DOT__DOT_;
+        FiClos X32_Segment;
+        FiClos X33_generator;
+        FiClos X34_complex;
+        FiClos X35_real;
+        FiClos X36_imag;
+        FiClos X37_apply;
+        FiClos X38_new;
+        FiClos X39_apply;
+        FiClos X40_extend_BANG_;
+        FiClos X41_empty;
+        FiClos X42_apply;
+        FiClos X43_extend_BANG_;
+        FiClos X44_empty;
+        FiClos X45_convert;
+        FiWord X46_dom;
+        FiWord X47_dom;
+        FiClos X48_convert;
         FiClos X49_convert;
         FiWord X50_dom;
-        FiWord X51_dom;
+        FiClos X51_convert;
         FiWord X52_dom;
         FiWord X53_dom;
         FiWord X54_dom;
         FiWord X55_dom;
         FiWord X56_dom;
-        FiClos X57_ClosedSegment;
+        FiWord X57_dom;
         FiWord X58_dom;
-        FiWord X59_dom;
+        FiClos X59_ClosedSegment;
         FiWord X60_dom;
-        FiBool X61;
-        FiBool X62;
+        FiWord X61_dom;
+        FiWord X62_dom;
         FiBool X63;
         FiBool X64;
         FiBool X65;
@@ -114,6 +114,9 @@ struct Fmt14 {
         FiBool X67;
         FiBool X68;
         FiBool X69;
+        FiBool X70;
+        FiBool X71;
+        FiBool X72;
 };
 static FiProg C0_forn5;
 static void CF0_forn5(FiEnv e1);
@@ -149,22 +152,24 @@ static FiProg C15_lazyGetter;
 static FiPtr CF15_lazyGetter(FiEnv e1, FiWord P0_a);
 static FiProg C16_string_MINUS_init;
 static FiWord CF16_string_MINUS_init(FiEnv e1, FiSInt P0_idx);
-static FiProg C17_char_MINUS_init;
-static FiWord CF17_char_MINUS_init(FiEnv e1, FiSInt P0_idx);
-static FiProg C18_textwrit_MINUS_init;
-static FiWord CF18_textwrit_MINUS_init(FiEnv e1, FiSInt P0_idx);
-static FiProg C19_dfloat_MINUS_init;
-static FiWord CF19_dfloat_MINUS_init(FiEnv e1, FiSInt P0_idx);
-static FiProg C20_array_MINUS_init;
-static FiWord CF20_array_MINUS_init(FiEnv e1, FiSInt P0_idx);
-static FiProg C21_segment_MINUS_init;
-static FiWord CF21_segment_MINUS_init(FiEnv e1, FiSInt P0_idx);
-static FiProg C22_sinteger_MINUS_init;
-static FiWord CF22_sinteger_MINUS_init(FiEnv e1, FiSInt P0_idx);
-static FiProg C23_complex_MINUS_init;
-static FiWord CF23_complex_MINUS_init(FiEnv e1, FiSInt P0_idx);
-static FiProg C24_sfloat_MINUS_init;
-static FiWord CF24_sfloat_MINUS_init(FiEnv e1, FiSInt P0_idx);
+static FiProg C17_machine_MINUS_init;
+static FiWord CF17_machine_MINUS_init(FiEnv e1, FiSInt P0_idx);
+static FiProg C18_char_MINUS_init;
+static FiWord CF18_char_MINUS_init(FiEnv e1, FiSInt P0_idx);
+static FiProg C19_textwrit_MINUS_init;
+static FiWord CF19_textwrit_MINUS_init(FiEnv e1, FiSInt P0_idx);
+static FiProg C20_dfloat_MINUS_init;
+static FiWord CF20_dfloat_MINUS_init(FiEnv e1, FiSInt P0_idx);
+static FiProg C21_array_MINUS_init;
+static FiWord CF21_array_MINUS_init(FiEnv e1, FiSInt P0_idx);
+static FiProg C22_segment_MINUS_init;
+static FiWord CF22_segment_MINUS_init(FiEnv e1, FiSInt P0_idx);
+static FiProg C23_sinteger_MINUS_init;
+static FiWord CF23_sinteger_MINUS_init(FiEnv e1, FiSInt P0_idx);
+static FiProg C24_complex_MINUS_init;
+static FiWord CF24_complex_MINUS_init(FiEnv e1, FiSInt P0_idx);
+static FiProg C25_sfloat_MINUS_init;
+static FiWord CF25_sfloat_MINUS_init(FiEnv e1, FiSInt P0_idx);
 #define fiCallSpecial0(fn,a1,a2,a3,a4,a5,a6,a7,a8) (fiProtoCFun(FiSFlo,(FiEnv,FiWord,FiWord,FiWord,FiWord,FiWord,FiWord,FiWord,FiWord),fn)((fn)->env,a1,a2,a3,a4,a5,a6,a7,a8))
 
 #define fiCallSpecial1(fn,a1,a2,a3,a4,a5,a6,a7,a8) (fiProtoCFun(FiSFlo,(FiEnv,FiWord,FiWord,FiWord,FiDFlo,FiWord,FiWord,FiWord,FiWord),fn)((fn)->env,a1,a2,a3,a4,a5,a6,a7,a8))
@@ -192,17 +197,20 @@ static FiWord CF24_sfloat_MINUS_init(FiEnv e1, FiSInt P0_idx);
 extern int INIT__0_forn5(void);
 extern FiClos G_336E2_forn5;
 static FiClos *pG_NQYQM_noOperation;
-extern FiSFlo x_();
-extern FiSFlo y_();
+extern FiSFlo x_(FiWord, FiWord, FiWord, FiWord, FiWord, FiWord, FiWord, FiWord, FiSInt, FiSInt);
+extern FiSFlo y_(FiWord, FiWord, FiWord, FiWord, FiWord, FiWord, FiWord, FiWord, FiSInt, FiSInt);
 static FiClos *pG_XIPRL_runtime;
-extern FiSFlo xl_();
+extern FiSFlo xl_(FiWord, FiWord, FiWord, FiWord, FiWord, FiWord, FiWord, FiWord, int , int );
 extern FiClos G_UO1BQ_xl;
 static FiWord *pG_D0MRQ_sinteger__SingleInteg;
 static FiClos *pG_KK8CX_rtLazyDomFrInit;
+static FiClos *pG_QMH1R_domainWithLayout;
 static FiClos *pG_H33WF_array__Array__0679756;
 static FiClos *pG_RSHLY_rtDelayedInit_BANG_;
 static FiClos *pG_ZZZKG_stdGetWordRetWord0;
 static FiClos *pG_LD0B5_domainHash_BANG_;
+static FiWord *pG_JEPOD_machine__Machine__241;
+static FiClos *pG_1X2RM_domainGetExport_BANG_;
 static FiClos *pG_QRAZA_rtDelayedGetExport;
 static FiWord *pG_MNALG_sfloat__SingleFloat__;
 static FiClos *pG_LM9I3_complex__Complex__500;
@@ -217,6 +225,7 @@ static FiClos *pG_30VT6_stdGetWordWordRetNOp0;
 static FiWord *pG_Z4122_textwrit__TextWriter;
 static FiWord *pG_PRTGD_char__Character__7004;
 static FiClos *pG_OGNYK_string;
+static FiClos *pG_JNB1W_machine;
 static FiClos *pG_AKTR8_char;
 static FiClos *pG_EC2QI_textwrit;
 static FiClos *pG_DEGQL_dfloat;
@@ -251,14 +260,26 @@ xl_(FiWord P0, FiWord P1, FiWord P2, FiWord P3, FiWord P4, FiWord
 static void
 CF0_forn5(FiEnv e1)
 {
-        FiWord T0_val, T1_h, T2_g, T3_f, T4_e, T6_c, T7_b, T8_a, T26_i, T58, T59, T62, T65, T67, T68, T69, T70, T71, T73, T76;
-        FiSInt T11, T12, T14, T15, T16, T17, T19, T22, T23, T24, T25, T32, T33, T34, T35, T36, T37, T42, T43, T44, T45, T47, T49, T50, T51, T52, T53, T74, T75;
-        FiClos T9, T10, T13, T18, T20, T21, T27, T28, T29, T30, T31, T38, T39, T40, T41, T46, T48, T72;
-        PFmt11 T57, T66;
-        PFmt10 T56, T64;
-        PFmt9 T55, T63;
-        PFmt7 T54, T61;
-        FiSFlo T60;
+        volatile FiWord gcRootL3 = 0L;
+        volatile FiWord gcRootL8 = 0L;
+        volatile PFmt7 gcRootL55 = 0L;
+        volatile PFmt9 gcRootL56 = 0L;
+        volatile PFmt10 gcRootL57 = 0L;
+        volatile PFmt11 gcRootL58 = 0L;
+        volatile PFmt7 gcRootL62 = 0L;
+        volatile PFmt9 gcRootL64 = 0L;
+        volatile PFmt10 gcRootL65 = 0L;
+        volatile PFmt11 gcRootL67 = 0L;
+        
+        FiSInt T11, T13, T15, T16, T17, T18, T20, T23, T24, T25, T26, T33, T34, T35, T36, T37, T38, T43, T44, T45, T46, T48, T50, T51, T52, T53, T54, T87, T88;
+        FiWord T0_val, T1_h, T2_g, T3_f, T4_e, T6_c, T7_b, T8_a, T27_i, T59, T60, T63, T66, T68, T69, T70, T71, T74, T75, T76, T85, T86;
+        struct _FiClos  T73, T78, T80, T82, T84;
+        FiClos T9, T10, T12, T14, T19, T21, T22, T28, T29, T30, T31, T32, T39, T40, T41, T42, T47, T49, T72, T77, T79, T81, T83;
+        PFmt11 T58, T67;
+        PFmt10 T57, T65;
+        PFmt9 T56, T64;
+        PFmt7 T55, T62;
+        FiSFlo T61;
         FiDFlo T5_d;
         PFmt14 l0;
         FiEnv e0;
@@ -266,18 +287,17 @@ CF0_forn5(FiEnv e1)
         e0 = fiEnvPush(l0, e1);
         fiCall0(void, (*pG_XIPRL_runtime));
         G_336E2_forn5 = (FiClos) (*pG_NQYQM_noOperation);
-        T9 = fiClosMake(e0, C22_sinteger_MINUS_init);
-        T10 = fiClosMake(e0, C20_array_MINUS_init);
-        T13 = fiClosMake(e0, C24_sfloat_MINUS_init);
+        T9 = fiClosMake(e0, C23_sinteger_MINUS_init);
+        T10 = fiClosMake(e0, C21_array_MINUS_init);
+        T12 = fiClosMake(e0, C17_machine_MINUS_init);
+        T14 = fiClosMake(e0, C25_sfloat_MINUS_init);
         l0->X0_xl = fiClosMake(e0, C2_xl);
-        T18 = fiClosMake(e0, C23_complex_MINUS_init);
-        T20 = fiClosMake(e0, C16_string_MINUS_init);
-        T21 = fiClosMake(e0, C19_dfloat_MINUS_init);
-        T31 = fiClosMake(e0, C21_segment_MINUS_init);
-        T46 = fiClosMake(e0, C18_textwrit_MINUS_init);
-        T48 = fiClosMake(e0, C17_char_MINUS_init);
-        l0->X61 = 0L;
-        l0->X62 = 0L;
+        T19 = fiClosMake(e0, C24_complex_MINUS_init);
+        T21 = fiClosMake(e0, C16_string_MINUS_init);
+        T22 = fiClosMake(e0, C20_dfloat_MINUS_init);
+        T32 = fiClosMake(e0, C22_segment_MINUS_init);
+        T47 = fiClosMake(e0, C19_textwrit_MINUS_init);
+        T49 = fiClosMake(e0, C18_char_MINUS_init);
         l0->X63 = 0L;
         l0->X64 = 0L;
         l0->X65 = 0L;
@@ -285,926 +305,2109 @@ CF0_forn5(FiEnv e1)
         l0->X67 = 0L;
         l0->X68 = 0L;
         l0->X69 = 0L;
+        l0->X70 = 0L;
+        l0->X71 = 0L;
+        l0->X72 = 0L;
         G_UO1BQ_xl = fiClosMake(e0, C1_xl);
-        l0->X1_SingleInteger = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T9, 0L);
-        T70 = fiCall(FiWord, (*pG_RSHLY_rtDelayedInit_BANG_), T10, 0L);
-        l0->X3_Array = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        l0->X45_dom = fiCall(FiWord, l0->X3_Array, l0->
-        	X1_SingleInteger);
-        fiEnvEnsure(l0->X3_Array->env);
+        T71 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T9, 0L);
+        l0->X2_SingleInteger = fiCall(FiWord, (*
+        	pG_QMH1R_domainWithLayout), T71, ((FiWord)UINT64_C(1288)));
+        T71 = fiCall(FiWord, (*pG_RSHLY_rtDelayedInit_BANG_), T10, 0L);
+        l0->X4_Array = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        l0->X46_dom = fiCall(FiWord, l0->X4_Array, l0->
+        	X2_SingleInteger);
+        fiEnvEnsure(l0->X4_Array->env);
         T11 = 1552951723L;
-L1:	l0->X44_convert = CF14_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
-        	pG_QRAZA_rtDelayedGetExport), l0->X45_dom, 1068141280L, 
-        	fiAldorHash32Combine((FiSInt) 312950368L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T11, (FiSInt) 51489085L)))));
-        fiEnvEnsure(l0->X3_Array->env);
-        T12 = 1552951723L;
-L3:	l0->X46_convert = CF12_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
-        	pG_QRAZA_rtDelayedGetExport), l0->X45_dom, 1068141280L, 
-        	fiAldorHash32Combine((FiSInt) 594651170L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 312950368L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T12, (FiSInt) 51489085L))))));
-        l0->X5_SingleFloat = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T13, 0L);
-        T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        l0->X48_dom = fiCall(FiWord, l0->X3_Array, T70);
-        fiEnvEnsure(l0->X3_Array->env);
-        fiEnvEnsure(l0->X3_Array->env);
-        T15 = 2138644085L;
-L7:	T14 = fiAldorHash32Combine((FiSInt) T15, (FiSInt) 703812620L);
-L5:	l0->X47_convert = CF14_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
-        	pG_QRAZA_rtDelayedGetExport), l0->X48_dom, 1068141280L, 
-        	fiAldorHash32Combine((FiSInt) 312950368L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T14, (FiSInt) 51489085L)))));
-        fiEnvEnsure(l0->X3_Array->env);
-        fiEnvEnsure(l0->X3_Array->env);
-        T17 = 2138644085L;
-L11:	T16 = fiAldorHash32Combine((FiSInt) T17, (FiSInt) 703812620L);
-L9:	l0->X49_convert = CF12_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
-        	pG_QRAZA_rtDelayedGetExport), l0->X48_dom, 1068141280L, 
-        	fiAldorHash32Combine((FiSInt) 594651170L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 312950368L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T16, (FiSInt) 51489085L))))));
-        l0->X50_dom = l0->X5_SingleFloat;
-        T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X50_dom, 
+L1:	T71 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T12, 0L);
+        l0->X1_Machine = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T71, ((FiWord)UINT64_C(1288)));
+        l0->X47_dom = l0->X1_Machine;
+        T71 = fiCall(FiWord, (*pG_1X2RM_domainGetExport_BANG_), l0->
+        	X47_dom, 312950368L, 547382598L);
+        fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T71, 
+        	((FiWord)UINT64_C(1097)));
+        l0->X45_convert = CF14_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
+        	pG_QRAZA_rtDelayedGetExport), l0->X46_dom, 1068141280L, 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(312950368) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(32236) ^ (uint64_t) (FiBits32) (FiWord) fiBitsToSInt(
+        	foamc_Int32ToInt64((FiBits32) ((uint64_t) (FiBits32) ((
+        	uint64_t) (FiBits32) (FiWord) T11 ^ (uint64_t) (FiBits32) 
+        	UINT64_C(51489085)) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))));
+        fiEnvEnsure(l0->X4_Array->env);
+        T13 = 1552951723L;
+L3:	T71 = fiCall(FiWord, (*pG_1X2RM_domainGetExport_BANG_), l0->X47_dom, 
+        	594651170L, 547382598L);
+        fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T71, 
+        	((FiWord)UINT64_C(1029)));
+        l0->X48_convert = CF12_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
+        	pG_QRAZA_rtDelayedGetExport), l0->X46_dom, 1068141280L, 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(594651170) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(32236) ^ (uint64_t) (FiBits32) (FiWord) fiBitsToSInt(
+        	foamc_Int32ToInt64((FiBits32) ((uint64_t) (FiBits32) ((
+        	uint64_t) (FiBits32) UINT64_C(312950368) ^ (uint64_t) (
+        	FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T13 ^ (
+        	uint64_t) (FiBits32) UINT64_C(51489085)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))));
+        T71 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T14, 0L);
+        l0->X6_SingleFloat = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T71, ((FiWord)UINT64_C(1288)));
+        T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        l0->X50_dom = fiCall(FiWord, l0->X4_Array, T71);
+        fiEnvEnsure(l0->X4_Array->env);
+        fiEnvEnsure(l0->X4_Array->env);
+        T16 = 2138644085L;
+L7:	T15 = fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) (FiWord) T16 ^ (uint64_t) (
+        	FiBits32) UINT64_C(703812620)) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))));
+L5:	l0->X49_convert = CF14_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
+        	pG_QRAZA_rtDelayedGetExport), l0->X50_dom, 1068141280L, 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(312950368) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(32236) ^ (uint64_t) (FiBits32) (FiWord) fiBitsToSInt(
+        	foamc_Int32ToInt64((FiBits32) ((uint64_t) (FiBits32) ((
+        	uint64_t) (FiBits32) (FiWord) T15 ^ (uint64_t) (FiBits32) 
+        	UINT64_C(51489085)) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))));
+        fiEnvEnsure(l0->X4_Array->env);
+        fiEnvEnsure(l0->X4_Array->env);
+        T18 = 2138644085L;
+L11:	T17 = fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) (FiWord) T18 ^ (uint64_t) (
+        	FiBits32) UINT64_C(703812620)) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))));
+L9:	l0->X51_convert = CF12_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
+        	pG_QRAZA_rtDelayedGetExport), l0->X50_dom, 1068141280L, 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(594651170) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(32236) ^ (uint64_t) (FiBits32) (FiWord) fiBitsToSInt(
+        	foamc_Int32ToInt64((FiBits32) ((uint64_t) (FiBits32) ((
+        	uint64_t) (FiBits32) UINT64_C(312950368) ^ (uint64_t) (
+        	FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T17 ^ (
+        	uint64_t) (FiBits32) UINT64_C(51489085)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))));
+        l0->X52_dom = l0->X6_SingleFloat;
+        T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X52_dom, 
         	474568739L, 727880786L);
-        l0->X18_float = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        T70 = fiCall(FiWord, (*pG_RSHLY_rtDelayedInit_BANG_), T18, 0L);
-        l0->X7_Complex = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        l0->X51_dom = fiCall(FiWord, l0->X7_Complex, l0->
-        	X5_SingleFloat);
-        fiEnvEnsure(l0->X7_Complex->env);
-        T19 = -1458279164L;
-L13:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X51_dom, 
-        	90735063L, fiAldorHash32Combine((FiSInt) T19, (FiSInt) 
-        	-2111588731L));
-        l0->X23_complex = fiCall(FiClos, (*
-        	pG_DLXW8_stdGetWordWordRetWord), T70);
-        l0->X4_String = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T20, 
-        	0L);
-        l0->X52_dom = l0->X4_String;
-        T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X52_dom, 
+        l0->X19_float = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        T71 = fiCall(FiWord, (*pG_RSHLY_rtDelayedInit_BANG_), T19, 0L);
+        l0->X8_Complex = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        l0->X53_dom = fiCall(FiWord, l0->X8_Complex, l0->
+        	X6_SingleFloat);
+        fiEnvEnsure(l0->X8_Complex->env);
+        T20 = -1458279164L;
+L13:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X53_dom, 
+        	90735063L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T20 ^ (
+        	uint64_t) (FiBits32) UINT64_C(2183378565)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619)))));
+        l0->X24_complex = fiCall(FiClos, (*
+        	pG_DLXW8_stdGetWordWordRetWord), T71);
+        T71 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T21, 0L);
+        l0->X5_String = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T71, 
+        	((FiWord)UINT64_C(1288)));
+        l0->X54_dom = l0->X5_String;
+        T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X54_dom, 
         	585283853L, -1916843600L);
-        l0->X9_string = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X52_dom, 
+        l0->X10_string = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X54_dom, 
         	865800799L, -1822624645L);
-        l0->X11_copy = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        l0->X53_dom = l0->X1_SingleInteger;
-        T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X53_dom, 
+        l0->X12_copy = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        l0->X55_dom = l0->X2_SingleInteger;
+        T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X55_dom, 
         	477900237L, 2130877288L);
-        l0->X29_integer = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        l0->X6_DoubleFloat = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T21, 0L);
-        l0->X54_dom = l0->X6_DoubleFloat;
-        l0->X20_coerce = CF10_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
-        	pG_QRAZA_rtDelayedGetExport), l0->X54_dom, 770345191L, 
+        l0->X30_integer = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        T71 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T22, 0L);
+        l0->X7_DoubleFloat = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T71, ((FiWord)UINT64_C(1288)));
+        l0->X56_dom = l0->X7_DoubleFloat;
+        T71 = fiCall(FiWord, (*pG_1X2RM_domainGetExport_BANG_), l0->
+        	X47_dom, 298204937L, 547382598L);
+        fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T71, 
+        	((FiWord)UINT64_C(1031)));
+        l0->X21_coerce = CF10_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
+        	pG_QRAZA_rtDelayedGetExport), l0->X56_dom, 770345191L, 
         	-1653824252L));
-        T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X54_dom, 
+        T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X56_dom, 
         	474568739L, -349802997L);
-        l0->X22_float = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        l0->X55_dom = fiCall(FiWord, l0->X7_Complex, l0->
-        	X6_DoubleFloat);
-        fiEnvEnsure(l0->X7_Complex->env);
-        T22 = 1616131033L;
-L15:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X55_dom, 
-        	90735063L, fiAldorHash32Combine((FiSInt) T22, (FiSInt) 
-        	-2048111629L));
-        l0->X33_complex = fiCall(FiClos, (*
-        	pG_DLXW8_stdGetWordWordRetWord), T70);
-        fiEnvEnsure(l0->X3_Array->env);
-        T23 = 1552951723L;
-L17:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X45_dom, 
-        	318528389L, fiAldorHash32Combine((FiSInt) T23, (FiSInt) 
-        	-1825427999L));
-        l0->X37_new = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
-        	T70);
-        fiEnvEnsure(l0->X3_Array->env);
-        fiEnvEnsure(l0->X3_Array->env);
-        T25 = 2138644085L;
-L21:	T24 = fiAldorHash32Combine((FiSInt) T25, (FiSInt) 703812620L);
-L19:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X48_dom, 
-        	357262396L, fiAldorHash32Combine((FiSInt) T24, (FiSInt) 
-        	-164808692L));
-        l0->X40_empty = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        l0->X28_1 = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), l0->
-        	X53_dom, 200090L, 142471813L);
-        T70 = fiCall(FiWord, (*pG_RSHLY_rtDelayedInit_BANG_), T31, 0L);
-        l0->X31_Segment = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        l0->X56_dom = fiCall(FiWord, l0->X31_Segment, l0->
-        	X1_SingleInteger);
-        T70 = fiCall(FiWord, (*pG_RSHLY_rtDelayedInit_BANG_), T31, 1L);
-        l0->X57_ClosedSegment = fiCall(FiClos, (*
-        	pG_ZZZKG_stdGetWordRetWord0), T70);
-        fiEnvEnsure(l0->X57_ClosedSegment->env);
-        T32 = -2111717627L;
-L26:	l0->X32_generator = CF8_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
-        	pG_QRAZA_rtDelayedGetExport), l0->X56_dom, 113320568L, 
-        	fiAldorHash32Combine((FiSInt) 404229095L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T32, (FiSInt) 51489085L)))));
-        fiEnvEnsure(l0->X57_ClosedSegment->env);
+        l0->X23_float = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        l0->X57_dom = fiCall(FiWord, l0->X8_Complex, l0->
+        	X7_DoubleFloat);
+        fiEnvEnsure(l0->X8_Complex->env);
+        T23 = 1616131033L;
+L15:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X57_dom, 
+        	90735063L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T23 ^ (
+        	uint64_t) (FiBits32) UINT64_C(2246855667)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619)))));
+        l0->X34_complex = fiCall(FiClos, (*
+        	pG_DLXW8_stdGetWordWordRetWord), T71);
+        fiEnvEnsure(l0->X4_Array->env);
+        T24 = 1552951723L;
+L17:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X46_dom, 
+        	318528389L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T24 ^ (
+        	uint64_t) (FiBits32) UINT64_C(2469539297)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619)))));
+        l0->X38_new = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
+        	T71);
+        fiEnvEnsure(l0->X4_Array->env);
+        fiEnvEnsure(l0->X4_Array->env);
+        T26 = 2138644085L;
+L21:	T25 = fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) (FiWord) T26 ^ (uint64_t) (
+        	FiBits32) UINT64_C(703812620)) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))));
+L19:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X50_dom, 
+        	357262396L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T25 ^ (
+        	uint64_t) (FiBits32) UINT64_C(4130158604)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619)))));
+        l0->X41_empty = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        l0->X29_1 = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), l0->
+        	X55_dom, 200090L, 142471813L);
+        T71 = fiCall(FiWord, (*pG_RSHLY_rtDelayedInit_BANG_), T32, 0L);
+        l0->X32_Segment = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        l0->X58_dom = fiCall(FiWord, l0->X32_Segment, l0->
+        	X2_SingleInteger);
+        T71 = fiCall(FiWord, (*pG_RSHLY_rtDelayedInit_BANG_), T32, 1L);
+        l0->X59_ClosedSegment = fiCall(FiClos, (*
+        	pG_ZZZKG_stdGetWordRetWord0), T71);
+        fiEnvEnsure(l0->X59_ClosedSegment->env);
         T33 = -2111717627L;
-L28:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X56_dom, 
-        	51488814L, fiAldorHash32Combine((FiSInt) T33, (FiSInt) 
-        	-1825427999L));
-        l0->X30__DOT__DOT_ = fiCall(FiClos, (*
-        	pG_DLXW8_stdGetWordWordRetWord), T70);
-        l0->X58_dom = fiCall(FiWord, l0->X3_Array, l0->
-        	X5_SingleFloat);
-        fiEnvEnsure(l0->X3_Array->env);
-        T34 = 2138644085L;
-L30:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X58_dom, 
-        	357262396L, fiAldorHash32Combine((FiSInt) T34, (FiSInt) 
-        	-164808692L));
-        l0->X43_empty = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        fiEnvEnsure(l0->X3_Array->env);
-        fiEnvEnsure(l0->X3_Array->env);
-        T36 = 2138644085L;
-L34:	T35 = fiAldorHash32Combine((FiSInt) T36, (FiSInt) 703812620L);
-L32:	fiEnvEnsure(l0->X3_Array->env);
+L26:	l0->X33_generator = CF8_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
+        	pG_QRAZA_rtDelayedGetExport), l0->X58_dom, 113320568L, 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(404229095) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(32236) ^ (uint64_t) (FiBits32) (FiWord) fiBitsToSInt(
+        	foamc_Int32ToInt64((FiBits32) ((uint64_t) (FiBits32) ((
+        	uint64_t) (FiBits32) (FiWord) T33 ^ (uint64_t) (FiBits32) 
+        	UINT64_C(51489085)) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))));
+        fiEnvEnsure(l0->X59_ClosedSegment->env);
+        T34 = -2111717627L;
+L28:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X58_dom, 
+        	51488814L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T34 ^ (
+        	uint64_t) (FiBits32) UINT64_C(2469539297)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619)))));
+        l0->X31__DOT__DOT_ = fiCall(FiClos, (*
+        	pG_DLXW8_stdGetWordWordRetWord), T71);
+        l0->X60_dom = fiCall(FiWord, l0->X4_Array, l0->
+        	X6_SingleFloat);
+        fiEnvEnsure(l0->X4_Array->env);
+        T35 = 2138644085L;
+L30:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X60_dom, 
+        	357262396L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T35 ^ (
+        	uint64_t) (FiBits32) UINT64_C(4130158604)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619)))));
+        l0->X44_empty = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        fiEnvEnsure(l0->X4_Array->env);
+        fiEnvEnsure(l0->X4_Array->env);
         T37 = 2138644085L;
-L36:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X48_dom, 
-        	472099976L, fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T37, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T35, (FiSInt) 51489085L))));
-        l0->X39_extend_BANG_ = fiCall(FiClos, (*
-        	pG_30VT6_stdGetWordWordRetNOp0), T70);
-        fiEnvEnsure(l0->X3_Array->env);
-        fiEnvEnsure(l0->X3_Array->env);
-        T43 = 2138644085L;
-L43:	T42 = fiAldorHash32Combine((FiSInt) T43, (FiSInt) 703812620L);
-L41:	fiEnvEnsure(l0->X3_Array->env);
+L34:	T36 = fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) (FiWord) T37 ^ (uint64_t) (
+        	FiBits32) UINT64_C(703812620)) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))));
+L32:	fiEnvEnsure(l0->X4_Array->env);
+        T38 = 2138644085L;
+L36:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X50_dom, 
+        	472099976L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(32236) ^ (uint64_t) (FiBits32) (FiWord) fiBitsToSInt(
+        	foamc_Int32ToInt64((FiBits32) ((uint64_t) (FiBits32) ((
+        	uint64_t) (FiBits32) (FiWord) T38 ^ (uint64_t) (FiBits32) (
+        	FiWord) fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T36 ^ (
+        	uint64_t) (FiBits32) UINT64_C(51489085)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
+        l0->X40_extend_BANG_ = fiCall(FiClos, (*
+        	pG_30VT6_stdGetWordWordRetNOp0), T71);
+        fiEnvEnsure(l0->X4_Array->env);
+        fiEnvEnsure(l0->X4_Array->env);
         T44 = 2138644085L;
-L45:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X48_dom, 
-        	306472243L, fiAldorHash32Combine((FiSInt) T44, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 142471813L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T42, (FiSInt) 51489085L)))));
-        l0->X38_apply = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
-        	T70);
-        T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X50_dom, 
-        	770345191L, -1073706379L);
-        l0->X17_coerce = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        fiEnvEnsure(l0->X3_Array->env);
+L43:	T43 = fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) (FiWord) T44 ^ (uint64_t) (
+        	FiBits32) UINT64_C(703812620)) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))));
+L41:	fiEnvEnsure(l0->X4_Array->env);
         T45 = 2138644085L;
-L47:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X58_dom, 
-        	472099976L, fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 189518043L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T45, (FiSInt) 51489085L))));
-        l0->X42_extend_BANG_ = fiCall(FiClos, (*
-        	pG_30VT6_stdGetWordWordRetNOp0), T70);
-        T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X53_dom, 
+L45:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X50_dom, 
+        	306472243L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T45 ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(32236) ^ (uint64_t) (FiBits32) (FiWord) fiBitsToSInt(
+        	foamc_Int32ToInt64((FiBits32) ((uint64_t) (FiBits32) ((
+        	uint64_t) (FiBits32) UINT64_C(142471813) ^ (uint64_t) (
+        	FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T43 ^ (
+        	uint64_t) (FiBits32) UINT64_C(51489085)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
+        l0->X39_apply = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
+        	T71);
+        T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X52_dom, 
+        	770345191L, -1073706379L);
+        l0->X18_coerce = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        fiEnvEnsure(l0->X4_Array->env);
+        T46 = 2138644085L;
+L47:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X60_dom, 
+        	472099976L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(32236) ^ (uint64_t) (FiBits32) (FiWord) fiBitsToSInt(
+        	foamc_Int32ToInt64((FiBits32) ((uint64_t) (FiBits32) ((
+        	uint64_t) (FiBits32) UINT64_C(189518043) ^ (uint64_t) (
+        	FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) (FiWord) T46 ^ (
+        	uint64_t) (FiBits32) UINT64_C(51489085)) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
+        l0->X43_extend_BANG_ = fiCall(FiClos, (*
+        	pG_30VT6_stdGetWordWordRetNOp0), T71);
+        T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X55_dom, 
         	200084L, -490952084L);
-        l0->X27__PLUS_ = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
-        	T70);
-        l0->X8_TextWriter = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T46, 0L);
-        l0->X59_dom = l0->X8_TextWriter;
-        l0->X14_print = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), 
-        	l0->X59_dom, 828947258L, 182752316L);
-        T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X52_dom, 
+        l0->X28__PLUS_ = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
+        	T71);
+        T71 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T47, 0L);
+        l0->X9_TextWriter = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T71, ((FiWord)UINT64_C(1288)));
+        l0->X61_dom = l0->X9_TextWriter;
+        l0->X15_print = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), 
+        	l0->X61_dom, 828947258L, 182752316L);
+        T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X54_dom, 
         	51492426L, -421540838L);
-        l0->X10__LT__LT_ = fiCall(FiClos, (*
-        	pG_DLXW8_stdGetWordWordRetWord), T70);
-        fiEnvEnsure(l0->X7_Complex->env);
-        T47 = -1458279164L;
-L49:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X51_dom, 
-        	715535944L, fiAldorHash32Combine((FiSInt) 189518043L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T47, (FiSInt) 51489085L))));
-        l0->X24_real = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X50_dom, 
+        l0->X11__LT__LT_ = fiCall(FiClos, (*
+        	pG_DLXW8_stdGetWordWordRetWord), T71);
+        fiEnvEnsure(l0->X8_Complex->env);
+        T48 = -1458279164L;
+L49:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X53_dom, 
+        	715535944L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(189518043) ^ (uint64_t) (FiBits32) (FiWord) 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(32236) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) (
+        	FiWord) T48 ^ (uint64_t) (FiBits32) UINT64_C(51489085)) * (
+        	uint64_t) (FiBits32) UINT64_C(16777619))))) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
+        l0->X25_real = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X52_dom, 
         	51492426L, -1904730080L);
-        l0->X15__LT__LT_ = fiCall(FiClos, (*
-        	pG_DLXW8_stdGetWordWordRetWord), T70);
-        l0->X2_Character = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T48, 0L);
-        l0->X60_dom = l0->X2_Character;
-        l0->X13_newline = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), 
-        	l0->X60_dom, 493486801L, 803414590L);
-        T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X60_dom, 
+        l0->X16__LT__LT_ = fiCall(FiClos, (*
+        	pG_DLXW8_stdGetWordWordRetWord), T71);
+        T71 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T49, 0L);
+        l0->X3_Character = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T71, ((FiWord)UINT64_C(1288)));
+        l0->X62_dom = l0->X3_Character;
+        l0->X14_newline = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), 
+        	l0->X62_dom, 493486801L, 803414590L);
+        T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X62_dom, 
         	51492426L, 936629095L);
-        l0->X12__LT__LT_ = fiCall(FiClos, (*
-        	pG_DLXW8_stdGetWordWordRetWord), T70);
-        fiEnvEnsure(l0->X7_Complex->env);
-        T49 = -1458279164L;
-L51:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X51_dom, 
-        	766455618L, fiAldorHash32Combine((FiSInt) 189518043L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T49, (FiSInt) 51489085L))));
-        l0->X25_imag = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X53_dom, 
+        l0->X13__LT__LT_ = fiCall(FiClos, (*
+        	pG_DLXW8_stdGetWordWordRetWord), T71);
+        fiEnvEnsure(l0->X8_Complex->env);
+        T50 = -1458279164L;
+L51:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X53_dom, 
+        	766455618L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(189518043) ^ (uint64_t) (FiBits32) (FiWord) 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(32236) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) (
+        	FiWord) T50 ^ (uint64_t) (FiBits32) UINT64_C(51489085)) * (
+        	uint64_t) (FiBits32) UINT64_C(16777619))))) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
+        l0->X26_imag = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X55_dom, 
         	51492426L, 1430340162L);
-        l0->X26__LT__LT_ = fiCall(FiClos, (*
-        	pG_DLXW8_stdGetWordWordRetWord), T70);
-        l0->X21_coerce = CF6_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
-        	pG_QRAZA_rtDelayedGetExport), l0->X54_dom, 770345191L, 
+        l0->X27__LT__LT_ = fiCall(FiClos, (*
+        	pG_DLXW8_stdGetWordWordRetWord), T71);
+        l0->X22_coerce = CF6_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
+        	pG_QRAZA_rtDelayedGetExport), l0->X56_dom, 770345191L, 
         	-1175847156L));
-        T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X54_dom, 
+        T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X56_dom, 
         	51492426L, 1843665685L);
-        l0->X19__LT__LT_ = fiCall(FiClos, (*
-        	pG_DLXW8_stdGetWordWordRetWord), T70);
-        fiEnvEnsure(l0->X7_Complex->env);
-        T50 = 1616131033L;
-L53:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X55_dom, 
-        	715535944L, fiAldorHash32Combine((FiSInt) 813025748L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T50, (FiSInt) 51489085L))));
-        l0->X34_real = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        fiEnvEnsure(l0->X7_Complex->env);
+        l0->X20__LT__LT_ = fiCall(FiClos, (*
+        	pG_DLXW8_stdGetWordWordRetWord), T71);
+        fiEnvEnsure(l0->X8_Complex->env);
         T51 = 1616131033L;
-L55:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X55_dom, 
-        	766455618L, fiAldorHash32Combine((FiSInt) 813025748L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T51, (FiSInt) 51489085L))));
-        l0->X35_imag = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T70);
-        fiEnvEnsure(l0->X3_Array->env);
-        T52 = 1552951723L;
-L57:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X45_dom, 
-        	306472243L, fiAldorHash32Combine((FiSInt) 142471813L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 142471813L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T52, (FiSInt) 51489085L)))));
-        l0->X36_apply = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
-        	T70);
-        fiEnvEnsure(l0->X3_Array->env);
-        T53 = 2138644085L;
-L59:	T70 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X58_dom, 
-        	306472243L, fiAldorHash32Combine((FiSInt) 189518043L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 142471813L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T53, (FiSInt) 51489085L)))));
-        l0->X41_apply = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
-        	T70);
-        l0->X16_coerce = CF3_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
-        	pG_QRAZA_rtDelayedGetExport), l0->X50_dom, 770345191L, 
+L53:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X57_dom, 
+        	715535944L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(813025748) ^ (uint64_t) (FiBits32) (FiWord) 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(32236) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) (
+        	FiWord) T51 ^ (uint64_t) (FiBits32) UINT64_C(51489085)) * (
+        	uint64_t) (FiBits32) UINT64_C(16777619))))) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
+        l0->X35_real = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        fiEnvEnsure(l0->X8_Complex->env);
+        T52 = 1616131033L;
+L55:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X57_dom, 
+        	766455618L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(813025748) ^ (uint64_t) (FiBits32) (FiWord) 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(32236) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) (
+        	FiWord) T52 ^ (uint64_t) (FiBits32) UINT64_C(51489085)) * (
+        	uint64_t) (FiBits32) UINT64_C(16777619))))) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
+        l0->X36_imag = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T71);
+        fiEnvEnsure(l0->X4_Array->env);
+        T53 = 1552951723L;
+L57:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X46_dom, 
+        	306472243L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(142471813) ^ (uint64_t) (FiBits32) (FiWord) 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(32236) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(142471813) ^ (uint64_t) (FiBits32) (FiWord) 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) (FiWord) T53 ^ (uint64_t) (
+        	FiBits32) UINT64_C(51489085)) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
+        l0->X37_apply = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
+        	T71);
+        fiEnvEnsure(l0->X4_Array->env);
+        T54 = 2138644085L;
+L59:	T71 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X60_dom, 
+        	306472243L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(189518043) ^ (uint64_t) (FiBits32) (FiWord) 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(32236) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(142471813) ^ (uint64_t) (FiBits32) (FiWord) 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) (FiWord) T54 ^ (uint64_t) (
+        	FiBits32) UINT64_C(51489085)) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
+        l0->X42_apply = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
+        	T71);
+        T71 = fiCall(FiWord, (*pG_1X2RM_domainGetExport_BANG_), l0->
+        	X47_dom, 592883736L, 547382598L);
+        fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T71, 
+        	((FiWord)UINT64_C(1030)));
+        l0->X17_coerce = CF3_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
+        	pG_QRAZA_rtDelayedGetExport), l0->X52_dom, 770345191L, 
         	-843007754L));
-        T70 = fiCall(FiWord, l0->X18_float, (FiWord) "1.5");
-        T71 = fiCall(FiWord, l0->X18_float, (FiWord) "2.5");
-        T8_a = fiCall(FiWord, l0->X23_complex, T70, T71);
-        T70 = fiCall(FiWord, l0->X9_string, (FiWord) "hello");
-        T7_b = fiCall(FiWord, l0->X11_copy, T70);
-        T6_c = fiCall(FiWord, l0->X29_integer, (FiWord) "99");
-        T70 = fiCall(FiWord, l0->X22_float, (FiWord) "101.1");
-        T5_d = fiCallSpecial5(l0->X20_coerce, (FiWord) T70);
-        T70 = fiCall(FiWord, l0->X9_string, (FiWord) "world");
-        T4_e = fiCall(FiWord, l0->X11_copy, T70);
-        T70 = fiCall(FiWord, l0->X22_float, (FiWord) "5.5");
-        T71 = fiCall(FiWord, l0->X22_float, (FiWord) "6.5");
-        T3_f = fiCall(FiWord, l0->X33_complex, T70, T71);
-        T70 = fiCall(FiWord, l0->X29_integer, (FiWord) "10");
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "1000");
-        T2_g = fiCall(FiWord, l0->X37_new, T70, T71);
-        T70 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T1_h = fiCall(FiWord, l0->X40_empty, T70);
-        T0_val = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T70 = fiCall(FiWord, l0->X30__DOT__DOT_, T70, T71);
-        T72 = fiCall(FiClos, l0->X32_generator, T70);
-        fiCallSpecial6(T72, &T27, &T28, &T29, &T30);
-L23:	fiCall0(void, T28);
-        if ((FiBool) fiCall0(FiWord, T27)) goto L24;
-        T26_i = fiCall0(FiWord, T29);
-        T70 = fiCall(FiWord, l0->X29_integer, (FiWord) "3");
-        T70 = fiCall(FiWord, l0->X43_empty, T70);
-        fiCall(void, l0->X39_extend_BANG_, T1_h, T70);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "3");
-        T70 = fiCall(FiWord, l0->X30__DOT__DOT_, T70, T71);
-        T72 = fiCall(FiClos, l0->X32_generator, T70);
-        fiCallSpecial7(T72, &T38, &T39, &T40, &T41);
-L38:	fiCall0(void, T39);
-        if ((FiBool) fiCall0(FiWord, T38)) goto L39;
-        fiCall0(FiWord, T40);
-        T70 = fiCall(FiWord, l0->X38_apply, T1_h, T26_i);
-        T71 = fiCall(FiWord, l0->X17_coerce, T0_val);
-        fiCall(void, l0->X42_extend_BANG_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T0_val = fiCall(FiWord, l0->X27__PLUS_, T0_val, T70);
+        T72 = l0->X24_complex;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X19_float, (FiWord) "1.5");
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X19_float, (FiWord) "2.5");
+        T76 = T75;
+        gcRootL8 = T8_a = fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X12_copy;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X10_string, (FiWord) "hello");
+        T74 = T71;
+        T7_b = fiCall(FiWord, T72, T74);
+        T6_c = fiCall(FiWord, l0->X30_integer, (FiWord) "99");
+        T72 = l0->X21_coerce;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X23_float, (FiWord) "101.1");
+        T74 = T71;
+        T5_d = fiCallSpecial5(T72, (FiWord) T74);
+        T72 = l0->X12_copy;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X10_string, (FiWord) "world");
+        T74 = T71;
+        T4_e = fiCall(FiWord, T72, T74);
+        T72 = l0->X34_complex;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X23_float, (FiWord) "5.5");
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X23_float, (FiWord) "6.5");
+        T76 = T75;
+        gcRootL3 = T3_f = fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X38_new;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X30_integer, (FiWord) "10");
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X30_integer, (FiWord) "1000");
+        T76 = T75;
+        T2_g = fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X41_empty;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T74 = T71;
+        T1_h = fiCall(FiWord, T72, T74);
+        T0_val = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T72 = l0->X33_generator;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X31__DOT__DOT_;
+        T78 = *T77;
+        T77 = &T78;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T72 = fiCall(FiClos, T72, T74);
+        T77 = T72;
+        fiCallSpecial6(T77, &T28, &T29, &T30, &T31);
+L23:	fiCall0(void, T29);
+        if ((FiBool) fiCall0(FiWord, T28)) goto L24;
+        T27_i = fiCall0(FiWord, T30);
+        T72 = l0->X40_extend_BANG_;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = T1_h;
+        T77 = l0->X44_empty;
+        T78 = *T77;
+        T77 = &T78;
+        T74 = fiCall(FiWord, l0->X30_integer, (FiWord) "3");
+        T75 = T74;
+        T74 = fiCall(FiWord, T77, T75);
+        T75 = T74;
+        fiCall(void, T72, T71, T75);
+        T72 = l0->X33_generator;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X31__DOT__DOT_;
+        T78 = *T77;
+        T77 = &T78;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X30_integer, (FiWord) "3");
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T72 = fiCall(FiClos, T72, T74);
+        T77 = T72;
+        fiCallSpecial7(T77, &T39, &T40, &T41, &T42);
+L38:	fiCall0(void, T40);
+        if ((FiBool) fiCall0(FiWord, T39)) goto L39;
+        fiCall0(FiWord, T41);
+        T72 = l0->X43_extend_BANG_;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X39_apply, T1_h, T27_i);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X18_coerce, T0_val);
+        T76 = T75;
+        fiCall(void, T72, T74, T76);
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T0_val = fiCall(FiWord, l0->X28__PLUS_, T0_val, T71);
         goto L38;
 L39:	goto L23;
-L24:	T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "real a = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X24_real, T8_a);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "imag a = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X25_imag, T8_a);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "real a2 = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X24_real, T8_a);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "imag a2 = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X25_imag, T8_a);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "b = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T7_b);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) " b2 = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T7_b);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "c = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, l0->X26__LT__LT_, T70, T6_c);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "d = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCallSpecial8(l0->X21_coerce, T5_d);
-        T70 = fiCall(FiWord, l0->X19__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "e = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T4_e);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "real f = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X34_real, T3_f);
-        T70 = fiCall(FiWord, l0->X19__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "imag f = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X35_imag, T3_f);
-        T70 = fiCall(FiWord, l0->X19__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "g(1) = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X36_apply, T2_g, T71);
-        T70 = fiCall(FiWord, l0->X26__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) " g(10) = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "10");
-        T71 = fiCall(FiWord, l0->X36_apply, T2_g, T71);
-        T70 = fiCall(FiWord, l0->X26__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "g2(1) = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X36_apply, T2_g, T71);
-        T70 = fiCall(FiWord, l0->X26__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) " g2(10) = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "10");
-        T71 = fiCall(FiWord, l0->X36_apply, T2_g, T71);
-        T70 = fiCall(FiWord, l0->X26__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h[1,1] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h[2,1] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h[1,2] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h[2,2] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h[1,3] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, l0->X29_integer, (FiWord) "3");
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h[2,3] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, l0->X29_integer, (FiWord) "3");
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h2[1,1] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h2[1,2] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h2[2,3] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, l0->X29_integer, (FiWord) "3");
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        T70 = fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "Calling Fortran...");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        T70 = fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T54 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
-        fiSFLO_FR_WORD(T54->X0_real, ((PFmt8) T8_a)->X0_real);
-        fiSFLO_FR_WORD(T54->X1_imag, ((PFmt8) T8_a)->X1_imag);
-        T55 = fi0RecNew(struct Fmt9 , CENSUS_Rec);
-        T55->X0_int = (FiSInt) T6_c;
-        T56 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
-        T56->X0_double = T5_d;
-        T57 = fi0RecNew(struct Fmt11 , CENSUS_Rec);
-        T57->X0_real = ((PFmt10) ((PFmt8) T3_f)->X0_real)->X0_double;
-        T57->X1_imag = ((PFmt10) ((PFmt8) T3_f)->X1_imag)->X0_double;
-        T58 = (FiWord) fiCall(FiPtr, l0->X44_convert, T2_g);
-        T59 = (FiWord) fiCall(FiPtr, l0->X47_convert, T1_h);
-        T70 = T7_b;
-        T74 = strlen((char *) T70);
-        fiARRNEW_Char(T71, FiWord, T74 + 1);
-        strncpy((char *) T71, (char *) T70, T74);
-        T73 = T4_e;
-        T75 = strlen((char *) T73);
-        fiARRNEW_Char(T76, FiWord, T75 + 1);
-        strncpy((char *) T76, (char *) T73, T75);
-        T60 = x_(T54, T71, (FiWord) T55, (FiWord) T56, T76, T57, T58, T59, 
-        	T74, T75);
-        ((char *) T71)[T74] = (char ) 0;
-        ((char *) T76)[T75] = (char ) 0;
-        fiCall(FiSInt, l0->X46_convert, T2_g, T58);
-        fiCall(FiSInt, l0->X49_convert, T1_h, T59);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "real a = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X24_real, T8_a);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "imag a = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X25_imag, T8_a);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "real a2 = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X24_real, T8_a);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "imag a2 = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X25_imag, T8_a);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "b = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T7_b);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) " b2 = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T7_b);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "c = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, l0->X26__LT__LT_, T70, T6_c);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "d = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCallSpecial9(l0->X21_coerce, T5_d);
-        T70 = fiCall(FiWord, l0->X19__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "e = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T4_e);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "real f = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X34_real, T3_f);
-        T70 = fiCall(FiWord, l0->X19__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "imag f = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X35_imag, T3_f);
-        T70 = fiCall(FiWord, l0->X19__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "g(1) = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X36_apply, T2_g, T71);
-        T70 = fiCall(FiWord, l0->X26__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) " g(10) = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "10");
-        T71 = fiCall(FiWord, l0->X36_apply, T2_g, T71);
-        T70 = fiCall(FiWord, l0->X26__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "g2(1) = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X36_apply, T2_g, T71);
-        T70 = fiCall(FiWord, l0->X26__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) " g2(10) = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "10");
-        T71 = fiCall(FiWord, l0->X36_apply, T2_g, T71);
-        T70 = fiCall(FiWord, l0->X26__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h[1,1] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h[2,1] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h[1,2] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h[2,2] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h[1,3] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, l0->X29_integer, (FiWord) "3");
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h[2,3] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, l0->X29_integer, (FiWord) "3");
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h2[1,1] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h2[1,2] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X28_1);
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "h2[2,3] = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "2");
-        T71 = fiCall(FiWord, l0->X38_apply, T1_h, T71);
-        T73 = fiCall(FiWord, l0->X29_integer, (FiWord) "3");
-        T71 = fiCall(FiWord, l0->X41_apply, T71, T73);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "r = ");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCallSpecial10(l0->X16_coerce, T60);
-        T70 = fiCall(FiWord, l0->X15__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        T70 = fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T70 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X14_print);
-        T71 = fiCall(FiWord, l0->X9_string, (FiWord) "Calling Fortran...");
-        T70 = fiCall(FiWord, l0->X10__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        T70 = fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
-        	X13_newline);
-        fiCall(FiWord, l0->X12__LT__LT_, T70, T71);
-        T61 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
-        T70 = fiCall(FiWord, l0->X18_float, (FiWord) "1.5");
-        T71 = fiCall(FiWord, l0->X18_float, (FiWord) "2.5");
-        fiSFLO_FR_WORD(T61->X0_real, ((PFmt8) fiCall(FiWord, l0->
-        	X23_complex, T70, T71))->X0_real);
-        T70 = fiCall(FiWord, l0->X18_float, (FiWord) "1.5");
-        T71 = fiCall(FiWord, l0->X18_float, (FiWord) "2.5");
-        fiSFLO_FR_WORD(T61->X1_imag, ((PFmt8) fiCall(FiWord, l0->
-        	X23_complex, T70, T71))->X1_imag);
-        T62 = fiCall(FiWord, l0->X9_string, (FiWord) "hello");
-        T63 = fi0RecNew(struct Fmt9 , CENSUS_Rec);
-        T63->X0_int = (FiSInt) fiCall(FiWord, l0->X29_integer, (FiWord) "99");
-        T64 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
-        T70 = fiCall(FiWord, l0->X22_float, (FiWord) "101.1");
-        T64->X0_double = fiCallSpecial11(l0->X20_coerce, (FiWord) T70);
-        T65 = fiCall(FiWord, l0->X9_string, (FiWord) "world");
-        T66 = fi0RecNew(struct Fmt11 , CENSUS_Rec);
-        T70 = fiCall(FiWord, l0->X22_float, (FiWord) "5.5");
-        T71 = fiCall(FiWord, l0->X22_float, (FiWord) "6.5");
-        T66->X0_real = ((PFmt10) ((PFmt8) fiCall(FiWord, l0->
-        	X33_complex, T70, T71))->X0_real)->X0_double;
-        T70 = fiCall(FiWord, l0->X22_float, (FiWord) "5.5");
-        T71 = fiCall(FiWord, l0->X22_float, (FiWord) "6.5");
-        T66->X1_imag = ((PFmt10) ((PFmt8) fiCall(FiWord, l0->
-        	X33_complex, T70, T71))->X1_imag)->X0_double;
-        T70 = fiCall(FiWord, l0->X29_integer, (FiWord) "10");
-        T71 = fiCall(FiWord, l0->X29_integer, (FiWord) "1000");
-        T67 = fiCall(FiWord, l0->X37_new, T70, T71);
-        T68 = (FiWord) fiCall(FiPtr, l0->X44_convert, T67);
-        T69 = (FiWord) fiCall(FiPtr, l0->X47_convert, T1_h);
-        T70 = T62;
-        T74 = strlen((char *) T70);
-        fiARRNEW_Char(T71, FiWord, T74 + 1);
-        strncpy((char *) T71, (char *) T70, T74);
-        T73 = T65;
-        T75 = strlen((char *) T73);
-        fiARRNEW_Char(T76, FiWord, T75 + 1);
-        strncpy((char *) T76, (char *) T73, T75);
-        y_(T61, T71, (FiWord) T63, (FiWord) T64, T76, T66, T68, T69, T74, T75);
-        ((char *) T71)[T74] = (char ) 0;
-        ((char *) T76)[T75] = (char ) 0;
-        fiCall(FiSInt, l0->X46_convert, T67, T68);
-        fiCall(FiSInt, l0->X49_convert, T1_h, T69);
+L24:	T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "real a = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X25_real, T8_a);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "imag a = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X26_imag, T8_a);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "real a2 = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X25_real, T8_a);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "imag a2 = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X26_imag, T8_a);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X11__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X11__LT__LT_;
+        T82 = *T81;
+        T81 = &T82;
+        T83 = l0->X11__LT__LT_;
+        T84 = *T83;
+        T83 = &T84;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "b = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T83, T74, T76);
+        T74 = T71;
+        T75 = T7_b;
+        T71 = fiCall(FiWord, T81, T74, T75);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) " b2 = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = T7_b;
+        T71 = fiCall(FiWord, T77, T74, T75);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X27__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "c = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = T6_c;
+        T71 = fiCall(FiWord, T77, T74, T75);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X20__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "d = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCallSpecial8(l0->X22_coerce, T5_d);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X11__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "e = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = T4_e;
+        T71 = fiCall(FiWord, T77, T74, T75);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X20__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "real f = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X35_real, T3_f);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X20__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "imag f = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X36_imag, T3_f);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X27__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X27__LT__LT_;
+        T82 = *T81;
+        T81 = &T82;
+        T83 = l0->X11__LT__LT_;
+        T84 = *T83;
+        T83 = &T84;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "g(1) = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T83, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X37_apply, T2_g, T75);
+        T76 = T75;
+        T71 = fiCall(FiWord, T81, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) " g(10) = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X37_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = T2_g;
+        T76 = fiCall(FiWord, l0->X30_integer, (FiWord) "10");
+        T85 = T76;
+        T75 = fiCall(FiWord, T79, T75, T85);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X27__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X27__LT__LT_;
+        T82 = *T81;
+        T81 = &T82;
+        T83 = l0->X11__LT__LT_;
+        T84 = *T83;
+        T83 = &T84;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "g2(1) = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T83, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X37_apply, T2_g, T75);
+        T76 = T75;
+        T71 = fiCall(FiWord, T81, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) " g2(10) = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X37_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = T2_g;
+        T76 = fiCall(FiWord, l0->X30_integer, (FiWord) "10");
+        T85 = T76;
+        T75 = fiCall(FiWord, T79, T75, T85);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h[1,1] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X39_apply, T1_h, T75);
+        T76 = T75;
+        T85 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h[2,1] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X39_apply;
+        T82 = *T81;
+        T81 = &T82;
+        T75 = T1_h;
+        T76 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T85 = T76;
+        T75 = fiCall(FiWord, T81, T75, T85);
+        T76 = T75;
+        T85 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h[1,2] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X39_apply, T1_h, T75);
+        T76 = T75;
+        T85 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h[2,2] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X39_apply;
+        T82 = *T81;
+        T81 = &T82;
+        T75 = T1_h;
+        T76 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T85 = T76;
+        T75 = fiCall(FiWord, T81, T75, T85);
+        T76 = T75;
+        T85 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h[1,3] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X39_apply, T1_h, T75);
+        T76 = T75;
+        T85 = fiCall(FiWord, l0->X30_integer, (FiWord) "3");
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h[2,3] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X39_apply;
+        T82 = *T81;
+        T81 = &T82;
+        T75 = T1_h;
+        T76 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T85 = T76;
+        T75 = fiCall(FiWord, T81, T75, T85);
+        T76 = T75;
+        T85 = fiCall(FiWord, l0->X30_integer, (FiWord) "3");
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h2[1,1] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X39_apply, T1_h, T75);
+        T76 = T75;
+        T85 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h2[1,2] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X39_apply, T1_h, T75);
+        T76 = T75;
+        T85 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X13__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X16__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X11__LT__LT_;
+        T82 = *T81;
+        T81 = &T82;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h2[2,3] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T81, T74, T76);
+        T74 = T71;
+        T81 = l0->X42_apply;
+        T82 = *T81;
+        T81 = &T82;
+        T83 = l0->X39_apply;
+        T84 = *T83;
+        T83 = &T84;
+        T75 = T1_h;
+        T76 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T85 = T76;
+        T75 = fiCall(FiWord, T83, T75, T85);
+        T76 = T75;
+        T85 = fiCall(FiWord, l0->X30_integer, (FiWord) "3");
+        T86 = T85;
+        T75 = fiCall(FiWord, T81, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X13__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "Calling Fortran...");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        gcRootL55 = T55 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
+        fiSFLO_FR_WORD(T55->X0_real, ((PFmt8) T8_a)->X0_real);
+        fiSFLO_FR_WORD(T55->X1_imag, ((PFmt8) T8_a)->X1_imag);
+        gcRootL56 = T56 = fi0RecNew(struct Fmt9 , CENSUS_Rec);
+        T56->X0_int = (FiSInt) T6_c;
+        gcRootL57 = T57 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
+        T57->X0_double = T5_d;
+        gcRootL58 = T58 = fi0RecNew(struct Fmt11 , CENSUS_Rec);
+        T58->X0_real = ((PFmt10) ((PFmt8) T3_f)->X0_real)->X0_double;
+        T58->X1_imag = ((PFmt10) ((PFmt8) T3_f)->X1_imag)->X0_double;
+        T59 = (FiWord) fiCall(FiPtr, l0->X45_convert, T2_g);
+        T60 = (FiWord) fiCall(FiPtr, l0->X49_convert, T1_h);
+        T71 = T7_b;
+        T87 = strlen((char *) T71);
+        fiARRNEW_Char(T74, FiWord, T87 + 1);
+        strncpy((char *) T74, (char *) T71, T87);
+        T75 = T4_e;
+        T88 = strlen((char *) T75);
+        fiARRNEW_Char(T76, FiWord, T88 + 1);
+        strncpy((char *) T76, (char *) T75, T88);
+        T61 = x_((FiWord) T55, (FiWord) T74, (FiWord) (FiWord) T56, (
+        	FiWord) (FiWord) T57, (FiWord) T76, (FiWord) T58, (FiWord) 
+        	T59, (FiWord) T60, T87, T88);
+        ((char *) T74)[T87] = (char ) 0;
+        ((char *) T76)[T88] = (char ) 0;
+        fiCall(FiSInt, l0->X48_convert, T2_g, T59);
+        fiCall(FiSInt, l0->X51_convert, T1_h, T60);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "real a = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X25_real, T8_a);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "imag a = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X26_imag, T8_a);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "real a2 = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X25_real, T8_a);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "imag a2 = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X26_imag, T8_a);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X11__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X11__LT__LT_;
+        T82 = *T81;
+        T81 = &T82;
+        T83 = l0->X11__LT__LT_;
+        T84 = *T83;
+        T83 = &T84;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "b = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T83, T74, T76);
+        T74 = T71;
+        T75 = T7_b;
+        T71 = fiCall(FiWord, T81, T74, T75);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) " b2 = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = T7_b;
+        T71 = fiCall(FiWord, T77, T74, T75);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X27__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "c = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = T6_c;
+        T71 = fiCall(FiWord, T77, T74, T75);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X20__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "d = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCallSpecial9(l0->X22_coerce, T5_d);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X11__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "e = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = T4_e;
+        T71 = fiCall(FiWord, T77, T74, T75);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X20__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "real f = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X35_real, T3_f);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X20__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "imag f = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X36_imag, T3_f);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X27__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X27__LT__LT_;
+        T82 = *T81;
+        T81 = &T82;
+        T83 = l0->X11__LT__LT_;
+        T84 = *T83;
+        T83 = &T84;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "g(1) = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T83, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X37_apply, T2_g, T75);
+        T76 = T75;
+        T71 = fiCall(FiWord, T81, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) " g(10) = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X37_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = T2_g;
+        T76 = fiCall(FiWord, l0->X30_integer, (FiWord) "10");
+        T85 = T76;
+        T75 = fiCall(FiWord, T79, T75, T85);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X27__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X27__LT__LT_;
+        T82 = *T81;
+        T81 = &T82;
+        T83 = l0->X11__LT__LT_;
+        T84 = *T83;
+        T83 = &T84;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "g2(1) = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T83, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X37_apply, T2_g, T75);
+        T76 = T75;
+        T71 = fiCall(FiWord, T81, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) " g2(10) = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X37_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = T2_g;
+        T76 = fiCall(FiWord, l0->X30_integer, (FiWord) "10");
+        T85 = T76;
+        T75 = fiCall(FiWord, T79, T75, T85);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h[1,1] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X39_apply, T1_h, T75);
+        T76 = T75;
+        T85 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h[2,1] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X39_apply;
+        T82 = *T81;
+        T81 = &T82;
+        T75 = T1_h;
+        T76 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T85 = T76;
+        T75 = fiCall(FiWord, T81, T75, T85);
+        T76 = T75;
+        T85 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h[1,2] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X39_apply, T1_h, T75);
+        T76 = T75;
+        T85 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h[2,2] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X39_apply;
+        T82 = *T81;
+        T81 = &T82;
+        T75 = T1_h;
+        T76 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T85 = T76;
+        T75 = fiCall(FiWord, T81, T75, T85);
+        T76 = T75;
+        T85 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h[1,3] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X39_apply, T1_h, T75);
+        T76 = T75;
+        T85 = fiCall(FiWord, l0->X30_integer, (FiWord) "3");
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h[2,3] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X39_apply;
+        T82 = *T81;
+        T81 = &T82;
+        T75 = T1_h;
+        T76 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T85 = T76;
+        T75 = fiCall(FiWord, T81, T75, T85);
+        T76 = T75;
+        T85 = fiCall(FiWord, l0->X30_integer, (FiWord) "3");
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h2[1,1] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X39_apply, T1_h, T75);
+        T76 = T75;
+        T85 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h2[1,2] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X29_1);
+        T75 = fiCall(FiWord, l0->X39_apply, T1_h, T75);
+        T76 = T75;
+        T85 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X16__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "h2[2,3] = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T79 = l0->X42_apply;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X39_apply;
+        T82 = *T81;
+        T81 = &T82;
+        T75 = T1_h;
+        T76 = fiCall(FiWord, l0->X30_integer, (FiWord) "2");
+        T85 = T76;
+        T75 = fiCall(FiWord, T81, T75, T85);
+        T76 = T75;
+        T85 = fiCall(FiWord, l0->X30_integer, (FiWord) "3");
+        T86 = T85;
+        T75 = fiCall(FiWord, T79, T76, T86);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X13__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X16__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T81 = l0->X11__LT__LT_;
+        T82 = *T81;
+        T81 = &T82;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "r = ");
+        T76 = T75;
+        T71 = fiCall(FiWord, T81, T74, T76);
+        T74 = T71;
+        T75 = fiCallSpecial10(l0->X17_coerce, T61);
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        T72 = l0->X13__LT__LT_;
+        T73 = *T72;
+        T72 = &T73;
+        T77 = l0->X13__LT__LT_;
+        T78 = *T77;
+        T77 = &T78;
+        T79 = l0->X11__LT__LT_;
+        T80 = *T79;
+        T79 = &T80;
+        T71 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X15_print);
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X10_string, (FiWord) "Calling Fortran...");
+        T76 = T75;
+        T71 = fiCall(FiWord, T79, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        T71 = fiCall(FiWord, T77, T74, T76);
+        T74 = T71;
+        T75 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->
+        	X14_newline);
+        T76 = T75;
+        fiCall(FiWord, T72, T74, T76);
+        gcRootL62 = T62 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
+        T72 = l0->X24_complex;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X19_float, (FiWord) "1.5");
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X19_float, (FiWord) "2.5");
+        T76 = T75;
+        fiSFLO_FR_WORD(T62->X0_real, ((PFmt8) fiCall(FiWord, T72, T74, 
+        	T76))->X0_real);
+        T72 = l0->X24_complex;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X19_float, (FiWord) "1.5");
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X19_float, (FiWord) "2.5");
+        T76 = T75;
+        fiSFLO_FR_WORD(T62->X1_imag, ((PFmt8) fiCall(FiWord, T72, T74, 
+        	T76))->X1_imag);
+        T63 = fiCall(FiWord, l0->X10_string, (FiWord) "hello");
+        gcRootL64 = T64 = fi0RecNew(struct Fmt9 , CENSUS_Rec);
+        T64->X0_int = (FiSInt) fiCall(FiWord, l0->X30_integer, (FiWord) "99");
+        gcRootL65 = T65 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
+        T72 = l0->X21_coerce;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X23_float, (FiWord) "101.1");
+        T74 = T71;
+        T65->X0_double = fiCallSpecial11(T72, (FiWord) T74);
+        T66 = fiCall(FiWord, l0->X10_string, (FiWord) "world");
+        gcRootL67 = T67 = fi0RecNew(struct Fmt11 , CENSUS_Rec);
+        T72 = l0->X34_complex;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X23_float, (FiWord) "5.5");
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X23_float, (FiWord) "6.5");
+        T76 = T75;
+        T67->X0_real = ((PFmt10) ((PFmt8) fiCall(FiWord, T72, T74, 
+        	T76))->X0_real)->X0_double;
+        T72 = l0->X34_complex;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X23_float, (FiWord) "5.5");
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X23_float, (FiWord) "6.5");
+        T76 = T75;
+        T67->X1_imag = ((PFmt10) ((PFmt8) fiCall(FiWord, T72, T74, 
+        	T76))->X1_imag)->X0_double;
+        T72 = l0->X38_new;
+        T73 = *T72;
+        T72 = &T73;
+        T71 = fiCall(FiWord, l0->X30_integer, (FiWord) "10");
+        T74 = T71;
+        T75 = fiCall(FiWord, l0->X30_integer, (FiWord) "1000");
+        T76 = T75;
+        T68 = fiCall(FiWord, T72, T74, T76);
+        T69 = (FiWord) fiCall(FiPtr, l0->X45_convert, T68);
+        T70 = (FiWord) fiCall(FiPtr, l0->X49_convert, T1_h);
+        T71 = T63;
+        T87 = strlen((char *) T71);
+        fiARRNEW_Char(T74, FiWord, T87 + 1);
+        strncpy((char *) T74, (char *) T71, T87);
+        T75 = T66;
+        T88 = strlen((char *) T75);
+        fiARRNEW_Char(T76, FiWord, T88 + 1);
+        strncpy((char *) T76, (char *) T75, T88);
+        y_((FiWord) T62, (FiWord) T74, (FiWord) (FiWord) T64, (FiWord) (
+        	FiWord) T65, (FiWord) T76, (FiWord) T67, (FiWord) T69, (
+        	FiWord) T70, T87, T88);
+        ((char *) T74)[T87] = (char ) 0;
+        ((char *) T76)[T88] = (char ) 0;
+        fiCall(FiSInt, l0->X48_convert, T68, T69);
+        fiCall(FiSInt, l0->X51_convert, T1_h, T70);{
+        (void ) gcRootL3;
+        (void ) gcRootL8;
+        (void ) gcRootL55;
+        (void ) gcRootL56;
+        (void ) gcRootL57;
+        (void ) gcRootL58;
+        (void ) gcRootL62;
+        (void ) gcRootL64;
+        (void ) gcRootL65;
+        (void ) gcRootL67;
         return ;
-L58:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T53 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+}
+L58:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T54 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L59;
-L56:	T70 = fiCall(FiWord, l0->X3_Array, l0->X1_SingleInteger);
-        T52 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L56:	T71 = fiCall(FiWord, l0->X4_Array, l0->X2_SingleInteger);
+        T53 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L57;
-L54:	T70 = fiCall(FiWord, l0->X7_Complex, l0->X6_DoubleFloat);
-        T51 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L54:	T71 = fiCall(FiWord, l0->X8_Complex, l0->X7_DoubleFloat);
+        T52 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L55;
-L52:	T70 = fiCall(FiWord, l0->X7_Complex, l0->X6_DoubleFloat);
-        T50 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L52:	T71 = fiCall(FiWord, l0->X8_Complex, l0->X7_DoubleFloat);
+        T51 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L53;
-L50:	T70 = fiCall(FiWord, l0->X7_Complex, l0->X5_SingleFloat);
-        T49 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L50:	T71 = fiCall(FiWord, l0->X8_Complex, l0->X6_SingleFloat);
+        T50 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L51;
-L48:	T70 = fiCall(FiWord, l0->X7_Complex, l0->X5_SingleFloat);
-        T47 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L48:	T71 = fiCall(FiWord, l0->X8_Complex, l0->X6_SingleFloat);
+        T48 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L49;
-L46:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T45 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L46:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T46 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L47;
-L44:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T44 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L44:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T45 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L45;
-L42:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T43 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L42:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T44 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L43;
-L40:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T70 = fiCall(FiWord, l0->X3_Array, T70);
-        T42 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L40:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T71 = fiCall(FiWord, l0->X4_Array, T71);
+        T43 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L41;
-L35:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T37 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L35:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T38 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L36;
-L33:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T36 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L33:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T37 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L34;
-L31:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T70 = fiCall(FiWord, l0->X3_Array, T70);
-        T35 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L31:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T71 = fiCall(FiWord, l0->X4_Array, T71);
+        T36 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L32;
-L29:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T34 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L29:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T35 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L30;
-L27:	T70 = fiCall(FiWord, l0->X57_ClosedSegment, l0->X1_SingleInteger);
-        T33 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L27:	T71 = fiCall(FiWord, l0->X59_ClosedSegment, l0->X2_SingleInteger);
+        T34 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L28;
-L25:	T70 = fiCall(FiWord, l0->X57_ClosedSegment, l0->X1_SingleInteger);
-        T32 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L25:	T71 = fiCall(FiWord, l0->X59_ClosedSegment, l0->X2_SingleInteger);
+        T33 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L26;
-L20:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T25 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L20:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T26 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L21;
-L18:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T70 = fiCall(FiWord, l0->X3_Array, T70);
-        T24 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L18:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T71 = fiCall(FiWord, l0->X4_Array, T71);
+        T25 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L19;
-L16:	T70 = fiCall(FiWord, l0->X3_Array, l0->X1_SingleInteger);
-        T23 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L16:	T71 = fiCall(FiWord, l0->X4_Array, l0->X2_SingleInteger);
+        T24 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L17;
-L14:	T70 = fiCall(FiWord, l0->X7_Complex, l0->X6_DoubleFloat);
-        T22 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L14:	T71 = fiCall(FiWord, l0->X8_Complex, l0->X7_DoubleFloat);
+        T23 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L15;
-L12:	T70 = fiCall(FiWord, l0->X7_Complex, l0->X5_SingleFloat);
-        T19 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L12:	T71 = fiCall(FiWord, l0->X8_Complex, l0->X6_SingleFloat);
+        T20 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L13;
-L10:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T17 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L10:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T18 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L11;
-L8:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T70 = fiCall(FiWord, l0->X3_Array, T70);
-        T16 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L8:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T71 = fiCall(FiWord, l0->X4_Array, T71);
+        T17 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L9;
-L6:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T15 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L6:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T16 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L7;
-L4:	T70 = fiCall(FiWord, l0->X3_Array, l0->X5_SingleFloat);
-        T70 = fiCall(FiWord, l0->X3_Array, T70);
-        T14 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L4:	T71 = fiCall(FiWord, l0->X4_Array, l0->X6_SingleFloat);
+        T71 = fiCall(FiWord, l0->X4_Array, T71);
+        T15 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L5;
-L2:	T70 = fiCall(FiWord, l0->X3_Array, l0->X1_SingleInteger);
-        T12 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L2:	T71 = fiCall(FiWord, l0->X4_Array, l0->X2_SingleInteger);
+        T13 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L3;
-L0:	T70 = fiCall(FiWord, l0->X3_Array, l0->X1_SingleInteger);
-        T11 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T70);
+L0:	T71 = fiCall(FiWord, l0->X4_Array, l0->X2_SingleInteger);
+        T11 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T71);
         goto L1;
 }
 
@@ -1221,6 +2424,15 @@ CF1_xl(FiEnv e1, FiWord P0_x0, FiWord P1_x1, FiWord P2_x2, FiWord
         	P3_x3, FiWord P4_x4, FiWord P5_x5, FiWord P6_x6, FiWord 
         	P7_x7)
 {
+        volatile PFmt8 gcRootL0 = 0L;
+        volatile PFmt10 gcRootL3 = 0L;
+        volatile PFmt10 gcRootL4 = 0L;
+        volatile PFmt8 gcRootL5 = 0L;
+        volatile FiWord gcRootP0 = P0_x0;
+        volatile FiWord gcRootP2 = P2_x2;
+        volatile FiWord gcRootP3 = P3_x3;
+        volatile FiWord gcRootP5 = P5_x5;
+        
         FiSFlo T6;
         PFmt8 T0, T5;
         PFmt10 T3, T4;
@@ -1229,22 +2441,32 @@ CF1_xl(FiEnv e1, FiWord P0_x0, FiWord P1_x1, FiWord P2_x2, FiWord
         FiEnv e0;
         PFmt14 l1;
         l1 = (PFmt14) fiEnvLevel(e1);
-        T0 = fi0RecNew(struct Fmt8 , CENSUS_Rec);
+        gcRootL0 = T0 = fi0RecNew(struct Fmt8 , CENSUS_Rec);
         fiWORD_FR_SFLO(T0->X0_real, ((PFmt7) P0_x0)->X0_real);
         fiWORD_FR_SFLO(T0->X1_imag, ((PFmt7) P0_x0)->X1_imag);
         T1 = (FiWord) ((PFmt9) P2_x2)->X0_int;
         T2 = ((PFmt10) P3_x3)->X0_double;
-        T3 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
+        gcRootL3 = T3 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
         T3->X0_double = ((PFmt11) P5_x5)->X0_real;
-        T4 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
+        gcRootL4 = T4 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
         T4->X0_double = ((PFmt11) P5_x5)->X1_imag;
-        T5 = fi0RecNew(struct Fmt8 , CENSUS_Rec);
+        gcRootL5 = T5 = fi0RecNew(struct Fmt8 , CENSUS_Rec);
         T5->X0_real = (FiWord) T3;
         T5->X1_imag = (FiWord) T4;
         T6 = fiCallSpecial1(l1->X0_xl, (FiWord) T0, (FiWord) P1_x1, (
         	FiWord) T1, T2, (FiWord) P4_x4, (FiWord) T5, (FiWord) P6_x6, (
-        	FiWord) P7_x7);
-        return T6;
+        	FiWord) P7_x7);{
+        FiSFlo gcRootResult = T6;
+        (void ) gcRootL0;
+        (void ) gcRootL3;
+        (void ) gcRootL4;
+        (void ) gcRootL5;
+        (void ) gcRootP0;
+        (void ) gcRootP2;
+        (void ) gcRootP3;
+        (void ) gcRootP5;
+        return gcRootResult;
+}
 }
 
 static struct _FiProg  tmp1_xl = {
@@ -1259,6 +2481,13 @@ static FiSFlo
 CF2_xl(FiEnv e1, FiWord P0_a, FiWord P1_b, FiWord P2_c, FiDFlo P3_d, 
         	FiWord P4_e, FiWord P5_f, FiWord P6_g, FiWord P7_h)
 {
+        volatile PFmt7 gcRootL0 = 0L;
+        volatile PFmt9 gcRootL1 = 0L;
+        volatile PFmt10 gcRootL2 = 0L;
+        volatile PFmt11 gcRootL3 = 0L;
+        volatile FiWord gcRootP0 = P0_a;
+        volatile FiWord gcRootP5 = P5_f;
+        
         FiWord T4, T5, T7, T9, T10, T12;
         FiSInt T8, T11;
         FiSFlo T6;
@@ -1268,18 +2497,18 @@ CF2_xl(FiEnv e1, FiWord P0_a, FiWord P1_b, FiWord P2_c, FiDFlo P3_d,
         PFmt7 T0;
         PFmt14 l1;
         l1 = (PFmt14) fiEnvLevel(e1);
-        T0 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
+        gcRootL0 = T0 = fi0RecNew(struct Fmt7 , CENSUS_Rec);
         fiSFLO_FR_WORD(T0->X0_real, ((PFmt8) P0_a)->X0_real);
         fiSFLO_FR_WORD(T0->X1_imag, ((PFmt8) P0_a)->X1_imag);
-        T1 = fi0RecNew(struct Fmt9 , CENSUS_Rec);
+        gcRootL1 = T1 = fi0RecNew(struct Fmt9 , CENSUS_Rec);
         T1->X0_int = (FiSInt) P2_c;
-        T2 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
+        gcRootL2 = T2 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
         T2->X0_double = P3_d;
-        T3 = fi0RecNew(struct Fmt11 , CENSUS_Rec);
+        gcRootL3 = T3 = fi0RecNew(struct Fmt11 , CENSUS_Rec);
         T3->X0_real = ((PFmt10) ((PFmt8) P5_f)->X0_real)->X0_double;
         T3->X1_imag = ((PFmt10) ((PFmt8) P5_f)->X1_imag)->X0_double;
-        T4 = (FiWord) fiCall(FiPtr, l1->X44_convert, P6_g);
-        T5 = (FiWord) fiCall(FiPtr, l1->X47_convert, P7_h);
+        T4 = (FiWord) fiCall(FiPtr, l1->X45_convert, P6_g);
+        T5 = (FiWord) fiCall(FiPtr, l1->X49_convert, P7_h);
         T7 = P1_b;
         T8 = strlen((char *) T7);
         fiARRNEW_Char(T9, FiWord, T8 + 1);
@@ -1288,12 +2517,22 @@ CF2_xl(FiEnv e1, FiWord P0_a, FiWord P1_b, FiWord P2_c, FiDFlo P3_d,
         T11 = strlen((char *) T10);
         fiARRNEW_Char(T12, FiWord, T11 + 1);
         strncpy((char *) T12, (char *) T10, T11);
-        T6 = x_(T0, T9, (FiWord) T1, (FiWord) T2, T12, T3, T4, T5, T8, T11);
+        T6 = x_((FiWord) T0, (FiWord) T9, (FiWord) (FiWord) T1, (FiWord) (
+        	FiWord) T2, (FiWord) T12, (FiWord) T3, (FiWord) T4, (FiWord) 
+        	T5, T8, T11);
         ((char *) T9)[T8] = (char ) 0;
         ((char *) T12)[T11] = (char ) 0;
-        fiCall(FiSInt, l1->X46_convert, P6_g, T4);
-        fiCall(FiSInt, l1->X49_convert, P7_h, T5);
-        return T6;
+        fiCall(FiSInt, l1->X48_convert, P6_g, T4);
+        fiCall(FiSInt, l1->X51_convert, P7_h, T5);{
+        FiSFlo gcRootResult = T6;
+        (void ) gcRootL0;
+        (void ) gcRootL1;
+        (void ) gcRootL2;
+        (void ) gcRootL3;
+        (void ) gcRootP0;
+        (void ) gcRootP5;
+        return gcRootResult;
+}
 }
 
 static struct _FiProg  tmp2_xl = {
@@ -1636,8 +2875,8 @@ CF16_string_MINUS_init(FiEnv e1, FiSInt P0_idx)
 {
         PFmt14 l1;
         l1 = (PFmt14) fiEnvLevel(e1);
-        if (l1->X61) goto L0;
-        l1->X61 = 1L;
+        if (l1->X63) goto L0;
+        l1->X63 = 1L;
         fiCall0(void, (*pG_OGNYK_string));
 L0:	return (FiWord) (*pG_OI71W_string__String__90554);
 }
@@ -1651,56 +2890,18 @@ static struct _FiProg  tmp16_string_MINUS_init = {
 
 
 static FiWord
-CF17_char_MINUS_init(FiEnv e1, FiSInt P0_idx)
-{
-        PFmt14 l1;
-        l1 = (PFmt14) fiEnvLevel(e1);
-        if (l1->X62) goto L0;
-        l1->X62 = 1L;
-        fiCall0(void, (*pG_AKTR8_char));
-L0:	return (FiWord) (*pG_PRTGD_char__Character__7004);
-}
-
-static struct _FiProg  tmp17_char_MINUS_init = {
-        (FiFun) CF17_char_MINUS_init,
-        0L,
-        0L,
-        0L
-};
-
-
-static FiWord
-CF18_textwrit_MINUS_init(FiEnv e1, FiSInt P0_idx)
-{
-        PFmt14 l1;
-        l1 = (PFmt14) fiEnvLevel(e1);
-        if (l1->X63) goto L0;
-        l1->X63 = 1L;
-        fiCall0(void, (*pG_EC2QI_textwrit));
-L0:	return (FiWord) (*pG_Z4122_textwrit__TextWriter);
-}
-
-static struct _FiProg  tmp18_textwrit_MINUS_init = {
-        (FiFun) CF18_textwrit_MINUS_init,
-        0L,
-        0L,
-        0L
-};
-
-
-static FiWord
-CF19_dfloat_MINUS_init(FiEnv e1, FiSInt P0_idx)
+CF17_machine_MINUS_init(FiEnv e1, FiSInt P0_idx)
 {
         PFmt14 l1;
         l1 = (PFmt14) fiEnvLevel(e1);
         if (l1->X64) goto L0;
         l1->X64 = 1L;
-        fiCall0(void, (*pG_DEGQL_dfloat));
-L0:	return (FiWord) (*pG_STDSR_dfloat__DoubleFloat__);
+        fiCall0(void, (*pG_JNB1W_machine));
+L0:	return (FiWord) (*pG_JEPOD_machine__Machine__241);
 }
 
-static struct _FiProg  tmp19_dfloat_MINUS_init = {
-        (FiFun) CF19_dfloat_MINUS_init,
+static struct _FiProg  tmp17_machine_MINUS_init = {
+        (FiFun) CF17_machine_MINUS_init,
         0L,
         0L,
         0L
@@ -1708,18 +2909,18 @@ static struct _FiProg  tmp19_dfloat_MINUS_init = {
 
 
 static FiWord
-CF20_array_MINUS_init(FiEnv e1, FiSInt P0_idx)
+CF18_char_MINUS_init(FiEnv e1, FiSInt P0_idx)
 {
         PFmt14 l1;
         l1 = (PFmt14) fiEnvLevel(e1);
         if (l1->X65) goto L0;
         l1->X65 = 1L;
-        fiCall0(void, (*pG_AL27T_array));
-L0:	return (FiWord) (*pG_H33WF_array__Array__0679756);
+        fiCall0(void, (*pG_AKTR8_char));
+L0:	return (FiWord) (*pG_PRTGD_char__Character__7004);
 }
 
-static struct _FiProg  tmp20_array_MINUS_init = {
-        (FiFun) CF20_array_MINUS_init,
+static struct _FiProg  tmp18_char_MINUS_init = {
+        (FiFun) CF18_char_MINUS_init,
         0L,
         0L,
         0L
@@ -1727,20 +2928,77 @@ static struct _FiProg  tmp20_array_MINUS_init = {
 
 
 static FiWord
-CF21_segment_MINUS_init(FiEnv e1, FiSInt P0_idx)
+CF19_textwrit_MINUS_init(FiEnv e1, FiSInt P0_idx)
 {
         PFmt14 l1;
         l1 = (PFmt14) fiEnvLevel(e1);
         if (l1->X66) goto L0;
         l1->X66 = 1L;
+        fiCall0(void, (*pG_EC2QI_textwrit));
+L0:	return (FiWord) (*pG_Z4122_textwrit__TextWriter);
+}
+
+static struct _FiProg  tmp19_textwrit_MINUS_init = {
+        (FiFun) CF19_textwrit_MINUS_init,
+        0L,
+        0L,
+        0L
+};
+
+
+static FiWord
+CF20_dfloat_MINUS_init(FiEnv e1, FiSInt P0_idx)
+{
+        PFmt14 l1;
+        l1 = (PFmt14) fiEnvLevel(e1);
+        if (l1->X67) goto L0;
+        l1->X67 = 1L;
+        fiCall0(void, (*pG_DEGQL_dfloat));
+L0:	return (FiWord) (*pG_STDSR_dfloat__DoubleFloat__);
+}
+
+static struct _FiProg  tmp20_dfloat_MINUS_init = {
+        (FiFun) CF20_dfloat_MINUS_init,
+        0L,
+        0L,
+        0L
+};
+
+
+static FiWord
+CF21_array_MINUS_init(FiEnv e1, FiSInt P0_idx)
+{
+        PFmt14 l1;
+        l1 = (PFmt14) fiEnvLevel(e1);
+        if (l1->X68) goto L0;
+        l1->X68 = 1L;
+        fiCall0(void, (*pG_AL27T_array));
+L0:	return (FiWord) (*pG_H33WF_array__Array__0679756);
+}
+
+static struct _FiProg  tmp21_array_MINUS_init = {
+        (FiFun) CF21_array_MINUS_init,
+        0L,
+        0L,
+        0L
+};
+
+
+static FiWord
+CF22_segment_MINUS_init(FiEnv e1, FiSInt P0_idx)
+{
+        PFmt14 l1;
+        l1 = (PFmt14) fiEnvLevel(e1);
+        if (l1->X69) goto L0;
+        l1->X69 = 1L;
         fiCall0(void, (*pG_WVJG4_segment));
 L0:	if (P0_idx != 1L) goto L1;
         return (FiWord) (*pG_MN6X6_segment__ClosedSegmen);
 L1:	return (FiWord) (*pG_NYJZQ_segment__Segment__234);
 }
 
-static struct _FiProg  tmp21_segment_MINUS_init = {
-        (FiFun) CF21_segment_MINUS_init,
+static struct _FiProg  tmp22_segment_MINUS_init = {
+        (FiFun) CF22_segment_MINUS_init,
         0L,
         0L,
         0L
@@ -1748,18 +3006,18 @@ static struct _FiProg  tmp21_segment_MINUS_init = {
 
 
 static FiWord
-CF22_sinteger_MINUS_init(FiEnv e1, FiSInt P0_idx)
+CF23_sinteger_MINUS_init(FiEnv e1, FiSInt P0_idx)
 {
         PFmt14 l1;
         l1 = (PFmt14) fiEnvLevel(e1);
-        if (l1->X67) goto L0;
-        l1->X67 = 1L;
+        if (l1->X70) goto L0;
+        l1->X70 = 1L;
         fiCall0(void, (*pG_HAQ5R_sinteger));
 L0:	return (FiWord) (*pG_D0MRQ_sinteger__SingleInteg);
 }
 
-static struct _FiProg  tmp22_sinteger_MINUS_init = {
-        (FiFun) CF22_sinteger_MINUS_init,
+static struct _FiProg  tmp23_sinteger_MINUS_init = {
+        (FiFun) CF23_sinteger_MINUS_init,
         0L,
         0L,
         0L
@@ -1767,18 +3025,18 @@ static struct _FiProg  tmp22_sinteger_MINUS_init = {
 
 
 static FiWord
-CF23_complex_MINUS_init(FiEnv e1, FiSInt P0_idx)
+CF24_complex_MINUS_init(FiEnv e1, FiSInt P0_idx)
 {
         PFmt14 l1;
         l1 = (PFmt14) fiEnvLevel(e1);
-        if (l1->X68) goto L0;
-        l1->X68 = 1L;
+        if (l1->X71) goto L0;
+        l1->X71 = 1L;
         fiCall0(void, (*pG_I0RMM_complex));
 L0:	return (FiWord) (*pG_LM9I3_complex__Complex__500);
 }
 
-static struct _FiProg  tmp23_complex_MINUS_init = {
-        (FiFun) CF23_complex_MINUS_init,
+static struct _FiProg  tmp24_complex_MINUS_init = {
+        (FiFun) CF24_complex_MINUS_init,
         0L,
         0L,
         0L
@@ -1786,18 +3044,18 @@ static struct _FiProg  tmp23_complex_MINUS_init = {
 
 
 static FiWord
-CF24_sfloat_MINUS_init(FiEnv e1, FiSInt P0_idx)
+CF25_sfloat_MINUS_init(FiEnv e1, FiSInt P0_idx)
 {
         PFmt14 l1;
         l1 = (PFmt14) fiEnvLevel(e1);
-        if (l1->X69) goto L0;
-        l1->X69 = 1L;
+        if (l1->X72) goto L0;
+        l1->X72 = 1L;
         fiCall0(void, (*pG_T13QO_sfloat));
 L0:	return (FiWord) (*pG_MNALG_sfloat__SingleFloat__);
 }
 
-static struct _FiProg  tmp24_sfloat_MINUS_init = {
-        (FiFun) CF24_sfloat_MINUS_init,
+static struct _FiProg  tmp25_sfloat_MINUS_init = {
+        (FiFun) CF25_sfloat_MINUS_init,
         0L,
         0L,
         0L
@@ -1816,6 +3074,7 @@ INIT__0_forn5(void)
         extern int INIT__0_dfloat(void);
         extern int INIT__0_textwrit(void);
         extern int INIT__0_char(void);
+        extern int INIT__0_machine(void);
         extern int INIT__0_string(void);
         extern int INIT__0_runtime(void);
         static int initialized = 0;
@@ -1839,14 +3098,15 @@ INIT__0_forn5(void)
         C14_lazyFnGetter = &tmp14_lazyFnGetter;
         C15_lazyGetter = &tmp15_lazyGetter;
         C16_string_MINUS_init = &tmp16_string_MINUS_init;
-        C17_char_MINUS_init = &tmp17_char_MINUS_init;
-        C18_textwrit_MINUS_init = &tmp18_textwrit_MINUS_init;
-        C19_dfloat_MINUS_init = &tmp19_dfloat_MINUS_init;
-        C20_array_MINUS_init = &tmp20_array_MINUS_init;
-        C21_segment_MINUS_init = &tmp21_segment_MINUS_init;
-        C22_sinteger_MINUS_init = &tmp22_sinteger_MINUS_init;
-        C23_complex_MINUS_init = &tmp23_complex_MINUS_init;
-        C24_sfloat_MINUS_init = &tmp24_sfloat_MINUS_init;
+        C17_machine_MINUS_init = &tmp17_machine_MINUS_init;
+        C18_char_MINUS_init = &tmp18_char_MINUS_init;
+        C19_textwrit_MINUS_init = &tmp19_textwrit_MINUS_init;
+        C20_dfloat_MINUS_init = &tmp20_dfloat_MINUS_init;
+        C21_array_MINUS_init = &tmp21_array_MINUS_init;
+        C22_segment_MINUS_init = &tmp22_segment_MINUS_init;
+        C23_sinteger_MINUS_init = &tmp23_sinteger_MINUS_init;
+        C24_complex_MINUS_init = &tmp24_complex_MINUS_init;
+        C25_sfloat_MINUS_init = &tmp25_sfloat_MINUS_init;
         C0_forn5 = &tmp0_forn5;
         fiExportGlobal("G_336E2_forn5", G_336E2_forn5);
         fiExportGlobal("G_UO1BQ_xl", G_UO1BQ_xl);
@@ -1855,6 +3115,8 @@ INIT__0_forn5(void)
         fiImportGlobal("G_D0MRQ_sinteger__SingleIntege", 
         	pG_D0MRQ_sinteger__SingleInteg);
         fiImportGlobal("G_KK8CX_rtLazyDomFrInit", pG_KK8CX_rtLazyDomFrInit);
+        fiImportGlobal("G_QMH1R_domainWithLayout_BANG_", 
+        	pG_QMH1R_domainWithLayout);
         fiImportGlobal("G_H33WF_array__Array__06797563", 
         	pG_H33WF_array__Array__0679756);
         fiImportGlobal("G_RSHLY_rtDelayedInit_BANG_", 
@@ -1862,6 +3124,10 @@ INIT__0_forn5(void)
         fiImportGlobal("G_ZZZKG_stdGetWordRetWord0", 
         	pG_ZZZKG_stdGetWordRetWord0);
         fiImportGlobal("G_LD0B5_domainHash_BANG_", pG_LD0B5_domainHash_BANG_);
+        fiImportGlobal("G_JEPOD_machine__Machine__2411", 
+        	pG_JEPOD_machine__Machine__241);
+        fiImportGlobal("G_1X2RM_domainGetExport_BANG_", 
+        	pG_1X2RM_domainGetExport_BANG_);
         fiImportGlobal("G_QRAZA_rtDelayedGetExport", 
         	pG_QRAZA_rtDelayedGetExport);
         fiImportGlobal("G_MNALG_sfloat__SingleFloat__3", 
@@ -1888,6 +3154,7 @@ INIT__0_forn5(void)
         fiImportGlobal("G_PRTGD_char__Character__70042", 
         	pG_PRTGD_char__Character__7004);
         fiImportGlobal("G_OGNYK_string", pG_OGNYK_string);
+        fiImportGlobal("G_JNB1W_machine", pG_JNB1W_machine);
         fiImportGlobal("G_AKTR8_char", pG_AKTR8_char);
         fiImportGlobal("G_EC2QI_textwrit", pG_EC2QI_textwrit);
         fiImportGlobal("G_DEGQL_dfloat", pG_DEGQL_dfloat);
@@ -1906,6 +3173,7 @@ INIT__0_forn5(void)
                 fiFileInitializer("dfloat");
                 fiFileInitializer("textwrit");
                 fiFileInitializer("char");
+                fiFileInitializer("machine");
                 fiFileInitializer("string");
                 fiFileInitializer("runtime");
         }
@@ -1919,6 +3187,7 @@ INIT__0_forn5(void)
                 INIT__0_dfloat();
                 INIT__0_textwrit();
                 INIT__0_char();
+                INIT__0_machine();
                 INIT__0_string();
                 INIT__0_runtime();
         }

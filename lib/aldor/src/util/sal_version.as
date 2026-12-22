@@ -15,16 +15,10 @@ macro {
 	VER == "Aldor Library Version 1.1.0 - April 19, 2005";
 }
 
-#if ALDOC
-\thistype{AldorLibraryInformation}
-\History{Manuel Bronstein}{24/9/2001}{created}
-\Usage{import from \this}
-\Descr{\this~provides \libaldor{} version information.}
-\begin{exports}
-\category{\altype{VersionInformationType}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: AldorLibraryInformation: Manuel Bronstein; 24/9/2001; created.
+-- Historical documentation: VersionInformationType: Manuel Bronstein; 24/9/2001; created.
++++: Version and author information for libaldor.
 AldorLibraryInformation: VersionInformationType == add {
 	name:String		== "libaldor";
 	version:String		== VER;
@@ -35,54 +29,20 @@ AldorLibraryInformation: VersionInformationType == add {
 }
 
 
-#if ALDOC
-\thistype{VersionInformationType}
-\History{Manuel Bronstein}{24/9/2001}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of types providing version information.}
-\begin{exports}
-\alexp{credits}: & \altype{List} \altype{String} & various credits\\
-\alexp{major}: & \altype{MachineInteger} & major version number\\
-\alexp{minor}: & \altype{MachineInteger} & minor version number\\
-\alexp{name}: & \altype{String} & library name\\
-\alexp{patch}: & \altype{MachineInteger} & patch version number\\
-\alexp{version}: & \altype{String} & version information\\
-\end{exports}
-#endif
 
++++: Types providing version and author information.
 define VersionInformationType:Category == with {
+	+++: The lines crediting a library's authors.
 	credits: List String;
-#if ALDOC
-\alpage{credits}
-\alconstant{\altype{List} \altype{String}}
-\Retval{Returns a list of lines, crediting the various authors of a library.}
-#endif
+	+++: The major version number.
 	major: Z;
+	+++: The minor version number.
 	minor: Z;
+	+++: The patch level.
 	patch: Z;
-#if ALDOC
-\alpage{major,minor,patch}
-\altarget{major}
-\altarget{minor}
-\altarget{patch}
-\Usage{\name}
-\alconstant{\altype{MachineInteger}}
-\Retval{Returns the major and minor version of a library as well as
-its patchlevel.}
-#endif
+	+++: The library name.
 	name: String;
-#if ALDOC
-\alpage{name}
-\Usage{\name}
-\alconstant{\altype{String}}
-\Retval{Returns the name of the library.}
-#endif
+	+++: A string describing the current library version.
 	version: String;
-#if ALDOC
-\alpage{version}
-\Usage{\name}
-\alconstant{\altype{String}}
-\Retval{Returns a string describing the current version of a library.}
-#endif
 }
 

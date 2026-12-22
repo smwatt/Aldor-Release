@@ -11,6 +11,8 @@
 #include "algebra"
 
 
+-- Historical documentation: OrderedSymbol: Marc Moreno Maza; 08/07/01; created.
++++: OrderedSymbol implements symbols as a type of variables.
 OrderedSymbol: VariableType with { 
         orderedSymbol: String -> %;
           ++ `orderedSymbol(s)' converts `s' to an element
@@ -34,19 +36,3 @@ OrderedSymbol: VariableType with {
           rep(x) < rep(y)
        }
 }
-
-#if ALDOC
-\thistype{OrderedSymbol}
-\History{Marc Moreno Maza}{08/07/01}{created}
-\Usage{import from \this}
-\Descr{\this~implements symbols as a type of variables.}
-\begin{exports}
-\category{\astype{VariableType}} \\
-\alexp{orderedSymbol}: & \astype{String} $\to$ \% & Conversion to an element of the type. \\
-\end{exports}
-#endif
-
-
-
-
-

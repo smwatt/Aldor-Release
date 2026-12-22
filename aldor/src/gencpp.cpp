@@ -214,8 +214,11 @@ int InitBasicTypesArray(String file) {
   numberOfTypes--; /* there is always one extra loop, don't know why */
 
   /* 2nd: allocation of memory */
-  basicAldorTypes = (String *) malloc(numberOfTypes*sizeof(String));
-  basicCppTypes = (String *) malloc(numberOfTypes*sizeof(String));
+  static StoRootVector<String> aldorTypeStorage, cppTypeStorage;
+  aldorTypeStorage.assign(numberOfTypes, nullptr);
+  cppTypeStorage.assign(numberOfTypes, nullptr);
+  basicAldorTypes = aldorTypeStorage.data();
+  basicCppTypes = cppTypeStorage.data();
   bAT_size = numberOfTypes;
 
   /* 3rd: filling the arrays */
@@ -562,7 +565,7 @@ void BuildExtraClassId(Class *mother, Class *cl, int isTmpl) {
 
 void BuildClassId(Class *cl, int isTmpl) {
   if (!isTmpl)
-    cl->id.export_ = cl->id.typeAldor = cl->id.typeCpp = cl->id.basic;
+          cl->id.export_ = cl->id.typeAldor = cl->id.typeCpp = cl->id.basic;
   else {
     size_t i,j;
     String str;
@@ -1557,7 +1560,8 @@ MutString GenCppFunc_ParamsRetFnPtr(TForm tf, Class *cl, int isStatic, int abstr
   retType = tfMapRet(tf);
   if (!tfIsFuncPtr(retType)) {
     /* base case */
-    str_tmp = GenCppParams(tf,cl,BL_WithType,!BL_WithName,isStatic,abstract,export_);
+    str_tmp = GenCppParams(tf, cl, BL_WithType, !BL_WithName, isStatic,
+                           abstract, export_);
     if (!str_tmp) return NULL;
     result = InitStr();
     result = STRCAT(result,")"); result = STRCAT(result,str_tmp);
@@ -2247,7 +2251,8 @@ void GenExportClass(AbSyn ab, int isTmpl, FILE *as, FILE *cc) {
   for (; l; l = l->rest) {
 
     item = l->first;
-    if (strEqual((symeId(item)).string(),"%%")) continue;
+    if (strEqual((symeId(item)).string(), "%%"))
+            continue;
 
     /* --- ALDOR Export --- */
     toOutputAS = GenAldorFnSig(symeType(item),(symeId(item)).string(),
@@ -2443,7 +2448,8 @@ MutString GenCppBodyStaticPercentForMethods(Syme meth, Class *cl, int posPercent
   if (export_)
     str_tmp = GenCppParamsBody_VirtualForStatic(tf,cl,posPercent);
   else
-    str_tmp = GenCppParamsStaticPercent(tf,cl,!BL_WithType,BL_WithName,posPercent,export_);
+          str_tmp = GenCppParamsStaticPercent(tf, cl, !BL_WithType, BL_WithName,
+                                              posPercent, export_);
   if (!str_tmp) { strFree(result); return NULL; }
   result = STRCAT(result,str_tmp);
   strFree(str_tmp);
@@ -2531,7 +2537,10 @@ void GenMethodsForClass(Class *cl, FILE *cc) {
   for (; meths; meths = meths->rest) {
     meth = meths->first;
 
-    if (strEqual((symeId(meth)).string(),"%%")) { *result = '\0'; continue; }
+    if (strEqual((symeId(meth)).string(), "%%")) {
+            *result = '\0';
+            continue;
+    }
     if (HasDependentTypes(symeType(meth))) { *result = '\0'; continue; }
     if (ToSkip(symeType(meth))) { *result = '\0'; continue; }
     if (!tfIsMap(symeType(meth))) { *result = '\0'; continue; }
@@ -2579,7 +2588,7 @@ void GenMethodsForClass(Class *cl, FILE *cc) {
     }
 
     /* Function name */
-    str_tmp = createFnIdForCPP((symeId(meth)).string(),cl);
+    str_tmp = createFnIdForCPP((symeId(meth)).string(), cl);
     if (!str_tmp) { *result = '\0'; continue; }
     result = STRCAT(result," "); result = STRCAT(result,str_tmp);
     strFree(str_tmp);
@@ -3167,10 +3176,12 @@ MutString GenCppParams(TForm tf, Class *cl, int withType, int withName, int isSt
   /* First parameter is special */
   if (paramNb) {
     /* If the function is a method (i.e not static) then if we are in class the first parameter is not output */
-    if (!export_ && !isStatic) start++;
+    if (!export_ && !isStatic)
+            start++;
 
     /* If some parameters have been output before (for templates) then we need a comma */
-    if (cl && tmp && export_) result = STRCAT(result,",");
+    if (cl && tmp && export_)
+            result = STRCAT(result, ",");
   }
 
   if ((paramNb == 1) && (!start)) {
@@ -3191,7 +3202,7 @@ MutString GenCppParams(TForm tf, Class *cl, int withType, int withName, int isSt
 
   if (tfIsMultiReturn(tfMapRet(tf))) {
     if (paramNb) result = STRCAT(result,",");
-    str_tmp = GenCppMultiRet(tf,withType,withName,cnt,export_);
+    str_tmp = GenCppMultiRet(tf, withType, withName, cnt, export_);
     if (!str_tmp) { strFree(result); return NULL; }
     result = STRCAT(result,str_tmp);
     strFree(str_tmp);
@@ -4096,7 +4107,8 @@ MutString GiveTypeAldorExport(Class *cl, int tab) {
     /* output the remaining functions */
     for (; meths; meths = meths->rest) {
       meth = meths->first;
-      str_tmp = GenAldorFnSig(symeType(meth),(symeId(meth)).string(),extra,2,!BL_Exported,BL_UsePercent,!BL_UseTmplParms);
+      str_tmp = GenAldorFnSig(symeType(meth), (symeId(meth)).string(), extra, 2,
+                              !BL_Exported, BL_UsePercent, !BL_UseTmplParms);
       if (!str_tmp) continue;
       result = STRCAT(result,str_tmp);
       strFree(str_tmp);

@@ -4,47 +4,26 @@
 --
 -- Copyright (c) Manuel Bronstein 2000
 -- Copyright (c) INRIA 2000, Version 0.1.12
--- Logiciel Sum^it �INRIA 2000, dans sa version 0.1.12
+-- Logiciel Sum^it ©INRIA 2000, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"
 
-#if ALDOC
-\thistype{IndexedVariable}
-\History{Manuel Bronstein}{10/3/2000}{created}
-\Usage{import from \this~S\\ import from \this(S, x)}
-\Params{
-{\em S} & \astype{ExpressionType} & The type of the indices\\
-        & \astype{TotallyOrderedType} & \\
-{\em x} & \astype{Symbol} & The root variable (optional)\\
-}
-\Descr{\this~provides sorted symbols of the form $x_s$ where $s \in S$.}
-\begin{exports}
-\category{\astype{ExpressionType}}\\
-\category{\astype{TotallyOrderedType}}\\
-\asexp{index}: & \% $\to$ S & Index of a variable\\
-\asexp{variable}: & S $\to$ \% & Create an indexed variable\\
-\end{exports}
-#endif
 
+-- Historical documentation: IndexedVariable: Manuel Bronstein; 10/3/2000; created.
++++: IndexedVariable provides sorted symbols of the form $x_s$ where $s ∈ S$.
++++:
++++: $S$ denotes the type of the indices. $x$ denotes the root variable (optional).
 IndexedVariable(S:Join(ExpressionType, TotallyOrderedType), x:Symbol == new()):
 	Join(ExpressionType, TotallyOrderedType) with {
+		+++: Returns the index of $v$.
+		+++:
+		+++: $v$ denotes an indexed variable.
 		index: % -> S;
-#if ALDOC
-\aspage{index}
-\Usage{\name~v}
-\Signature{\%}{S}
-\Params{{\em v} & \% & An indexed variable\\ }
-\Retval{Returns the index of $v$.}
-#endif
+		+++: Returns the variable $x_s$.
+		+++:
+		+++: $s$ denotes an index.
 		variable: S -> %;
-#if ALDOC
-\aspage{variable}
-\Usage{\name~s}
-\Signature{S}{\%}
-\Params{{\em s} & S & An index\\ }
-\Retval{Returns the variable $x_s$.}
-#endif
 } == S add {
 	Rep == S;
 

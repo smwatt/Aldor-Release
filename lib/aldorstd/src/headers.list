@@ -1,0 +1,10 @@
+storage/storage.as
+storage/span-rep.as
+scalar/scalars.as
+arithmetic/integer-rep.as
+arithmetic/modular-body.as
+arithmetic/ntt-kernel.as
+arithmetic/crt-residues.as
+scalar/integer-ops.as
+scalar/flo-ops.as
+scalar/bits-ops.as

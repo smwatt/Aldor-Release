@@ -1,0 +1,28 @@
+; Mixed scalar and legacy wide tuple; legacy high-first Word ABI is preserved.
+(Unit
+ (DFmt
+  (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam))
+  (DDecl Consts (Decl Prog "smoke" -1 4))
+  (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+  (DDecl Multis (Decl Word "hi" -1 4) (Decl Word "lo" -1 4) (Decl Word "r" -1 4)))
+ (DDef
+  (Def (Const 0)
+   (Prog 0 4 NOp 0 8192 0 0 0
+    (DDecl Params)
+    (DDecl Locals (Decl Word "hi" -1 4) (Decl Word "lo" -1 4) (Decl Word "r" -1 4))
+    (DFluid) (DEnv 4)
+    (Seq
+     (Set (Glo 1) (Cast SInt (ScalarOp Int32_Add (Bits32 19 0 0 0) (Bits32 23 0 0 0))))
+     (Set (Values (Loc 0) (Loc 1) (Loc 2))
+      (MFmt 5 (BCall WordDivideDouble (Word 0) (Word 42) (Word 5))))
+     (If (BCall SIntEQ (Cast SInt (Loc 0)) (SInt 0)) 0)
+     (BCall Halt (SInt 121)) (Label 0)
+     (If (BCall SIntEQ (Cast SInt (Loc 1)) (SInt 8)) 1)
+     (BCall Halt (SInt 122)) (Label 1)
+     (If (BCall SIntEQ (Cast SInt (Loc 2)) (SInt 2)) 2)
+     (BCall Halt (SInt 123)) (Label 2)
+     (If (BCall SIntEQ (Glo 1) (SInt 42)) 3)
+     (BCall Halt (SInt 124)) (Label 3)
+     (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))
+  (Def (Glo 1) (SInt 0))))

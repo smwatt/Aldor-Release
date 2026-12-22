@@ -14,6 +14,7 @@
 
 #ifndef _GF_IMPS_H_
 #define _GF_IMPS_H_
+#include "gf_data.h"
 
 extern void     gen0IssueLazyFunctions  (void);
 extern void     gen0InitImport          (Syme);
@@ -21,13 +22,14 @@ extern Foam     gen0GetDomainLex        (TForm);
 extern void     gen0GetLazyImport       (void);
 extern Foam     gen0GetDomImport        (Syme, Foam);
 extern Foam     gen0LazyValue           (Foam, Syme);
+extern bool     gen0IsLazyImport        (Syme);
 extern Foam     gen0GetLazyBuiltin      (MutString, AInt, Length, Length);
 
 extern void     gen0InitGVectTable      (void);
 extern void     gen0IssueGVectFns       (void);
 extern void     gen0FiniGVectTable      (void);
 
-#define         gen0IsLazyConst(tf)     !(tfIsAnyMap(tf) || tfSatType(tf))
+#define         gen0IsLazyConst(tf)     (!(tfIsAnyMap(tf) || tfSatType(tf)) || gen0DataTypedMap(tf))
 
 typedef struct _GenSaveState {
         GenFoamState state;

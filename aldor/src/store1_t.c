@@ -29,6 +29,7 @@ void testStore1d(void) { }
 #else
 
 #include "axlgen.h"
+#include <stdint.h>
 
 static unsigned long stoTestRandState = 1;
 static long
@@ -50,12 +51,89 @@ extern void stoTest(int niterations, int flags);
 #define STOTEST_AUDIT   1
 #define STOTEST_GC      2
 
+static void
+stoRepeatedMixedVerify(void **live, ULong *sizes, UByte *tags, int count)
+{
+        int   i, j;
+        ULong k;
+        for (i = 0; i < count; ++i) if (live[i]) {
+                UByte *p = (UByte *)live[i];
+                uintptr_t a = (uintptr_t)p;
+                if (stoSize(p) < sizes[i] || a > UINTPTR_MAX - sizes[i]) {
+                        fputs("Repeated mixed storage: invalid extent\n", stderr);
+                        exit(EXIT_FAILURE);
+                }
+                for (k = 0; k < sizes[i]; ++k)
+                        if (p[k] != (UByte)(tags[i] ^ (k & 255))) {
+                                fputs("Repeated mixed storage: changed data\n", stderr);
+                                exit(EXIT_FAILURE);
+                        }
+                for (j = 0; j < i; ++j) if (live[j]) {
+                        uintptr_t b = (uintptr_t)live[j];
+                        if (a < b + sizes[j] && b < a + sizes[i]) {
+                                fputs("Repeated mixed storage: overlapping live allocations\n", stderr);
+                                exit(EXIT_FAILURE);
+                        }
+                }
+        }
+}
+
+static void
+stoRepeatedMixed(void)
+{
+        enum { count = 128 };
+        static const ULong requests[] = {0,    1,    31,   255,  256,   257,
+                                         1048, 2072, 4120, 8416, 32792, 65536};
+        void              *live[count] = {0};
+        ULong              sizes[count] = {0};
+        UByte              tags[count] = {0};
+        ULong              state = 1, k;
+        int                i, round;
+        stoRootRegion(live, live + count);
+        for (round = 0; round < 4096; ++round) {
+                void *old;
+                state = state * 1664525UL + 1013904223UL;
+                i = (int) ((state >> 8) % count);
+                old = live[i];
+                live[i] = 0;
+                if (old)
+                        stoFree(old);
+                sizes[i] = requests[(state >> 16) %
+                                    (sizeof(requests) / sizeof(*requests))];
+                tags[i] = (UByte) state;
+                live[i] = stoAlloc(STO_SCALAR_CODE, sizes[i]);
+                for (k = 0; k < sizes[i]; ++k)
+                        ((UByte *) live[i])[k] = (UByte) (tags[i] ^ (k & 255));
+                if (round % 97 == 0) {
+                        stoGc();
+                        stoRepeatedMixedVerify(live, sizes, tags, count);
+                        stoAudit();
+                }
+        }
+        /* Repeated equal requests create section tails before collection. */
+        for (round = 0; round < 4096; ++round)
+                (void) stoAlloc(STO_SCALAR_CODE, 4120);
+        stoAudit();
+        stoGc();
+        stoRepeatedMixedVerify(live, sizes, tags, count);
+        stoAudit();
+        for (i = 0; i < count; ++i)
+                if (live[i]) {
+                        void *old = live[i];
+                        live[i] = 0;
+                        stoFree(old);
+                }
+        stoRemoveRootRegion(live, live + count);
+        stoAudit();
+        puts("Repeated mixed storage: OK");
+}
 
 void
 testStore1a(void)
 {
         printf("Test working of alloc/free.\n");
         stoTest(N_ITER, STOTEST_AUDIT);
+        stoRepeatedMixed();
 }
 
 
@@ -88,11 +166,12 @@ testStore1d(void)
  *****************************************************************************/
 
 static StoErrorFun h0;
+static jmp_buf smallStoreCatch;
 
 local MostAlignedType *
 okStoHandler(int errnum)
 {
-        if (errnum == StoErr_OutOfMemory) return 0;
+        if (errnum == StoErr_OutOfMemory) longjmp(smallStoreCatch, 1);
         return h0(errnum);
 }
 
@@ -103,12 +182,15 @@ testIsSmallStore(void)
         CBool    b;
 
         h0 = stoSetHandler(okStoHandler);
-        p  = (void *) stoAlloc(int0, 1000000);
-        /* If we can get 1M, it's not small. */
-        if (p) stoFree(p);
+        /* This diagnostic probe deliberately recovers; ordinary allocations
+         * must not return NULL to constructors which immediately write them. */
+        if (setjmp(smallStoreCatch)) b = true;
+        else {
+                p = (void *) stoAlloc(int0, 1000000);
+                stoFree(p);
+                b = false;
+        }
         stoSetHandler(h0);
-
-        b = p ? false : true;
 
         return b;
 }
@@ -139,9 +221,18 @@ stoTestSay(String kind, long requested, long owned, int flags)
         (void) requested;
         (void) owned;
         printf("%s mark:", kind);
-        if (doaudit)            { printf(" audit"); stoAudit(); }
-        if (dogc)               { printf(" gc"); stoGc(); }
-        if (doaudit && dogc)    { printf(" audit"); stoAudit(); }
+        if (doaudit) {
+                printf(" audit");
+                stoAudit();
+        }
+        if (dogc) {
+                printf(" gc");
+                stoGc();
+        }
+        if (doaudit && dogc) {
+                printf(" audit");
+                stoAudit();
+        }
         printf("\n");
 }
 

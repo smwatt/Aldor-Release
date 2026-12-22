@@ -16,6 +16,25 @@ set -eu
 here=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 distro=$(cd -P -- "$here/../.." && pwd -P)
 
+# Development checkouts keep their private records. A committed public export
+# must omit them through the repository's explicit export-ignore policy.
+if [ -f "$distro/SOURCE-REVISION" ] &&
+    grep -Eq '^[0-9a-f]{40}$' "$distro/SOURCE-REVISION"
+then
+    for p in \
+        lib/aldorstd/doc \
+        modernization/benchmarks/generic-call-cost/evidence \
+        modernization/diagnostics \
+        doc/language-changes-next.md doc/whats-new-1.6.md
+    do
+        [ ! -e "$distro/$p" ] || {
+            echo 'standalone distro: private development material' \
+                "is not a release input: $p" >&2
+            exit 1
+        }
+    done
+fi
+
 require_file()
 {
     [ -e "$distro/$1" ] || {
@@ -25,10 +44,13 @@ require_file()
 }
 
 for p in \
-    README.md legal/LICENSE legal/COPYRIGHT legal/LICENSE-AGPL3 \
-    legal/LICENSE-RUNTIME legal/LICENSE-HISTORY.md \
+    README.md SOURCE-REVISION legal/LICENSE legal/COPYRIGHT legal/LICENSE-APACHE2 \
+    legal/LICENSE-HISTORY.md legal/history/LICENSE-APL1 \
+    legal/history/LICENSE-APL2 legal/history/COPYRIGHT-1990-2013 \
+    lib/algebra/COPYRIGHT aldor/contrib/frisco/cmm/Copyright \
     build.sh rebuild.sh build-fns.sh \
-    aldor lib modernization
+    aldor lib modernization \
+    lib/aldorstd/build.sh lib/aldorstd/src/aldorstd.as
  do
     require_file "$p"
  done
@@ -86,10 +108,8 @@ run_quiet()
     exit "$rc"
 }
 
-parent=$(cd -P "$distro/.." && pwd -P)
-
 run_quiet "harness smoke" \
-    bash "$distro/modernization/tests/harness-smoke.sh" "$parent"
+    bash "$distro/modernization/tests/harness-smoke.sh" "$distro"
 
 run_quiet "rebuild driver" \
     bash "$distro/modernization/tests/rebuild-driver-test.sh"

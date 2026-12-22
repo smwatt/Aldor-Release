@@ -33,21 +33,18 @@
  * operations remain part of the API.  This preserves the historical layout
  * and semantics while removing the macro-generated type/function-table layer.
  */
-template <class T>
-struct ListCons {
-        T               first;
-        ListCons<T>     *rest;
+template <class T> struct ListCons {
+        T            first;
+        ListCons<T> *rest;
 };
 
-template <class T>
-using List = ListCons<T> *;
+template <class T> using List = ListCons<T> *;
 
 /* Implemented by list.cpp. */
 extern void *listAllocCons(ULong);
 extern void  listFreeConsStorage(void *);
 
-template <class T>
-inline constexpr List<T> listNil = nullptr;
+template <class T> inline constexpr List<T> listNil = nullptr;
 
 template <class T>
 inline List<T>
@@ -55,7 +52,7 @@ listCons(T x, List<T> l)
 {
         auto t = static_cast<List<T>>(listAllocCons(sizeof(ListCons<T>)));
         t->first = x;
-        t->rest  = l;
+        t->rest = l;
         return t;
 }
 
@@ -110,7 +107,8 @@ listFreeDeeplyTo(List<T> l, List<T> tail, void (*eltfree)(T))
 {
         while (l && l != tail) {
                 List<T> t = l->rest;
-                if (eltfree) (*eltfree)(l->first);
+                if (eltfree)
+                        (*eltfree)(l->first);
                 listFreeConsStorage(l);
                 l = t;
         }
@@ -142,12 +140,13 @@ template <class T>
 inline List<T>
 listFreeIfSat(List<T> l, void (*eltFree)(T), bool (*eltSat)(T))
 {
-        List<T> l0 = l;
+        List<T>  l0 = l;
         List<T> *pred = &l;
 
         while (l0) {
                 if ((*eltSat)(l0->first)) {
-                        if (eltFree) (*eltFree)(l0->first);
+                        if (eltFree)
+                                (*eltFree)(l0->first);
                         l0 = listFreeCons<T>(l0);
                         *pred = l0;
                 }
@@ -182,8 +181,10 @@ template <class T>
 inline List<T>
 listLastCons(List<T> l)
 {
-        if (!l) return listNil<T>;
-        while (l->rest) l = l->rest;
+        if (!l)
+                return listNil<T>;
+        while (l->rest)
+                l = l->rest;
         return l;
 }
 
@@ -296,7 +297,8 @@ template <class T>
 inline List<T>
 listNConcat(List<T> l1, List<T> l2)
 {
-        if (!l1) return l2;
+        if (!l1)
+                return l2;
         listLastCons<T>(l1)->rest = l2;
         return l1;
 }
@@ -314,7 +316,8 @@ listPosq(List<T> l, T x)
 {
         Length i;
         for (i = 0; l; l = l->rest, ++i)
-                if (l->first == x) return (int) i;
+                if (l->first == x)
+                        return (int) i;
         return -1;
 }
 
@@ -324,7 +327,8 @@ listPosition(List<T> l, T x, bool (*eq)(T, T))
 {
         Length i;
         for (i = 0; l; l = l->rest, ++i)
-                if ((*eq)(l->first, x)) return (int) i;
+                if ((*eq)(l->first, x))
+                        return (int) i;
         return -1;
 }
 
@@ -346,8 +350,10 @@ template <class T>
 inline List<T>
 listNRemove(List<T> l, T x, bool (*eq)(T, T))
 {
-        if (!l) return l;
-        if ((*eq)(l->first, x)) return listFreeCons<T>(l);
+        if (!l)
+                return l;
+        if ((*eq)(l->first, x))
+                return listFreeCons<T>(l);
 
         for (List<T> p = l, t = l->rest; t; p = t, t = t->rest)
                 if ((*eq)(t->first, x)) {
@@ -361,13 +367,14 @@ template <class T>
 inline void
 listFillVector(T *v, List<T> l)
 {
-        for (; l; l = l->rest, ++v) *v = l->first;
+        for (; l; l = l->rest, ++v)
+                *v = l->first;
 }
 
 template <class T>
 inline int
-listGPrint(FILE *fout, List<T> l, int (*prf)(FILE *, T),
-           String open, String sep, String close)
+listGPrint(FILE *fout, List<T> l, int (*prf)(FILE *, T), String open,
+           String sep, String close)
 {
         if (!l)
                 return fprintf(fout, "%s%s", open, close);

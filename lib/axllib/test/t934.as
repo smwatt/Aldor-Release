@@ -13,12 +13,9 @@ FD  ==> BSInt;
 
 import {
 	fork:   () -> PID;
-	-- pipe:	(PrimitiveArray BSInt) -> BSInt;
-	pipe:	(PrimitiveArray SingleInteger) -> BSInt;
 	write: (FD, BArr, BSInt) -> BSInt;
 	read:  (FD, BArr, BSInt) -> BSInt;
 
-	open:  (String, BSInt) -> FD;
 	close: (FD) -> BSInt;
 } from Foreign C "<unistd.h>";
 
@@ -26,13 +23,22 @@ import {
 	wait: 		BPtr -> PID;
 	waitpid:	(BSInt, BPtr, BSInt) -> PID;
 
-	 WIFSTOPPED:	BPtr -> BBool;
-	 WSTOPSIG:	BPtr -> BHInt;
-	 WIFSIGNALED:	BPtr -> BBool;
-	 WTERMSIG:	BPtr -> BHInt;
-	 WIFEXITED:	BPtr -> BBool;
-	 WEXITSTATUS:	BPtr -> BHInt;
 } from Foreign C "<sys/wait.h>";
+
+-- Native int storage for wait/waitpid; the predicates take the status VALUE.
+-- FOAM SInt is C long, so use the explicit test-local C-int boundary.
+import {
+	t934StatusNew: () -> BPtr;
+	t934StatusFree: BPtr -> ();
+	t934StatusValue: BPtr -> BSInt;
+	t934WIFSTOPPED: BSInt -> BBool;
+	t934WSTOPSIG: BSInt -> BHInt;
+	t934WIFSIGNALED: BSInt -> BBool;
+	t934WTERMSIG: BSInt -> BHInt;
+	t934WIFEXITED: BSInt -> BBool;
+	t934WEXITSTATUS: BSInt -> BHInt;
+	t934Pipe: BPtr -> BSInt;
+} from Foreign C "t934posix.h";
 
 import {
 	getpid: () -> PID;
@@ -44,6 +50,7 @@ import {
 } from Foreign C "<errno.h>";
 
 import {
+	open: (BPtr, BSInt) -> FD;
 	O__RDONLY: BSInt;
 	O__WRONLY: BSInt;
 	O__RDWR:   BSInt;
@@ -64,22 +71,26 @@ local WaitStatus: with {
 	exitStatus:	% -> HalfInteger;
 
 } == add {
-	Rep ==> BPtr;
+	Rep == BPtr;
 	import from Boolean;
 	import from HalfInteger;
 	default x: %;
 	
-	empty(): %     == array(BSInt)(0, 1+1) pretend %;
+	empty(): %     == {
+		p := t934StatusNew();
+		(p = nil$Machine)::Boolean => error "status allocation failed";
+		per p;
+	}
 	coerce x: BPtr == rep x;
-	dispose! x: () == dispose!(x pretend Arr);
+	dispose! x: () == t934StatusFree(rep x);
 
-	isStopped?   x: Boolean == (WIFSTOPPED rep x)::Boolean;
-	isSignalled? x: Boolean == (WIFSIGNALED rep x)::Boolean;
-	isStdExit?   x: Boolean == (WIFEXITED rep x)::Boolean;
+	isStopped?   x: Boolean == (t934WIFSTOPPED t934StatusValue rep x)::Boolean;
+	isSignalled? x: Boolean == (t934WIFSIGNALED t934StatusValue rep x)::Boolean;
+	isStdExit?   x: Boolean == (t934WIFEXITED t934StatusValue rep x)::Boolean;
 	
-	stopSig	     x: HalfInteger == (WSTOPSIG rep x)::HalfInteger;
-	termSig	     x: HalfInteger == (WTERMSIG rep x)::HalfInteger;
-	exitStatus   x: HalfInteger == (WEXITSTATUS rep x)::HalfInteger;
+	stopSig	     x: HalfInteger == (t934WSTOPSIG t934StatusValue rep x)::HalfInteger;
+	termSig	     x: HalfInteger == (t934WTERMSIG t934StatusValue rep x)::HalfInteger;
+	exitStatus   x: HalfInteger == (t934WEXITSTATUS t934StatusValue rep x)::HalfInteger;
 }
 
 Process: BasicType with {
@@ -91,7 +102,7 @@ Process: BasicType with {
 	wait:	     () -> (%, Boolean, HalfInteger);
 		++ (exiting proc, stdexit?, signalId/exit code)
 } == add {
-	Rep ==> PID;
+	Rep == PID;
 	import from SingleInteger;
 
 	pid(x: %): SingleInteger == (rep(x))::SingleInteger;
@@ -110,10 +121,23 @@ Process: BasicType with {
 	wait(): (%, Boolean, HalfInteger) == {
 		import from WaitStatus;
 		status := empty();
-		pid := per wait(status::BPtr);
-		isStdExit?   status => return (pid, true, exitStatus status);
-		isSignalled? status => return (pid, true, stopSig status);
-		-- try again
+		raw: PID := wait(status::BPtr);
+		if (raw = -1)::Boolean then {
+			dispose! status;
+			error "wait failed";
+		}
+		pid := per raw;
+		if isStdExit? status then {
+			code := exitStatus status;
+			dispose! status;
+			return (pid, true, code);
+		}
+		if isSignalled? status then {
+			code := termSig status;
+			dispose! status;
+			return (pid, false, code);
+		}
+		dispose! status;
 		error "got weird child";
 	}
 	sample: % == thisProcess();
@@ -130,19 +154,19 @@ FileDescriptor: BasicType with {
 		++ reader, then writer
 	close:	     %  -> ();
 } == add {
-	Rep ==> FD;
+	Rep == FD;
 	import from Rep;
 	import from OpenOps;
 
 	open(name: FileName, opt: OpenOps, lst: List OpenFlgs == []): % == {
-		import from FileName, SingleInteger;
-		local opt: BSInt;
+		import from FileName, SingleInteger, String;
+		local nativeOptions: BSInt := 0;
 		nm := unparse(name);
 		not empty? lst => error "open opts not supported!";
-		if opt = rdonly then opt := O__RDONLY;
-		if opt = rdwr   then opt := O__RDWR;
-		if opt = wronly then opt := O__WRONLY;
-		fd := open(nm, opt);
+		if opt = rdonly then nativeOptions := O__RDONLY;
+		if opt = rdwr   then nativeOptions := O__RDWR;
+		if opt = wronly then nativeOptions := O__WRONLY;
+		fd := open(data(nm) pretend BPtr, nativeOptions);
 		if fd::SingleInteger < 0 then error "open failed!";
 		per fd
 	}
@@ -156,7 +180,7 @@ FileDescriptor: BasicType with {
 		import from PrimitiveArray SingleInteger;
 		import from SingleInteger;
 		arr := new(2);
-		res := pipe arr;
+		res := t934Pipe(arr pretend BPtr);
 		if (res < 0)::Boolean then error "pipe failure";
 		r1 := (arr.1)::BSInt; -- arr.1;
 		r2 := (arr.2)::BSInt; -- arr.2;

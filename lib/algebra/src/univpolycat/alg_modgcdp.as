@@ -10,13 +10,18 @@ macro {
 --- Ref: On the genericity of the Modular Polynomial GCD Algorithm
 ---      Author: Erich Kaltofen and Michael Monagan 
 
-+++ Author: Jinlong Cai Marc Moreno Maza
-+++ Date Last Update: 10/01/04
+-- Author: Jinlong Cai Marc Moreno Maza
+-- Date Last Update: 10/01/04
 
 
+-- Historical documentation: GenericModularPolynomialGcdPackage: Jinlong Cai and Marc
+-- Moreno Maza; December 2003; created.
++++: Generic modular polynomial gcd algorithm. See Kaltofen and Monagan, “On the
++++: Genericity of the Modular Polynomial GCD Algorithm”, ISSAC 1999.
 GenericModularPolynomialGcdPackage(_
 	R:Join(EuclideanDomain,SourceOfPrimes,ModularComputation), 
 	U: UnivariatePolynomialAlgebra0(R)): with {
+	+++: Returns the polynomial gcd, or failed if there are not enough usable primes.
 	modularGcd: (U, U) -> Partial(U);	
 	tryprime: (U, SI, ARR R, U, SI, ARR R, R) -> (R, SI, ARR R);
 	remainder!: (SI, ARR R, SI, ARR R, R) -> (SI, ARR R, SI, ARR R);
@@ -220,23 +225,6 @@ GenericModularPolynomialGcdPackage(_
 }
 
 
-#if ALDOC
-\thistype{GenericModularPolynomialGcdPackage}
-\History{Jinlong Cai and Marc Moreno Maza}{December 2003}{created}
-\Usage{import from \this~(R, U)}
-\Params{
-{\em R} & \altype{EuclideanDomain} \\
-        & \altype{SourceOfPrimes} \\
-        & \altype{ModularComputation} \\
-{\em U} &  \altype{UnivariatePolynomialAlgebra} (R) \\
-}
-\Descr{\this~(R, U) provides a generic modular gcd algorithm.
-See the paper {\em On the genericity of the Modular Gcd Algorithm}
-by Kaltofen and Monagan in the proc. of ISSAC 1999.}
-\begin{exports}
-\alexp{modularGcd}: & (U, U)  $\to$ \altype{Partial} (U) & gcd (failure if not enough primes) \\
-\end{exports}
-#endif  
 
 #if ALDORTEST
 -------------------- test modgcdp.as --------------------------

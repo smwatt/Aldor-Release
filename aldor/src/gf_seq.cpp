@@ -63,15 +63,15 @@ struct defSet {
  * made here between aliases and constructors: those are merely graph shapes.
  */
 typedef struct typeFrameEntry {
-        Syme            syme;
-        Foam            placeholder;
-        Foam            rhs;
-        bool            isCategory;
-        bool            generated;
+        Syme syme;
+        Foam placeholder;
+        Foam rhs;
+        bool isCategory;
+        bool generated;
 } *TypeFrameEntry;
 
 typedef struct typeFrame {
-        GenFoamState       owner;
+        GenFoamState         owner;
         List<TypeFrameEntry> entries;
         List<Syme>           deferredExports;
         int                  count;

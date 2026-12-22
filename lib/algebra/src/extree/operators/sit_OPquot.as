@@ -1,22 +1,13 @@
 -------------------------- sit_OPquot.as --------------------------
 -- Copyright (c) Manuel Bronstein 1995
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1995-97
 -----------------------------------------------------------------------------
 
 #include "algebra"
 #include "algebrauid"
 
-#if ALDOC
-\thistype{ExpressionTreeQuotient}
-\History{Manuel Bronstein}{21/11/94}{created}
-\Usage{import from \this}
-\Descr{\this~is the division operator for expression trees.}
-\begin{exports}
-\category{\astype{ExpressionTreeOperator}}\\
-\end{exports}
-#endif
 
 macro {
 	Z	== MachineInteger;
@@ -24,6 +15,8 @@ macro {
 	TREE 	== ExpressionTree;
 }
 
+-- Historical documentation: ExpressionTreeQuotient: Manuel Bronstein; 21/11/94; created.
++++: ExpressionTreeQuotient is the division operator for expression trees.
 ExpressionTreeQuotient:ExpressionTreeOperator == add {
 	import from String, TREE, ExpressionTreeOperatorTools;
 

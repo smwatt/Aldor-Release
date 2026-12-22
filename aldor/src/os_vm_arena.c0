@@ -1,0 +1,199 @@
+/*****************************************************************************
+ *
+ * os_vm_arena.c0: Dense BTree storage over a virtual-memory arena.
+ *
+ * This file is part of Aldor.
+ *
+ * Aldor is licensed under the Apache License, Version 2.0.
+ *
+ * See legal/LICENSE in the Aldor distribution for details.
+ *
+ * Copyright (C) 2026 Stephen M. Watt.
+ */
+
+/*
+ * Dense BTree store, extracted from os_macosx_vm.c0.
+ * Based on material copyright David Casperson 2008 and
+ * Copyright (c) 1990-2007 Aldor Software Organization Ltd (Aldor.org).
+ *
+ * The page map spans the distance between the first and last heap pages.
+ * Reserve once, grow an accessible prefix, and never punch holes in it.
+ */
+#include <new>
+#include <stdint.h>
+#include <limits.h>
+
+struct osStore {
+        bool busy;
+        void *piece;
+        size_t nbytes;
+        osStore *next;
+};
+static osStore osStoreHd;
+static osStore *osFreeList;
+
+
+#if defined(OS_ARENA_TEST_BYTES)
+static constexpr size_t osArenaMax = OS_ARENA_TEST_BYTES;
+#elif defined(OS_MAC_OSX)
+static constexpr size_t osArenaMax = size_t(4) << 30;
+#else
+/* pgNo uses signed int and pgmapFindFree adds two page counts. At
+ * 4 TiB there are at most 2^30 4-KiB pages, with last index 2^30-1. */
+static constexpr size_t osArenaMax = size_t(4) << 40;
+#endif
+static constexpr size_t osArenaMin = size_t(16) << 20;
+
+static struct {
+        uintptr_t base;
+        size_t page, reserved, used, accessible;
+} osArena;
+
+local bool
+osArenaInit(void)
+{
+        if (osArena.base) return true;
+        size_t page = osVmPageSize();
+        if (page < sizeof(osStore) || osArenaMin % page) return false;
+        for (size_t want = osArenaMax; want >= osArenaMin; want /= 2) {
+                void *base = osVmReserve(want);
+                if (!base) continue;
+                osArena.base = (uintptr_t) base;
+                osArena.page = page;
+                osArena.reserved = want;
+                return true;
+        }
+        return false;
+}
+
+/* Descriptors are private, never client storage or part of the page map.
+ * Keep their pages for reuse up to the high-water mark of live pieces. */
+local int
+osAllocFreeList(void)
+{
+        size_t bytes = osArena.page;
+        char *p = (char *) osVmReserve(bytes);
+        if (!p) return -1;
+        if (!osVmCommit(p, bytes)) {
+                osVmRelease(p, bytes);
+                return -1;
+        }
+        for (size_t i = 0; i < bytes / sizeof(osStore); ++i) {
+                auto *fx = new (p + i * sizeof(osStore)) osStore{};
+                fx->next = osFreeList;
+                osFreeList = fx;
+        }
+        return 0;
+}
+
+local size_t
+osArenaRound(size_t bytes)
+{
+        size_t page = osArena.page;
+        return ((bytes + page - 1) / page) * page;
+}
+
+void *
+osAlloc(ULong *pnbytes)
+{
+        /* The public size is unsigned long. No address passes through it. */
+        static_assert(sizeof(ULong) <= sizeof(size_t));
+        size_t bytes = *pnbytes ? *pnbytes : 1;
+        size_t alignment = alignHint ? alignHint : 1;
+        *pnbytes = 0;
+
+        osStore *last = &osStoreHd;
+        for (osStore *fx = last->next; fx; fx = fx->next) {
+                last = fx;
+                if (!fx->busy && fx->nbytes >= bytes &&
+                    (uintptr_t) fx->piece % alignment == 0) {
+                        fx->busy = true;
+                        *pnbytes = (ULong) fx->nbytes;
+                        return fx->piece;
+                }
+        }
+        if (!osArenaInit()) return nullptr;
+        uintptr_t front = osArena.base + osArena.used;
+        size_t rem = front % alignment;
+        size_t pad = rem ? alignment - rem : 0;
+        size_t avail = osArena.reserved - osArena.used;
+        if (pad > avail || bytes > avail - pad) return nullptr;
+        if (!osFreeList && osAllocFreeList() == -1) return nullptr;
+
+        size_t end = osArena.used + pad + bytes;
+        size_t rounded = osArenaRound(end);
+        if (rounded > osArena.accessible) {
+                void *start = (void *) (osArena.base + osArena.accessible);
+                if (!osVmCommit(start, rounded - osArena.accessible))
+                        return nullptr;
+                osArena.accessible = rounded;
+        }
+        osArena.used = end;
+        osStore *fx = osFreeList;
+        osFreeList = fx->next;
+        fx->busy = true;
+        fx->piece = (void *) (front + pad);
+        fx->nbytes = bytes;
+        *pnbytes = (ULong) bytes;
+        fx->next = nullptr;
+        last->next = fx;
+        return fx->piece;
+}
+
+void
+osFree(void *p)
+{
+        osStore *last = &osStoreHd;
+        bool found = false;
+        for (osStore *fx = last->next; fx; fx = fx->next) {
+                if (fx->piece == p && fx->busy) {
+                        fx->busy = false;
+                        found = true;
+                }
+                if (fx->busy) last = fx;
+        }
+        if (!found) return;
+        if (!last->next) {
+                /* Adjacent free pieces can satisfy a larger request. The
+                 * returned length must still fit the public ULong API. */
+                for (osStore *fx = osStoreHd.next; fx; ) {
+                        osStore *next = fx->next;
+                        if (!fx->busy && next && !next->busy &&
+                            (uintptr_t) fx->piece + fx->nbytes == (uintptr_t) next->piece &&
+                            next->nbytes <= ULONG_MAX - fx->nbytes) {
+                                fx->nbytes += next->nbytes;
+                                fx->next = next->next;
+                                next->next = osFreeList;
+                                osFreeList = next;
+                        }
+                        else fx = next;
+                }
+                return;
+        }
+
+        /* Interior frees stay available to the lowest-address search.
+         * Trim only a wholly free suffix, including alignment padding. */
+        while (last->next) {
+                osStore *fx = last->next;
+                last->next = fx->next;
+                fx->next = osFreeList;
+                osFreeList = fx;
+        }
+        osArena.used = last == &osStoreHd ? 0 :
+                (uintptr_t) last->piece - osArena.base + last->nbytes;
+        size_t keep = osArenaRound(osArena.used);
+        if (keep < osArena.accessible) {
+                /* A failed mprotect may already have protected some pages.
+                 * Recommit the whole suffix before handing it out again. */
+                (void) osVmDecommit((void *) (osArena.base + keep),
+                                    osArena.accessible - keep);
+                osArena.accessible = keep;
+        }
+}
+
+void
+osAllocShow(void)
+{
+        printf("VM arena reserved=%zu accessible=%zu used=%zu page=%zu bytes\n",
+               osArena.reserved, osArena.accessible, osArena.used, osArena.page);
+}

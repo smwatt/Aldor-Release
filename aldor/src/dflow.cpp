@@ -177,9 +177,11 @@ dflowFwdStep(FlowGraph flog, DFlowType inFrOut)
                         jj = flog->dfIsPerExit ? j : 0;
 
                         if (inFrOut == DFLOW_Union)
-                            bitvOr(class_, dfFwdIn(dd), dfFwdIn(dd), dfFwdOut(bb,jj));
+                                bitvOr(class_, dfFwdIn(dd), dfFwdIn(dd),
+                                       dfFwdOut(bb, jj));
                         else /* DFLOW_Intersect */
-                            bitvAnd(class_, dfFwdIn(dd), dfFwdIn(dd), dfFwdOut(bb,jj));
+                                bitvAnd(class_, dfFwdIn(dd), dfFwdIn(dd),
+                                        dfFwdOut(bb, jj));
                 }
         }
 

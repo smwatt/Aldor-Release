@@ -1,7 +1,7 @@
 ----------------------------   sit_speclin.as   -----------------------------
 -- Copyright (c) Manuel Bronstein 2000
 -- Copyright (c) INRIA 2000, Version 0.1.12
--- Logiciel Sum^it �INRIA 2000, dans sa version 0.1.12
+-- Logiciel Sum^it ©INRIA 2000, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"
@@ -12,40 +12,22 @@ macro {
 	A == PrimitiveArray;
 }
 
-#if ALDOC
-\thistype{SpecializationLinearAlgebra}
-\History{Manuel Bronstein}{4/10/2000}{created}
-\Usage{import from \this(R, M)}
-\Params{
-{\em R} & \astype{CommutativeRing} & The coefficient domain\\
-        & \astype{Specializable} & \\
-{\em M} & \astype{MatrixCategory} R & A matrix type\\
-}
-\Descr{\this(R, M) provides basic linear algebra functionalities
-using specializations for matrices over $R$.}
-\begin{exports}
-\asexp{rankLowerBound}:
-& M $\to$ \astype{Partial} \builtin{Cross}
-(\astype{Boolean}, \astype{MachineInteger}) &
-Probable rank\\
-\end{exports}
-#endif
 
+-- Historical documentation: SpecializationLinearAlgebra: Manuel Bronstein; 4/10/2000;
+-- created.
++++: SpecializationLinearAlgebra(R, M) provides basic linear algebra functionalities
++++: using specializations for matrices over $R$.
++++:
++++: $R$ denotes the coefficient domain. $M$ denotes a matrix type.
 SpecializationLinearAlgebra(R:Join(CommutativeRing, Specializable),
 				M:MatrixCategory R): with {
+	+++: Returns failed if specialization failed, otherwise $(rank?, r)$ such that
+	+++: $r ≤ \mbox{rank}(a)$, and $r$ is exactly the rank of $a$ if $rank?$
+	+++: is true.
+	+++:
+	+++: $r$ can also happen to be the rank of $a$ when $rank?$ is false, but the
+	+++: algorithm was unable to prove it.
 	rankLowerBound: M -> Partial Cross(B, I);
-#if ALDOC
-\aspage{rankLowerBound}
-\Usage{\name~a}
-\Signature{M}
-{\astype{Partial} \builtin{Cross}(\astype{Boolean}, \astype{MachineInteger})}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns \failed if specialization failed,
-otherwise $(rank?, r)$ such that $r \le \mbox{rank}(a)$,
-and $r$ is exactly the rank of $a$ if $rank?$ is \true. }
-\Remarks{$r$ can also happen to be the rank of $a$ when $rank?$ is \false,
-but the algorithm was unable to prove it.}
-#endif
 } == add {
 	rankLowerBound(m:M):Partial Cross(B, I) == {
 		import from Boolean, I, A I, A A I, LazyHalfWordSizePrimes;

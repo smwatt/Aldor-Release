@@ -10,13 +10,19 @@
 
 #include "algebra"
 
-+++ `OrderedVariableList(t)' creates a finite ordered set of variables 
-+++ from a list of symbols.
-+++ The first element in the list is the biggest variable in the domain.
-+++ Author: Marc Moreno Maza
-+++ Date Created: 09/07/01
-+++ Date Last Update: 09/07/01
+-- Author: Marc Moreno Maza
+-- Date Created: 09/07/01
+-- Date Last Update: 09/07/01
 
+-- Historical documentation: OrderedVariableList: Marc Moreno Maza; 08/07/01; created.
++++: Finite ordered variables defined by the symbols in $t$. The $n$ variables are
++++: numbered $1$ through $n$ in list order, and variable $i$ is greater than
++++: variable $j$ exactly when $i<j$. Each variable uses the output form of its
++++: corresponding symbol.
++++:
++++: Variables are represented by machine integers. Duplicate symbols are allowed: the
++++: list controls output forms only. ExpressionType, Parsable, HashType and
++++: SerializableType operations are taken from MachineInteger.
 OrderedVariableList(t:List Symbol): FiniteVariableType with {
 
 } == MachineInteger add {
@@ -95,38 +101,3 @@ OrderedVariableList(t:List Symbol): FiniteVariableType with {
             failed;
         }
 }
-
-
-
-#if ALDOC
-\thistype{OrderedVariableList}
-\History{Marc Moreno Maza}{08/07/01}{created}
-\Usage{import from \this~t}
-\Params{
-{\em t} & \astype{List}~\astype{Symbol} & The symbols defining the variables of the type \\
-}
-\Descr{\this~{\em t} implements the finite set of ordered variables given by {\em t}.
-This set has $n$ elements numbered from to $1$ to $n$, where $n$ is the size of the {\em t.}
-For $i = 1 \cdots n$ the $i$-th variable of the type is \asfunc{FiniteVariableType}{variable}~$i$
-and uses  the output form of the $i$-th item in {\em t.}
-For $i, \, j = 1 \cdots n$  \asfunc{FiniteVariableType}{variable}~$i$ 
-$>$ \asfunc{FiniteVariableType}{variable}~$j$ holds
-iff $i < j$ holds.
-Elements of \this~{\em t} are internally represented as machine integers.
-The input list {\em t} may contain duplicates since {\em t} is only used for
-output forms matter.
-Operations from \astype{ExpressionType}, \astype{Parsable}, \astype{HashType} and \astype{SerializableType}
-are taken from \astype{MachineInteger}.}
-\begin{exports}
-\category{\astype{FiniteVariableType}} \\
-\end{exports}
-#endif
-
-
-
-
-
-
-
-
-

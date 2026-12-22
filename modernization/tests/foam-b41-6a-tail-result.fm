@@ -1,0 +1,27 @@
+; B41.6a: a Bool-returning call in a Word-returning source function requires
+; ordinary return handling. Declining a tail transfer must evaluate it once.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init)
+                (GDecl SInt "calls" -1 4 0 Foam))
+ (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "caller" -1 4)
+               (Decl Prog "predicate" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0) (Prog 0 2 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals (Decl Word "answer" -1 4)) (DFluid) (DEnv 4)
+   (Seq
+    (Set (Loc 0) (CCall Word (Clos (Env 0) (Const 1))))
+    (If (BCall SIntEQ (Cast SInt (Loc 0)) (SInt 1)) 0)
+    (BCall Halt (SInt 41)) (Label 0)
+    (If (BCall SIntEQ (Glo 1) (SInt 1)) 1)
+    (BCall Halt (SInt 42)) (Label 1)
+    (Return (Values)))))
+  (Def (Const 1) (Prog 0 0 Word 0 0 0 0 0 (DDecl Params)
+   (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq (Return (CCall Bool (Clos (Env 0) (Const 2)))))))
+  (Def (Const 2) (Prog 0 0 Bool 0 0 0 0 0 (DDecl Params)
+   (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq (Set (Glo 1) (BCall SIntPlus (Glo 1) (SInt 1)))
+        (Return (Bool 1)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))
+  (Def (Glo 1) (SInt 0))))

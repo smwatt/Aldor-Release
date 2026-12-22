@@ -7,17 +7,9 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{Field}
-\History{Manuel Bronstein}{22/11/94}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of commutative fields.}
-\begin{exports}
-\category{\altype{EuclideanDomain}}\\
-\category{\altype{Group}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: Field: Manuel Bronstein; 22/11/94; created.
++++: Commutative fields.
 define Field: Category == Join(EuclideanDomain, Group) with {
 	default {
 		canonicalUnitNormal?:Boolean		== true;

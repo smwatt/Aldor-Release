@@ -25,6 +25,7 @@ doBuild() {
     #
     echo "Installing libfoamlib includes..."
 	cpCmd foamlib.as             "$ALDORROOT/include"
+    cpCmd foamcount.as           "$ALDORROOT/include"
 
     # FIXME: Should clean so no .h needed other than foam_c.h
 	cpCmd "$AldorSrc/foam_c.h"   "$ALDORROOT/include"

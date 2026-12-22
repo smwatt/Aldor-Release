@@ -1,0 +1,74 @@
+-- Independently compiled public client. Provider substitutions are recorded.
+@INCLUDE@
+import from Integer,SingleInteger,Boolean,String;
+inline from Integer;
+local benchZero:Integer:=0;
+export {
+ cParse:String->Integer;cFormat:Integer->String;cFormatBase:(Integer,SingleInteger)->String;cSmall:SingleInteger->Integer;
+ cAdd:(Integer,Integer)->Integer;cSub:(Integer,Integer)->Integer;
+ cMul:(Integer,Integer)->Integer;cNeg:Integer->Integer;
+ cQuo:(Integer,Integer)->Integer;cRem:(Integer,Integer)->Integer;
+ cDivide:(Integer,Integer)->(Integer,Integer);
+ cCmp:(Integer,Integer)->SingleInteger;
+ cOp:(SingleInteger,Integer,Integer,Integer,SingleInteger)->(Integer,Integer,Integer);
+ cLoop:(SingleInteger,Integer,Integer,SingleInteger)->Integer;
+ cCmpLoop:(Integer,Integer,SingleInteger)->SingleInteger;
+ cPolynomial:(Integer,Integer,Integer)->Integer;
+} to Foreign C;
+cParse(s:String):Integer==@PARSE@;
+cFormat(x:Integer):String==@FORMAT@;
+cFormatBase(x:Integer,b:SingleInteger):String==@FORMATBASE@;
+cSmall(n:SingleInteger):Integer==@SMALL@;
+cAdd(x:Integer,y:Integer):Integer==x+y;
+cSub(x:Integer,y:Integer):Integer==x-y;
+cMul(x:Integer,y:Integer):Integer==x*y;
+cQuo(x:Integer,y:Integer):Integer==x quo y;
+cRem(x:Integer,y:Integer):Integer==x rem y;
+cDivide(x:Integer,y:Integer):(Integer,Integer)==divide(x,y);
+cNeg(x:Integer):Integer== -x;
+cPolynomial(x:Integer,y:Integer,z:Integer):Integer==((x*x+y)*x+z)*x+1;
+cCmp(x:Integer,y:Integer):SingleInteger==if x<y then -1 else if x>y then 1 else 0;
+cOp(op:SingleInteger,x:Integer,y:Integer,z:Integer,k:SingleInteger):(Integer,Integer,Integer)=={
+ a:Integer:=benchZero;b:Integer:=benchZero;c:Integer:=benchZero;
+ if op=0 then a:=x+y;
+ else if op=1 then a:=x-y;
+ else if op=2 then a:=x*y;
+ else if op=3 then a:=x quo y;
+ else if op=4 then a:=x rem y;
+ else if op=5 then (a,b):=divide(x,y);
+ else if op=6 then a:=gcd(x,y);
+ else if op=7 then a:=x^y;
+ else if op=8 then a:= -x;
+ else if op=9 then a:=x*y+z;
+ else if op=10 then a:=x mod y;
+ else if op=11 then {a:=1;for i in 2..k repeat a:=a*cSmall(i);}
+ else if op=12 then {a:=0;b:=1;for i in 1..k repeat {(a,b):=(b,a+b);}b:=0;}
+ else if op=13 then a:=((x*x+y)*x+z)*x+1;
+ @MATH@
+ else error "Unsupported competitive operation";
+ (a,b,c);
+}
+cLoop(op:SingleInteger,x:Integer,y:Integer,n:SingleInteger):Integer=={
+ i:SingleInteger:=0;
+ if op=0 then while i<n repeat {x:=x+y;i:=i+1;}
+ else if op=1 then while i<n repeat {x:=x-y;i:=i+1;}
+ else if op=2 then while i<n repeat {x:=x*y;i:=i+1;}
+ else if op=3 then while i<n repeat {x:=x quo y;i:=i+1;}
+ else if op=4 then while i<n repeat {x:=x rem y;i:=i+1;}
+ else if op=8 then while i<n repeat {x:= -x;i:=i+1;}
+ else if op=20 then while i<n repeat {x:=x*x+x+1;i:=i+1;}
+ else if op=21 then {one:Integer:=1;while i<n repeat {x:=x*x+x+one;i:=i+1;}}
+ else {
+  one:Integer:=1;a:=x+one;b:=a+one;c:=b+one;
+  if op=30 then while i<n repeat {x:=x+y;a:=a+y;b:=b+y;c:=c+y;i:=i+1;}
+  else if op=31 then while i<n repeat {x:=x-y;a:=a-y;b:=b-y;c:=c-y;i:=i+1;}
+  else if op=32 then while i<n repeat {x:=x*y;a:=a*y;b:=b*y;c:=c*y;i:=i+1;}
+  else error "Unsupported competitive loop";
+  x:=x+a+b+c;
+ }
+ x;
+}
+cCmpLoop(x:Integer,y:Integer,n:SingleInteger):SingleInteger=={
+ i:SingleInteger:=0;r:SingleInteger:=0;
+ while i<n repeat {r:=r+(if x<y then -1 else if x>y then 1 else 0);i:=i+1;}r;
+}

@@ -18,6 +18,10 @@ macro {
         MI == MachineInteger;
 }
 
+-- Historical documentation: RecursiveMultivariatePolynomialCategory0: Marc Moreno Maza;
+-- 08/07/01; created.
++++: Extends PolynomialRing with operations for viewing a multivariate polynomial
++++: recursively as a univariate polynomial in its main variable.
 RecursiveMultivariatePolynomialCategory0(R:Join(ArithmeticType, ExpressionType),
    V: Join(TotallyOrderedType, ExpressionType)): Category == PolynomialRing(R,V) with {
         variables: % -> SortedSet(V);
@@ -44,39 +48,3 @@ RecursiveMultivariatePolynomialCategory0(R:Join(ArithmeticType, ExpressionType),
           ++ `tail(p)' returns `p - head(p)' or in other words the reductum
           ++ of `p' as a univariate polynomial in `mvar(p)'.
 }
-
-#if ALDOC
-\thistype{RecursiveMultivariatePolynomialCategory0}
-\History{Marc Moreno Maza}{08/07/01}{created}
-\Usage{\this~(R,V): Category}
-\Params{
-{\em R} & \astype{ArithmeticType} & The coefficient domain \\
-        & \astype{ExpressionType} &\\
-{\em V} & \astype{TotallyOrderedType} & The variable domain \\
-         & \astype{ExpressionType} &\\
-}
-\Descr{\this~(R,V) extends \astype{PolynomialRing}(R,V)
-with some additional operations related to the recurive vision of a
-multivariate polynomial (as a univariate polynomial w.r.t. its main variable). 
-}
-\begin{exports}
-\category{\astype{PolynomialRing}(R,V)} \\
-\alexp{variables}: &  \% $\to$ \astype{SortedSet}V
-        &  The sorted set of variables of a polynomial \\
-\alexp{mvar}: & \% $\to$ V
-         & Greatest variable of a polynomial  \\
-\alexp{mdeg}: &  \% $\to$ \astype{Integer}
-             &  Degree w.r.t. greatest variable \\
-\alexp{rank}: &  \% $\to$ \% 
-              &  Leading monomial as univariate w.r.t. greatest variable   \\
-\alexp{init}: &   \% $\to$ \% 
-             & Leading coefficient as univariate w.r.t. greatest variable  \\
-\alexp{tail}: &  \% $\to$ \% 
-               &  Reductum as univariate w.r.t. greatest variable \\
-\alexp{head}: & \% $\to$ \%  
-               &  Leading term as univariate w.r.t. greatest variable \\
-\end{exports}
-#endif
-
-
-

@@ -1,0 +1,25 @@
+{
+  "provenance": "Compiler build.log HEAD bb9add730cfde69d0885f02bba05961d6e300b62; pre-migration; separate fresh directories, -Q0/-Q3",
+  "outputs": {
+    "backend-smoke-arithmetic.fm/q0": {
+      "smoke.c": "4536b573de41216217f4b3ce6baa78b6c0a93a2c56774312b68ad118daa70663",
+      "generated.fm": "8b345af80973c84c9fdcb7ebfc846cdcce0b7102ca287cfb130d0168291ab71d"
+    },
+    "backend-smoke-arithmetic.fm/q3": {
+      "smoke.c": "4536b573de41216217f4b3ce6baa78b6c0a93a2c56774312b68ad118daa70663",
+      "generated.fm": "8b345af80973c84c9fdcb7ebfc846cdcce0b7102ca287cfb130d0168291ab71d"
+    },
+    "backend-smoke-records.fm/q0": {
+      "smoke.c": "a70726073e1e8866c3a01de3106f4bae03a71f9acf8b32855275d2cab1c5f01d"
+    },
+    "backend-smoke-records.fm/q3": {
+      "smoke.c": "a70726073e1e8866c3a01de3106f4bae03a71f9acf8b32855275d2cab1c5f01d"
+    },
+    "backend-smoke-vectors.fm/q0": {
+      "smoke.c": "392fad2912665ae0ec2be473d22be89e2ea31736161eada87a9e08c4b8f2c1ee"
+    },
+    "backend-smoke-vectors.fm/q3": {
+      "smoke.c": "392fad2912665ae0ec2be473d22be89e2ea31736161eada87a9e08c4b8f2c1ee"
+    }
+  }
+}

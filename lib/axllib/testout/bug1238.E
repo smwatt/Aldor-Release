@@ -10,7 +10,7 @@ The possible types were:
                  with 
                     ==  add ()
        ... from AxlLib
-  The context requires an expression of type Tuple(Type).
+  The context requires an expression of type Tuple(DataType).
 [L9 C31] #4 (Error) Have determined 1 possible types for the expression.
 	Meaning 1: Category == Join(ArithmeticSystem, Monoid, AbelianGroup), Join...
   The context requires an expression of type Cross(Category, C).

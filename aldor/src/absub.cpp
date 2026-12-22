@@ -130,6 +130,24 @@ absRefer(AbSub sigma)
         return sigma;
 }
 
+/* Copy bindings in precedence order, with fresh substitution result/free-variable
+ * caches. Unlike a shared reference, this context may safely be extended. */
+AbSub
+absCopyBindings(AbSub sigma)
+{
+        if (sigma == absFail())
+                return absFail();
+        AbSub copy = absNew(absStab(sigma));
+        copy->self = sigma->self;
+        copy->lazy = sigma->lazy;
+        for (AbBindList l = sigma->l; l; l = cdr(l))
+                copy->l = listCons<AbBind>(
+                        absNewBinding(car(l)->key, sefoCopy(car(l)->val)),
+                        copy->l);
+        copy->l = listNReverse<AbBind>(copy->l);
+        return copy;
+}
+
 local void
 absFreeDeeply0(AbSub sigma, AbsFreeBindingFun f)
 {

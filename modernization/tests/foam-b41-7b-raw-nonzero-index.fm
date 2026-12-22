@@ -1,0 +1,23 @@
+; Native raw pointer arithmetic across fields must not normalize.
+; Structural-only negative: hosted logical field views do not support this form.
+; An ordinary 64-bit value with a heap-like bit pattern stays numeric data.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init))
+ (DDecl Consts (Decl Prog "smoke" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0) (Prog 0 1 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals (Decl Word "format" -1 4) (Decl RRec "raw" -1 4))
+   (DFluid) (DEnv 4)
+   (Seq
+    (Set (Loc 0) (RRFmt (Values (BCall RawRepSize (BCall TypeSInt)) (BCall RawRepSize (BCall TypeSInt)))))
+    (Set (Loc 1) (RRNew 2 (Loc 0)))
+    (Set (AElt SInt (SInt 1) (Cast Arr (RRElt 0 (Loc 0) (Loc 1))))
+      (SInt 105553116266496))
+    (BCall StoForceGC)
+    (If (BCall SIntEQ
+      (AElt SInt (SInt 0) (Cast Arr (RRElt 1 (Loc 0) (Loc 1))))
+      (SInt 105553116266496)) 0)
+    (BCall Halt (SInt 108)) (Label 0)
+    (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))))

@@ -19,6 +19,9 @@
 
 extern CCodeList        genC                    (Foam, MutString);
 extern CCode            genAXLmainC             (MutString);
+extern void             genCWriteNonAssocPolicy (FILE *);
+extern void             genCWriteRuntimeInclude (FILE *);
+extern void             genCWriteMustTailPolicy  (FILE *);
 
 extern void             genCSetSMax             (int);
 extern void             genCSetIdLen            (int);

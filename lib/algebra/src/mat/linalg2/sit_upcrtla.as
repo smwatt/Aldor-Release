@@ -13,58 +13,24 @@ macro {
 	A==PrimitiveArray;
 }
 
-#if ALDOC
-\thistype{UnivariatePolynomialCRTLinearAlgebra}
-\History{Helene Prieto}{July 2000}{created}
-\Usage{import from \this(R, RX, M)}
-\Params{
-{\em R} & \altype{IntegralDomain} & The coefficient ring\\
-{\em RX} & \altype{UnivariatePolynomialAlgebra} R & Polynomials over $R$\\
-{\em M} & \altype{MatrixCategory} RX & A matrix type over $RX$\\
-}
-\Descr{\this(F, FX, M) provides basic linear algebra functionalities
-using the Chinese Remainder Theorem from $RX$ to $R$ for matrices over $RX$.}
-\begin{exports}
-\alexp{degreeBound}:
-& M $\to$ \altype{Integer}) & Degree bound for the determinant\\
-\alexp{determinant}: & M $\to$ RX & Determinant\\
-                     & (M, RX) $\to$ RX & \\
-                     & (M, RX, \altype{Integer}) $\to$ RX & \\
-\end{exports}
-#endif
 
+-- Historical documentation: UnivariatePolynomialCRTLinearAlgebra: Helene Prieto; July
+-- 2000; created.
++++: Linear algebra for matrices over the polynomial domain $UPF$, using the Chinese
++++: Remainder Theorem to reduce computations to the coefficient domain $F$.
 UnivariatePolynomialCRTLinearAlgebra(F:IntegralDomain,
 	UPF:UnivariatePolynomialAlgebra0 F,
 	M:MatrixCategory UPF): with {
+		+++: Returns $n$ such that $\deg |a| ≤ n$.
 		degreeBound: M -> Z;
-#if ALDOC
-\alpage{degreeBound}
-\Usage{\name~a}
-\Signature{M}{\altype{Integer}}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{Returns $n$ such that $\deg |a| \le n$.}
-#endif
+		+++: Returns the determinant of $a$.
 		determinant: M -> Partial UPF;
+		+++: Returns the determinant of $a$, using a known exact divisor $d$ of the
+		+++: determinant.
 		determinant: (M, UPF) -> Partial UPF;
+		+++: Returns the determinant of $a$, using a known exact divisor $d$ and a bound
+		+++: $n$ with $\deg|a|≤ n$.
 		determinant: (M, UPF, Z) -> Partial UPF;
-#if ALDOC
-\alpage{determinant}
-\Usage{\name~a\\ \name(a, d)\\ \name(a, d, n)}
-\Signatures{
-\name: & M $\to$ RX\\
-\name: & (M, RX) $\to$ RX\\
-\name: & (M, RX, \altype{Integer}) $\to$ RX\\
-}
-\Params{
-{\em a} & M & A matrix\\
-{\em d} & RX & A known factor of $|a|$ (optional)\\
-{\em n} & \altype{Integer} & A known degree bound on $|a|$ (optional)\\
-}
-\Retval{All calls to \name return the determinant of $a$.}
-\Remarks{ The extra parameters $d$ and $n$ are optional. If they are provided,
-then $d$ must divide $|a|$ exactly, and $n$ must be such that
-$\deg |a| \le n$. }
-#endif
 		rank: M -> Partial I;
 } == add {
 	local fin?:Boolean == F has FiniteSet;

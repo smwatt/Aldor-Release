@@ -1,0 +1,42 @@
+-- B41.7: direct C relations retain exact unsigned order and Bits1 results.
+#include "axllib"
+#library New "machine-new.ao"
+import from New;
+import from MachineNew;
+import MachineNewScalarOperations from Builtin;
+export {b417Nat16EQ: (Nat16,Nat16)->Bits1;} to Foreign C;
+b417Nat16EQ(a:Nat16,b:Nat16):Bits1 == Nat16__EQ(a,b);
+export {b417Nat16NE: (Nat16,Nat16)->Bits1;} to Foreign C;
+b417Nat16NE(a:Nat16,b:Nat16):Bits1 == Nat16__NE(a,b);
+export {b417Nat16LT: (Nat16,Nat16)->Bits1;} to Foreign C;
+b417Nat16LT(a:Nat16,b:Nat16):Bits1 == Nat16__LT(a,b);
+export {b417Nat16LE: (Nat16,Nat16)->Bits1;} to Foreign C;
+b417Nat16LE(a:Nat16,b:Nat16):Bits1 == Nat16__LE(a,b);
+export {b417Nat16GT: (Nat16,Nat16)->Bits1;} to Foreign C;
+b417Nat16GT(a:Nat16,b:Nat16):Bits1 == Nat16__GT(a,b);
+export {b417Nat16GE: (Nat16,Nat16)->Bits1;} to Foreign C;
+b417Nat16GE(a:Nat16,b:Nat16):Bits1 == Nat16__GE(a,b);
+export {b417Nat32EQ: (Nat32,Nat32)->Bits1;} to Foreign C;
+b417Nat32EQ(a:Nat32,b:Nat32):Bits1 == Nat32__EQ(a,b);
+export {b417Nat32NE: (Nat32,Nat32)->Bits1;} to Foreign C;
+b417Nat32NE(a:Nat32,b:Nat32):Bits1 == Nat32__NE(a,b);
+export {b417Nat32LT: (Nat32,Nat32)->Bits1;} to Foreign C;
+b417Nat32LT(a:Nat32,b:Nat32):Bits1 == Nat32__LT(a,b);
+export {b417Nat32LE: (Nat32,Nat32)->Bits1;} to Foreign C;
+b417Nat32LE(a:Nat32,b:Nat32):Bits1 == Nat32__LE(a,b);
+export {b417Nat32GT: (Nat32,Nat32)->Bits1;} to Foreign C;
+b417Nat32GT(a:Nat32,b:Nat32):Bits1 == Nat32__GT(a,b);
+export {b417Nat32GE: (Nat32,Nat32)->Bits1;} to Foreign C;
+b417Nat32GE(a:Nat32,b:Nat32):Bits1 == Nat32__GE(a,b);
+export {b417Nat64EQ: (Nat64,Nat64)->Bits1;} to Foreign C;
+b417Nat64EQ(a:Nat64,b:Nat64):Bits1 == Nat64__EQ(a,b);
+export {b417Nat64NE: (Nat64,Nat64)->Bits1;} to Foreign C;
+b417Nat64NE(a:Nat64,b:Nat64):Bits1 == Nat64__NE(a,b);
+export {b417Nat64LT: (Nat64,Nat64)->Bits1;} to Foreign C;
+b417Nat64LT(a:Nat64,b:Nat64):Bits1 == Nat64__LT(a,b);
+export {b417Nat64LE: (Nat64,Nat64)->Bits1;} to Foreign C;
+b417Nat64LE(a:Nat64,b:Nat64):Bits1 == Nat64__LE(a,b);
+export {b417Nat64GT: (Nat64,Nat64)->Bits1;} to Foreign C;
+b417Nat64GT(a:Nat64,b:Nat64):Bits1 == Nat64__GT(a,b);
+export {b417Nat64GE: (Nat64,Nat64)->Bits1;} to Foreign C;
+b417Nat64GE(a:Nat64,b:Nat64):Bits1 == Nat64__GE(a,b);

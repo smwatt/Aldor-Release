@@ -13,98 +13,60 @@ macro {
 	V == Vector;
 }
 
-#if ALDOC
-\thistype{MatrixCategoryOverFraction}
-\History{Manuel Bronstein}{16/6/97}{created}
-\Usage{import from \this(R, MR, Q, MQ)}
-\Params{
-{\em R} & \altype{IntegralDomain} & an integral domain\\
-{\em MR} & \altype{MatrixCategory} R & a matrix type over R\\
-{\em Q} & \altype{FractionCategory} R & a fraction domain of R\\
-{\em MQ} & \altype{MatrixCategory} Q & a matrix type over Q\\
-}
-\Descr{\this(R, MR, Q, MQ) provides useful conversions between
-matrices with integral and rational coefficients.}
-\begin{exports}
-\category{\altype{LinearCombinationFraction}(R, MR, Q, MQ)}\\
-\alexp{makeColIntegral}:
-& (MQ, I) $\to$ (R, V R) & Convert to an integral column\\
-& MQ $\to$ (V R, MR) & Convert to an integral matrix column by column\\
-\alexp{makeRowIntegral}: & (MQ, I) $\to$ (R, V R) & Convert to an integral row\\
-               & MQ $\to$ (V R, MR) & Convert to an integral matrix row by row\\
-\end{exports}
-\begin{exports}[if Q has \altype{FractionByCategory0} R]
-\alexp{makeRowIntegralBy}:
-& MQ $\to$ (V Z, MR) & Convert to an integral matrix row by row\\
-\end{exports}
-\begin{alwhere}
-I &==& \altype{MachineInteger}\\
-Z &==& \altype{Integer}\\
-V &==& \altype{Vector}\\
-\end{alwhere}
-#endif
 
+-- Historical documentation: MatrixCategoryOverFraction: Manuel Bronstein; 16/6/97;
+-- created.
++++: MatrixCategoryOverFraction(R, MR, Q, MQ) provides useful conversions between
++++: matrices with integral and rational coefficients.
++++:
++++: $R$ denotes an integral domain. ${MR}$ denotes a matrix type over R. $Q$
++++: denotes a fraction domain of R. ${MQ}$ denotes a matrix type over Q.
 define MatrixCategoryOverFraction(R:IntegralDomain, MR:MatrixCategory R,
 	Q:FractionCategory R, MQ:MatrixCategory Q):
 	LinearCombinationFraction(R, MR, Q, MQ) with {
+		+++: Returns $(v, A)$ such that $A$ has integral coefficients
+		+++: and the $\sth{j}$ column of $A$ is equal to $v.j$ times
+		+++: the $\sth{j}$ column of $B$ for each $j$, i.e.
+		+++:
+		+++: $$
+		+++: A = B \pmatrix{ v_1 & & \cr  & \ddots & \cr & & v_n }
+		+++: $$
+		+++:
+		+++: $B$ denotes a matrix with rational coefficients.
+		+++:
+		+++: If R is a GcdDomain, then each column of $A$ is primitive.
+		+++:
+		+++: See makeRowIntegral.
 		makeColIntegral: MQ -> (V R, MR);
+		+++: Returns $(a,v)$ where $v$ has integral entries and is $a$ times column
+		+++: $i$ of the rational matrix $B$. If $R$ is a GcdDomain, $v$ is
+		+++: primitive.
 		makeColIntegral: (MQ, I) -> (R, V R);
-#if ALDOC
-\alpage{makeColIntegral}
-\Usage{(v, A) := \name~B\\(a, v) := \name(B, i)}
-\Signatures{
-\name: & MQ $\to$ (\altype{Vector} R, MR)\\
-\name: & (MQ, \altype{MachineInteger}) $\to$ (R, \altype{Vector} R)\\
-}
-\Params{
-{\em B} & MQ & A matrix with rational coefficients\\
-{\em i} & \altype{MachineInteger} & A column index\\
-}
-\Retval{\name(B) returns $(v, A)$ such that $A$ has integral coefficients
-and the $\sth{j}$ column of $A$ is equal to $v.j$ times
-the $\sth{j}$ column of $B$ for each $j$, \ie
-$$
-A = B \pmatrix{ v_1 & & \cr  & \ddots & \cr & & v_n }
-$$
-\name(B, i) returns $(a, v)$ such that $v$ has integral coefficients
-and $v$ equals $a$ times the $\sth{i}$ column of $B$.
-If R is a \altype{GcdDomain}, then each column of $A$ (resp.~$v$) is primitive.}
-\alseealso{\alexp{makeRowIntegral}}
-#endif
+		+++: Returns $(v, A)$ such that $A$ has integral coefficients
+		+++: and the $\sth{j}$ row of $A$ is equal to $v.j$ times
+		+++: the $\sth{j}$ row of $B$ for each $j$, i.e.
+		+++:
+		+++: $$
+		+++: A = \pmatrix{ v_1 & & \cr  & \ddots & \cr & & v_n } B
+		+++: $$
+		+++:
+		+++: $B$ denotes a matrix with rational coefficients.
+		+++:
+		+++: If R is a GcdDomain, then each row of $A$ is primitive.
+		+++:
+		+++: See makeColIntegral.
 		makeRowIntegral: MQ -> (V R, MR);
+		+++: Returns $(a,v)$ where $v$ has integral entries and is $a$ times row
+		+++: $i$ of the rational matrix $B$. If $R$ is a GcdDomain, $v$ is
+		+++: primitive.
 		makeRowIntegral: (MQ, I) -> (R, V R);
-#if ALDOC
-\alpage{makeRowIntegral}
-\Usage{(v, A) := \name~B\\(a, v) := \name(B, i)}
-\Signatures{
-\name: & MQ $\to$ (\altype{Vector} R, MR)\\
-\name: & (MQ, \altype{MachineInteger}) $\to$ (R, \altype{Vector} R)\\
-}
-\Params{
-{\em B} & MQ & A matrix with rational coefficients\\
-{\em i} & \altype{MachineInteger} & A row index\\
-}
-\Retval{\name(B) returns $(v, A)$ such that $A$ has integral coefficients
-and the $\sth{j}$ row of $A$ is equal to $v.j$ times the $\sth{j}$ row of $B$
-for each $j$, \ie
-$$
-A = \pmatrix{ v_1 & & \cr  & \ddots & \cr & & v_n } B
-$$
-\name(B, i) returns $(a, v)$ such that $v$ has integral coefficients
-and $v$ equals $a$ times the $\sth{i}$ row of $B$.
-If R is a \altype{GcdDomain}, then each row of $A$ (resp.~$v$) is primitive.}
-\alseealso{\alexp{makeColIntegral}}
-#endif
 		if Q has FractionByCategory0 R then {
+			+++: Returns $(v, A)$ such that $A$ has integral coefficients and the
+			+++: $\sth{j}$ row of $A$ is equal to the $\sth{j}$ row of $B$ shifted by
+			+++: $v.j$.
+			+++:
+			+++: $B$ denotes a matrix with rational coefficients.
 			makeRowIntegralBy: MQ -> (V Z, MR);
-#if ALDOC
-\alpage{makeRowIntegralBy}
-\Usage{(v, A) := \name~B}
-\Params{ {\em B} & MQ & A matrix with rational coefficients\\ }
-\Retval{Returns $(v, A)$ such that $A$ has integral coefficients
-and the $\sth{j}$ row of $A$ is equal to the $\sth{j}$ row of $B$
-shifted by $v.j$.}
-#endif
 		}
 } == add {
 	local gcd?:Boolean == R has GcdDomain;

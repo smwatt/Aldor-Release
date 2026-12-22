@@ -113,6 +113,7 @@ enum tokenTag {
         KW_Colon,
         KW_ColonStar,
         KW_2Colon,
+        KW_CCParen,
 
         KW_Star,
         KW_2Star,
@@ -160,6 +161,7 @@ enum tokenTag {
         KW_OCurly,
         KW_OBCurly,
         KW_OParen,
+        KW_OCParen,
         KW_OBParen,
 
         KW_CBrack,
@@ -186,6 +188,26 @@ enum tokenTag {
 
         KW_Juxtapose,    /* pseudo tag for pretty printing */
 
+        /* Non-ASCII delimiters are scanned separately from the ASCII key index. */
+        KW_OCeil,
+        KW_CCeil,
+        KW_OFloor,
+        KW_CFloor,
+
+        // Additional operator spellings reuse parser precedence classes.
+        KW_2Backslash,
+        KW_OPlus,
+        KW_OMinus,
+        KW_OTimes,
+        KW_OSlash,
+        KW_ODot,
+        KW_RightTack,
+        KW_LeftTack,
+        KW_VDash,
+        KW_DashV,
+        KW_DoubleTurnstilePair,
+        KW_TackPair,
+
     KW_INTERNAL_LIMIT,
     TK_LIMIT = KW_INTERNAL_LIMIT
 };
@@ -200,33 +222,64 @@ typedef enum tokenTag  TokenTag;
 # include <cstddef>
 # include <type_traits>
 
-class Token {
-public:
-        Token() = default;
-        constexpr Token(std::nullptr_t) noexcept : rep_(nullptr) {}
+// The source names are interchangeable. Keep the symbol stored in existing
+// libraries, including the compiler-generated "bracket" exports of records.
+struct Matchfix {
+        TokenTag    open, close;
+        const char *left, *right, *identifier, *asciiId, *symbol;
+};
+inline constexpr Matchfix matchfixes[] = {
+        {KW_OBrack, KW_CBrack, "[", "]", "[_]", nullptr, "bracket"},
+        {KW_OBParen, KW_CBParen, "⦇", "⦈", "⦇_⦈", "(|_|)", "⦇_⦈"},
+        {KW_OBBrack, KW_CBBrack, "⟦", "⟧", "⟦_⟧", "[|_|]", "⟦_⟧"},
+        {KW_OBCurly, KW_CBCurly, "⦃", "⦄", "⦃_⦄", "{|_|}", "⦃_⦄"},
+        {KW_OCeil, KW_CCeil, "⌈", "⌉", "⌈_⌉", nullptr, "ceil"},
+        {KW_OFloor, KW_CFloor, "⌊", "⌋", "⌊_⌋", nullptr, "floor"}};
 
-        static Token id       (SrcPos, SrcPos, Symbol);
-        static Token blank    (SrcPos, SrcPos, Symbol);
-        static Token integer  (SrcPos, SrcPos, String);
-        static Token floating (SrcPos, SrcPos, String);
-        static Token string   (SrcPos, SrcPos, String);
-        static Token preDoc   (SrcPos, SrcPos, String);
-        static Token postDoc  (SrcPos, SrcPos, String);
-        static Token comment  (SrcPos, SrcPos, String);
-        static Token sysCmd   (SrcPos, SrcPos, String);
-        static Token error    (SrcPos, SrcPos, String);
-        static Token keyword  (SrcPos, SrcPos, TokenTag);
-        static Token fromPointer(void * p) noexcept
-                { return Token(reinterpret_cast<Rep *>(p)); }
+class Token {
+      public:
+        Token() = default;
+        constexpr Token(std::nullptr_t) noexcept : rep_(nullptr)
+        {
+        }
+
+        static Token id(SrcPos, SrcPos, Symbol);
+        static Token blank(SrcPos, SrcPos, Symbol);
+        static Token integer(SrcPos, SrcPos, String);
+        static Token floating(SrcPos, SrcPos, String);
+        static Token string(SrcPos, SrcPos, String);
+        static Token preDoc(SrcPos, SrcPos, String);
+        static Token postDoc(SrcPos, SrcPos, String);
+        static Token comment(SrcPos, SrcPos, String);
+        static Token sysCmd(SrcPos, SrcPos, String);
+        static Token error(SrcPos, SrcPos, String);
+        static Token keyword(SrcPos, SrcPos, TokenTag);
+        static Token
+        fromPointer(void *p) noexcept
+        {
+                return Token(reinterpret_cast<Rep *>(p));
+        }
         static const Token nil;
 
-        bool      isNull() const noexcept { return rep_ == nullptr; }
-        explicit  operator bool() const noexcept { return !isNull(); }
-        TokenTag  tag() const noexcept;
-        UByte     extra() const noexcept;
-        void      setExtra(UByte) noexcept;
-        SrcPos    position() const noexcept;
-        SrcPos    end() const noexcept;
+        bool
+        isNull() const noexcept
+        {
+                return rep_ == nullptr;
+        }
+        explicit
+        operator bool() const noexcept
+        {
+                return !isNull();
+        }
+        TokenTag tag() const noexcept;
+        UByte    extra() const noexcept;
+        void     setExtra(UByte) noexcept;
+        UByte    documentationLevel() const noexcept;
+        bool     documentationInterpreted() const noexcept;
+        bool     documentationBlockStart() const noexcept;
+        void   setDocumentation(UByte, bool, bool blockStart = false) noexcept;
+        SrcPos position() const noexcept;
+        SrcPos end() const noexcept;
         MutString stringValue() const noexcept;
         Symbol    symbolValue() const noexcept;
         bool      is(TokenTag) const noexcept;
@@ -239,17 +292,36 @@ public:
         void      free();
         int       print(FILE *) const;
 
-        friend bool operator==(Token a, Token b) noexcept { return a.rep_ == b.rep_; }
-        friend bool operator!=(Token a, Token b) noexcept { return !(a == b); }
-        friend bool operator==(Token a, std::nullptr_t) noexcept { return a.isNull(); }
-        friend bool operator!=(Token a, std::nullptr_t) noexcept { return !a.isNull(); }
-private:
+        friend bool
+        operator==(Token a, Token b) noexcept
+        {
+                return a.rep_ == b.rep_;
+        }
+        friend bool
+        operator!=(Token a, Token b) noexcept
+        {
+                return !(a == b);
+        }
+        friend bool
+        operator==(Token a, std::nullptr_t) noexcept
+        {
+                return a.isNull();
+        }
+        friend bool
+        operator!=(Token a, std::nullptr_t) noexcept
+        {
+                return !a.isNull();
+        }
+
+      private:
         struct Rep;
-        explicit constexpr Token(Rep *rep) noexcept : rep_(rep) {}
+        explicit constexpr Token(Rep *rep) noexcept : rep_(rep)
+        {
+        }
         static Token fromSymbol(SrcPos, SrcPos, TokenTag, Symbol);
         static Token fromString(SrcPos, SrcPos, TokenTag, String);
         static Token fromKeyword(SrcPos, SrcPos, TokenTag);
-        Rep *rep_;
+        Rep         *rep_;
 };
 static_assert(sizeof(Token) == sizeof(void *));
 static_assert(std::is_trivially_copyable_v<Token>);
@@ -262,6 +334,9 @@ extern int toklistPrint(FILE *, List<Token>);
 struct token {
         BPack(TokenTag)         tag;
         BPack(UByte)            extra;
+        UByte                  documentaryLevel;
+        bool                   documentaryInterpreted;
+        bool                   documentaryBlockStart;
         SrcPos                  pos, end;       /* Begin and end positions. */
         union {
                 MutString          str;

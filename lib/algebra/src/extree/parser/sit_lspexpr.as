@@ -4,7 +4,7 @@
 --
 -- Copyright (c) Manuel Bronstein 1995
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1995-97
 --
 -- grammar: (EBNF notation)
@@ -25,16 +25,9 @@ macro {
 	TEXT	== TextReader;
 }
 
-#if ALDOC
-\thistype{LispExpressionParser}
-\History{Manuel Bronstein}{25/09/96}{created}
-\Usage{import from \this}
-\Descr{\this~implements lisp expression parsers.}
-\begin{exports}
-\category{\astype{ParserReader}}\\
-\end{exports}
-#endif
  
+-- Historical documentation: LispExpressionParser: Manuel Bronstein; 25/09/96; created.
++++: LispExpressionParser implements lisp expression parsers.
 LispExpressionParser: ParserReader == add {
 	macro {
 		Rep       == Record(sreader: TEXT, errorCode: SI);
@@ -114,7 +107,7 @@ LispExpressionParser: ParserReader == add {
 	local prefix!(parser:%, op:OP):PTREE == {
 		import from Token, ExpressionTree, ExprList;
 		failed?(uexpr := parse! parser) => return failed;
-		args:ExprList := [retract uexpr];
+		args:ExprList := cons(retract uexpr, empty);
 		repeat {
 			ctoken := nextToken! parser;
 			special?(ctoken) and rightParen?(ctoken) =>

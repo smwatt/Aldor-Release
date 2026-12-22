@@ -88,7 +88,7 @@
       ]]]
     [Defi: [Decl: cancelGcd [*Appl: -> [Comm: [Decl: n Integer] [Decl: d Integer]] [Comm: Integer Integer]]] [Lamb: [Comm: [Decl: n Integer] [Decl: d Integer]] [Comm: Integer Integer] [Labe: cancelGcd [Sequ: 
       [Assi: g [Appl: gcd n d]]
-      [Comm: [Appl: quo n g] [Appl: quo d g]]
+      [Pare: [Comm: [Appl: quo n g] [Appl: quo d g]]]
       ]
       ]]]
     [Defi: [Decl: cancelGcd! [*Appl: -> [Decl: r [*Appl: Record [Decl: numer Integer] [Decl: denom Integer]]] Integer]] [Lamb: [Comm: [Decl: r [*Appl: Record [Decl: numer Integer] [Decl: denom Integer]]]] Integer [Labe: cancelGcd! [Sequ: 
@@ -121,7 +121,7 @@
       ]]]
     [Defi: [Decl: * [*Appl: -> [Comm: [Decl: n Integer] [Decl: b RationalNumber]] RationalNumber]] [Lamb: [Comm: [Decl: n Integer] [Decl: b RationalNumber]] RationalNumber [Labe: * [Sequ: 
       [Assi: [Decl: g Integer] [Appl: gcd n [Appl: denom b]]]
-      [Appl: ratio [Appl: * [Appl: quo n g] [Appl: numer b]] [Appl: quo [Appl: denom b] g]]
+      [Appl: ratio [Appl: * [Pare: [Appl: quo n g]] [Appl: numer b]] [Appl: quo [Appl: denom b] g]]
       ]
       ]]]
     [Defi: [Decl: / [*Appl: -> [Comm: [Decl: n Integer] [Decl: d Integer]] RationalNumber]] [Lamb: [Comm: [Decl: n Integer] [Decl: d Integer]] RationalNumber [Labe: / [Appl: reduce [Appl: ratio n d]]]]]

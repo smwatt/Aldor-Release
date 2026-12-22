@@ -37,7 +37,7 @@ testFormat(void)
         LongDouble      L = 3.2;
 #endif
 
-        n = sprintf(buf0, "The rain in Spain\n");
+        n = snprintf(buf0, sizeof buf0, "The rain in Spain\n");
         printf("*** CC = %d\n", n);
         buf1 = strPrintf("The rain in Spain\n");
 #if EDIT_1_0_n1_07
@@ -48,7 +48,7 @@ testFormat(void)
         if (!strEqual(buf0, buf1))
                 printf("*** [DIFFERENT]:\n%s\n%s\n", buf0, buf1);
 
-        n = sprintf(buf0, "The rain in %spain\n", "my ");
+        n = snprintf(buf0, sizeof buf0, "The rain in %spain\n", "my ");
         printf("*** CC = %d\n", n);
         buf1 = strPrintf("The rain in %spain\n", "my ");
 #if EDIT_1_0_n1_07
@@ -60,9 +60,9 @@ testFormat(void)
                 printf("*** [DIFFERENT]:\n%s\n%s\n", buf0, buf1);
 
 #if EDIT_1_0_n1_07
-        n = sprintf(buf0, "The rain in %.*spain\n", -4, "my ");
+        n = snprintf(buf0, sizeof buf0, "The rain in %.*spain\n", -4, "my ");
 #else
-        n = sprintf(buf0, "The rain in %#.*spain\n", -4, "my ");
+        n = snprintf(buf0, sizeof buf0, "The rain in %#.*spain\n", -4, "my ");
 #endif
         printf("*** CC = %d\n", n);
         buf1 = strPrintf("The rain in %#.*spain\n", -4, "my ");
@@ -75,9 +75,9 @@ testFormat(void)
                 printf("*** [DIFFERENT]:\n%s\n%s\n", buf0, buf1);
 
 #if EDIT_1_0_n1_07
-        n = sprintf(buf0, "The rain in %.*spain falls %+-6d times\n",-4,"my ",5);
+        n = snprintf(buf0, sizeof buf0, "The rain in %.*spain falls %+-6d times\n",-4,"my ",5);
 #else
-        n = sprintf(buf0, "The rain in %#.*spain falls %+-6d times\n",-4,"my ",5);
+        n = snprintf(buf0, sizeof buf0, "The rain in %#.*spain falls %+-6d times\n",-4,"my ",5);
 #endif
         printf("*** CC = %d\n", n);
         buf1 = strPrintf("The rain in %#.*spain falls %+-6d times\n",-4,"my ",5);
@@ -85,7 +85,7 @@ testFormat(void)
         if (!strEqual(buf0, buf1))
                 printf("*** [DIFFERENT]:\n%s\n%s\n", buf0, buf1);
 
-        n = sprintf(buf0, "The rain in %#.*E pain\n", 200, d);
+        n = snprintf(buf0, sizeof buf0, "The rain in %#.*E pain\n", 200, d);
         printf("*** CC = %d\n", n);
         buf1 = strPrintf("The rain in %#.*E pain\n", 200, d);
 #if EDIT_1_0_n1_07
@@ -97,7 +97,7 @@ testFormat(void)
                 printf("*** [DIFFERENT]:\n%s\n%s\n", buf0, buf1);
 
 #if TestLongDouble
-        n = sprintf(buf0, "The rain in %#.*Lg pain\n", 200, L);
+        n = snprintf(buf0, sizeof buf0, "The rain in %#.*Lg pain\n", 200, L);
         printf("*** CC = %d\n", n);
         buf1 = strPrintf("The rain in %#.*Lg pain\n", 200, L);
         printf("*** CC = %d\n", strLength(buf1));
@@ -106,7 +106,7 @@ testFormat(void)
 #endif
 
 #if TestShort
-        n = sprintf(buf0, "The rain in %+hu pain, %+hd, %u, %d\n", s, s, s, s);
+        n = snprintf(buf0, sizeof buf0, "The rain in %+hu pain, %+hd, %u, %d\n", s, s, s, s);
         printf("*** CC = %d\n", n);
         buf1 = strPrintf("The rain in %+hu pain, %+hd, %u, %d\n", s, s, s, s);
         printf("*** CC = %d\n", strLength(buf1));
@@ -114,7 +114,7 @@ testFormat(void)
                 printf("*** [DIFFERENT]:\n%s\n%s\n", buf0, buf1);
 #endif
 
-        n = sprintf(buf0, "The rain in %lu pain\n", l);
+        n = snprintf(buf0, sizeof buf0, "The rain in %lu pain\n", l);
         printf("*** CC = %d\n", n);
         buf1 = strPrintf("The rain in %lu pain\n", l);
 #if EDIT_1_0_n1_07

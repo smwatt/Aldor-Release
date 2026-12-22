@@ -1,0 +1,13 @@
+; M5 reference release is advisory; a surviving alias retains identity/mutation.
+(Unit (DFmt
+(DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam))
+(DDecl Consts (Decl Prog "smoke" -1 4)) (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+(DDecl Records (Decl SInt "value" -1 4)))
+(DDef (Def (Const 0) (Prog 0 1 NOp 0 8192 0 0 0 (DDecl Params)
+(DDecl Locals (Decl Rec "released" -1 5) (Decl Rec "alias" -1 5)) (DFluid) (DEnv 4)
+(Seq (Set (Loc 0) (RNew 5)) (Set (RElt 5 (Loc 0) 0) (SInt 19))
+(Set (Loc 1) (Loc 0)) (PopEnv)
+(BCall StoForceGC) (Set (RElt 5 (Loc 1) 0) (SInt 42))
+(If (BCall SIntEQ (RElt 5 (Loc 1) 0) (SInt 42)) 0) (BCall Halt (SInt 197)) (Label 0)
+(Set (Glo 1) (RElt 5 (Loc 1) 0)) (Return (Values)))))
+(Def (Glo 0) (Clos (Env 0) (Const 0))) (Def (Glo 1) (SInt 0))))

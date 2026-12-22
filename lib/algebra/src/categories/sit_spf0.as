@@ -1,7 +1,7 @@
 --------------------------- sit_spf0.as --------------------------------
 -- Copyright (c) Manuel Bronstein 1995
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it �INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1995-97
 -----------------------------------------------------------------------------
 
@@ -10,19 +10,13 @@
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{SmallPrimeField0}
-\History{Manuel Bronstein}{6/7/94}{created}
-\Usage{import from \this~p}
-\Params{ {\em p} & \altype{MachineInteger} & The characteristic\\ }
-\Descr{\this~p is an internal implementation of the finite field
-$\ZZ / p \ZZ$ where $p\in \ZZ$ is a word--size prime.
-Use \altype{SmallPrimeField} instead.}
-\begin{exports}
-\category{\altype{SmallPrimeFieldCategory0}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: SmallPrimeField0: Manuel Bronstein; 6/7/94; created.
++++: SmallPrimeField0 p is an internal implementation of the finite field
++++: $ℤ / p ℤ$ where $p∈ ℤ$ is a word-size prime. Use SmallPrimeField
++++: instead.
++++:
++++: $p$ denotes the characteristic.
 SmallPrimeField0(p:Z): SmallPrimeFieldCategory0 == {
         -- sanity checks on the parameters
         assert(p > 1);

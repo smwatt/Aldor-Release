@@ -13,14 +13,13 @@
 
 #include "algebra"
 
-+++ `DirectProduct(n, T)' provides n-ary cartesian products
-+++ of elements from `T'. Such a product is represented by
-+++ a primitive array of elements from `T' with size `n'. 
-+++ Hence the indices of its components are in the range `0..n-1'.
-+++ Author: Marc Moreno Maza
-+++ Date Created: 09/07/01
-+++ Date Last Update: 10/07/01
+-- Author: Marc Moreno Maza
+-- Date Created: 09/07/01
+-- Date Last Update: 10/07/01
 
+-- Historical documentation: DirectProduct: Marc Moreno Maza; 08/07/01; created.
++++: Cartesian products of $dim$ elements of $T$, represented by a primitive array
++++: of length $dim$. Components are indexed from $0$ through $dim-1$.
 DirectProduct(dim: MachineInteger, T: ExpressionType): 
  DirectProductCategory(dim, T) with { 
 } == add {
@@ -104,20 +103,3 @@ DirectProduct(dim: MachineInteger, T: ExpressionType):
            x;
         }
 }
-
-#if ALDOC
-\thistype{DirectProduct}
-\History{Marc Moreno Maza}{08/07/01}{created}
-\Usage{import from \this~(n,T)}
-\Params{
-{\em n} & \altype{MachineInteger} & The dimension of the direct product \\
-{\em T} & \altype{ExpressionType} & The type of the factors \\
-}
-\Descr{\this~(n,T) provides $n$-ary direct products
- of elements from $T.$ Such a product is represented by
- a primitive array of elements from $T$ with size $n.$ 
- The indices of its components are in the range $0 \cdots n-1.$}
-\begin{exports}
-\category{\astype{DirectProductCategory}~(n,T)} \\
-\end{exports}
-#endif

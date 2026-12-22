@@ -1732,11 +1732,11 @@ local AbSyn
 ab0FortranExportArgs(TForm tf)
 {
         /* How many parameters does this function have? */
-        Length numargs = tfIsMulti(tf) ? tfMultiArgc(tf) : 1;
+        Length numargs = tfIsNone(tf) ? 0 : tfIsMulti(tf) ? tfMultiArgc(tf) : 1;
 
 
         /* Deal with single and multiple arguments separately */
-        if (numargs > 1)
+        if (numargs != 1)
         {
                 /* Multiple arguments: (Comma ...) */
                 Length          i;
@@ -1796,11 +1796,11 @@ gen0FortranExportArgs(TForm tf, List<Foam> *bef, List<Foam> *aft)
 
 
         /* How many parameters does this function have? */
-        numargs = tfIsMulti(tf) ? tfMultiArgc(tf) : 1;
+        numargs = tfIsNone(tf) ? 0 : tfIsMulti(tf) ? tfMultiArgc(tf) : 1;
 
 
         /* Deal with single and multiple arguments separately */
-        if (numargs > 1)
+        if (numargs != 1)
         {
                 /* Process each argument */
                 for (i = 0;i < numargs;i++)
@@ -2259,9 +2259,9 @@ gen0FortranArgName(Length i)
         char    num[40];
 
 #if EDIT_1_0_n1_07
-        (void)sprintf(num, "%s%d", "x", (int) i);
+        (void)snprintf(num, sizeof num, "%s%d", "x", (int) i);
 #else
-        (void)sprintf(num, "%s%d", "x", i);
+        (void)snprintf(num, sizeof num, "%s%d", "x", i);
 #endif
         return Symbol::intern(num);
 }

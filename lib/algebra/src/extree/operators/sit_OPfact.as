@@ -1,21 +1,12 @@
 -------------------------- sit_OPfact.as --------------------------
 -- Copyright (c) Manuel Bronstein 2000
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"
 #include "algebrauid"
 
-#if ALDOC
-\thistype{ExpressionTreeFactorial}
-\History{Manuel Bronstein}{18/6/2000}{created}
-\Usage{import from \this}
-\Descr{\this~is the generalized factorial operator for expression trees.}
-\begin{exports}
-\category{\altype{ExpressionTreeOperator}}\\
-\end{exports}
-#endif
 
 macro {
 	Z	== MachineInteger;
@@ -23,6 +14,8 @@ macro {
 	TREE 	== ExpressionTree;
 }
 
+-- Historical documentation: ExpressionTreeFactorial: Manuel Bronstein; 18/6/2000; created.
++++: ExpressionTreeFactorial is the generalized factorial operator for expression trees.
 ExpressionTreeFactorial:ExpressionTreeOperator == add {
 	import from String, TREE, ExpressionTreeOperatorTools;
 

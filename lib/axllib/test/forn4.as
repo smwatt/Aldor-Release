@@ -45,7 +45,7 @@ x: Earth == earth;
 moo("hello", 2);
 noo("hello", 2);
 
-toupper(100);
+if toupper(100) ~= 68 then error "foreign toupper result";
 
 xxbar();
 xxfoo("hello", 2);

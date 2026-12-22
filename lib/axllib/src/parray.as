@@ -14,6 +14,7 @@
 ---- Copyright (C) 1990-2026 Stephen M. Watt.
 
 #include "axllib.as"
+#include "foamcount.as"
 
 SI ==> SingleInteger;
 
@@ -37,10 +38,10 @@ PrimitiveArray(S: DenseStorageCategory):Join(
 		per (PackedArrayNew(size::BSInt)$S);
 
 	apply(a: %, i: SI): S ==
-		(PackedArrayGet(rep a, (i-1)::BSInt)$S);
+		(PackedArrayGet(rep a, rtCountMachine(rtCountPrev(rtCount(i))))$S);
 
 	set!(a: %, i: SI, val: S): S ==
-		(PackedArraySet(rep a, (i-1)::BSInt, val)$S);
+		(PackedArraySet(rep a, rtCountMachine(rtCountPrev(rtCount(i))), val)$S);
 
 	-- FortranArray export which is applied automatically
 	-- to array-like values that are passed to Fortran.
@@ -53,7 +54,12 @@ PrimitiveArray(S: DenseStorageCategory):Join(
 
         new(size:SI, val:S):% == {
                 a := new size;
-                for i in 1..size repeat a.i := val;
+                i: RtCount := rtCountZero;
+                stop: RtCount := rtCount(if size > 0 then size else 0);
+                while rtCountLess(i,stop) repeat {
+                        i := rtCountNext(i);
+                        a(rtCountInteger(i)) := val;
+                }
                 a
         }
 
@@ -63,7 +69,13 @@ PrimitiveArray(S: DenseStorageCategory):Join(
         resize!(a: %, osz: SI, nsz: SI): % == {
                 nsz <= osz => a;
                 r := new nsz;
-                for i in 1..osz repeat r.i := a.i;
+                i: RtCount := rtCountZero;
+                stop: RtCount := rtCount(if osz > 0 then osz else 0);
+                while rtCountLess(i,stop) repeat {
+                        i := rtCountNext(i);
+                        j := rtCountInteger(i);
+                        r.j := a.j;
+                }
 		dispose! rep a;
                 r
         }

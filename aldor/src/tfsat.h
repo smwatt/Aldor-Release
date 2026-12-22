@@ -27,6 +27,7 @@ typedef ULong           SatMask;
 
 extern SatMask          tfSatHasMask            (void);
 extern SatMask          tfSatBupMask            (void);
+extern SatMask          tfSatSingletonFreeMask  (void);
 extern SatMask          tfSatTdnMask            (void);
 extern SatMask          tfSatTdnInfoMask        (void);
 extern SatMask          tfSatSefMask            (void);

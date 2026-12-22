@@ -4,7 +4,7 @@
 --
 -- Copyright (c) Manuel Bronstein 1995
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it �INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1995-97
 -----------------------------------------------------------------------------
 
@@ -19,101 +19,41 @@ define PrimeTable: Category == with {
 				-- or primitive roots of 1 for fourier primes
 };
 
-#if ALDOC
-\thistype{PrimeCollection}
-\History{Manuel Bronstein}{26/4/96}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of collections of primes with various
-properties and various sizes.}
-\begin{exports}
-\alexp{allPrimes}: & () $\to$ \altype{Generator} Z & Generate all the primes\\
-\alexp{fourierPrime}: & Z $\to$ (Z, Z) & Fourier prime\\
-\alexp{maxPrime}: & $\to$ Z & Largest prime\\
-\alexp{nextPrime:} & Z $\to$ Z & First prime above a given number\\
-\alexp{previousPrime:} & Z $\to$ Z & First prime below a given number\\
-\alexp{primeInCollection?:} & Z $\to$ \altype{Boolean} & Check a prime\\
-\alexp{primRoot:} & Z $\to$ Z & Modular primitive root\\
-\alexp{randomPrime:} & () $\to$ Z & Random prime\\
-\end{exports}
-\begin{alwhere}
-Z & == & \altype{MachineInteger}\\
-\end{alwhere}
-#endif
 
+-- Historical documentation: PrimeCollection: Manuel Bronstein; 26/4/96; created.
++++: Collections of primes with various properties and various sizes.
 define PrimeCollection: Category == with {
+	+++: This function allows a loop to iterate over all the primes provided by the
+	+++: collection.
 	allPrimes: () -> Generator Z;
-#if ALDOC
-\alpage{allPrimes}
-\Usage{ for p in \name() repeat \{ \dots \} }
-\Signature{()}{\altype{Generator} \altype{MachineInteger}}
-\Descr{This function allows a loop to iterate over all the primes
-provided by the collection.}
-#endif
+	+++: Returns $(p,ω)$ such that $p$ is a prime of the form $p = 2^n k + 1$
+	+++: with $k$ odd, and $ω$ is a primitive $\sth{2^n}$ root of unity in
+	+++: $𝔽_p$. Returns $(0,0)$ if $n$ is too large.
 	fourierPrime: Z -> (Z, Z);
-#if ALDOC
-\alpage{fourierPrime}
-\Usage{\name~n}
-\Signature{\altype{MachineInteger}}
-{(\altype{MachineInteger},\altype{MachineInteger})}
-\Retval{Returns $(p,\omega)$ such that $p$ is a prime of the form
-$p = 2^n k + 1$ with $k$ odd, and $\omega$ is a primitive $\sth{2^n}$
-root of unity in $\mathbbm{F}_p$. Returns $(0,0)$ if $n$ is too large.}
-#endif
+	+++: Returns the largest prime in the collection.
 	maxPrime: Z;
-#if ALDOC
-\alpage{maxPrime}
-\Usage{\name}
-\alconstant{\altype{MachineInteger}}
-\Retval{Returns the largest prime in the collection.}
-#endif
+	+++: Returns the smallest prime $p$ in the collection with $n < p$, $0$ if
+	+++: there are none.
+	+++:
+	+++: See previousPrime(PrimeCollection), randomPrime(PrimeCollection).
 	nextPrime: Z -> Z;
-#if ALDOC
-\alpage{nextPrime}
-\Usage{\name~n}
-\Signature{\altype{MachineInteger}}{\altype{MachineInteger}}
-\Params{ {\em n} & \altype{MachineInteger} & An integer\\ }
-\Retval{Returns the smallest prime $p$ in the collection with $n < p$,
-$0$ if there are none.}
-\alseealso{previousPrime(\this), randomPrime(\this)}
-#endif
+	+++: Returns the largest prime $p$ in the collection with $n > p$, $0$ if there
+	+++: are none.
+	+++:
+	+++: See nextPrime(PrimeCollection), randomPrime(PrimeCollection).
 	previousPrime: Z -> Z;
-#if ALDOC
-\alpage{previousPrime}
-\Usage{\name~n}
-\Signature{\altype{MachineInteger}}{\altype{MachineInteger}}
-\Params{ {\em n} & \altype{MachineInteger} & An integer\\ }
-\Retval{Returns the largest prime $p$ in the collection with $n > p$,
-$0$ if there are none.}
-\alseealso{nextPrime(\this), randomPrime(\this)}
-#endif
+	+++: Returns true if n is a prime in the collection, false otherwise (n could still
+	+++: be prime in that case).
 	primeInCollection?: Z -> Boolean;
-#if ALDOC
-\alpage{primeInCollection?}
-\Usage{\name~n}
-\Signature{\altype{MachineInteger}}{\altype{Boolean}}
-\Params{ {\em n} & \altype{MachineInteger} & An integer\\ }
-\Retval{Returns \true{} if \emph{n} is a prime in the collection,
-\false{} otherwise (\emph{n} could still be prime in that case).}
-#endif
+	+++: Returns a generator of $(ℤ/pℤ)^\ast$, or $0$ if $p$ is absent from the
+	+++: collection or no primitive root is stored.
+	+++:
+	+++: See primitiveRoot(PrimitiveRoots).
 	primRoot: Z -> Z;
-#if ALDOC
-\alpage{primRoot}
-\Usage{\name~p}
-\Signature{\altype{MachineInteger}}{\altype{MachineInteger}}
-\Params{ {\em p} & \altype{MachineInteger} & A prime\\ }
-\Retval{Returns a generator of the multiplicative group
-$(\ZZ/p \ZZ)^\ast$ or $0$ if $p$ is not a prime in the table,
-or is no primitive root is stored.}
-\alseealso{primitiveRoot(\altype{PrimitiveRoots})}
-#endif
+	+++: Returns a random prime in the collection.
+	+++:
+	+++: See nextPrime(PrimeCollection), previousPrime(PrimeCollection).
 	randomPrime: () -> Z;
-#if ALDOC
-\alpage{randomPrime}
-\Usage{\name()}
-\Signature{()}{\altype{MachineInteger}}
-\Retval{Returns a random prime in the collection.}
-\alseealso{nextPrime(\this), previousPrime(\this)}
-#endif
 }
 
 FixedPrimes(T:PrimeTable): PrimeCollection == add {

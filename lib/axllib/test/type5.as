@@ -13,9 +13,12 @@ inc(n: Integer): Integer == n + 1
 n: Integer   == higher(Integer, inc,   2)       
 
 -- List List Integer
-D: BasicType == higher(BasicType, List, Integer) 
+D: Type == higher(Type, List, Integer)
 
 import from String
-import from D
 print<<"4 @ I = "<<n<<newline
-print<<"2 @ R = "<<sample$D<<newline
+if D has BasicType then
+        import from D
+        print<<"2 @ R = "<<sample$D<<newline
+else
+        error "Missing BasicType result"

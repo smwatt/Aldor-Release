@@ -1,0 +1,26 @@
+; Historical fixed-header plus variable-tail record operations.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init))
+ (DDecl Consts (Decl Prog "smoke" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+ (DDecl TrailingArray (Decl NOp "" -1 1)
+  (Decl SInt "header" -1 4) (Decl SInt "element" -1 4)))
+ (DDef
+  (Def (Const 0) (Prog 0 2 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals (Decl TR "record" -1 5))
+   (DFluid) (DEnv 4)
+   (Seq
+    (Set (Loc 0) (TRNew 5 (SInt 2)))
+    (Set (IRElt 5 (Loc 0) 0) (SInt 42))
+    (Set (TRElt 5 (Loc 0) (SInt 0) 0) (SInt 17))
+    (Set (TRElt 5 (Loc 0) (SInt 1) 0) (SInt 25))
+    (If (BCall SIntEQ (IRElt 5 (Loc 0) 0) (SInt 42)) 0)
+    (BCall Halt (SInt 105)) (Label 0)
+    (If (BCall SIntEQ
+      (BCall SIntPlus
+       (TRElt 5 (Loc 0) (SInt 0) 0)
+       (TRElt 5 (Loc 0) (SInt 1) 0))
+      (SInt 42)) 1)
+    (BCall Halt (SInt 106)) (Label 1)
+    (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))))

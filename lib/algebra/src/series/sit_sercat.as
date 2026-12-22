@@ -16,104 +16,51 @@ macro {
 	PC == % pretend UnivariateTaylorSeriesType R;
 }
 
-#if ALDOC
-\thistype{UnivariateTaylorSeriesType}
-\History{Manuel Bronstein}{6/6/2000}{created}
-\History{Manuel Bronstein}{22/7/2003}{added dot}
-\Usage{\this~R: Category}
-\Params{
-{\em R} & \altype{ExpressionType} & The coefficient domain\\
-        & \altype{ArithmeticType} &\\
-}
-\Descr{\this~R is the category of univariate Taylor series with coefficients
-in R.}
-\begin{exports}
-\category{\altype{UnivariateFreeLinearArithmeticType} R}\\
-\alexp{degree}:
-& \% $\to$ \altype{Partial} \altype{Integer} & upper bound on the degree\\
-\alfunc{Sequence}{dot}:
-& \altype{Vector} R $\to$ \altype{Vector} \% $\to$ \% &
-linear combination\\
-\alexp{finite?}:
-& \% $\to$ \altype{Boolean} & check whether the support is finite\\
-\alexp{series}: & \altype{Sequence} R $\to$ \% & creation of a series\\
-\end{exports}
-\begin{alwhere}
-UPC &== \altype{UnivariatePolynomialAlgebra}\\
-\end{alwhere}
-\begin{exports}[if R has \altype{CommutativeRing} then]
-\alexp{differentiate}: & \% $\to$ \% & Differentiation\\
-& (\%, \altype{Integer}) $\to$ \% & \\
-\alfunc{CommutativeRing}{reciprocal}: & \% $\to$ \altype{Partial} \% & Inverse\\
-\end{exports}
-\begin{exports}
-[if R has \altype{CommutativeRing} and R has \altype{RittRing} then]
-\alexp{integrate}: & \% $\to$ \% & Integration\\
- & (\%, \altype{Integer}) $\to$ \% & \\
-\end{exports}
-\begin{exports}[if R has \altype{FloatType} then]
-\alfunc{CommutativeRing}{reciprocal}: & \% $\to$ \altype{Partial} \% & Inverse\\
-\end{exports}
-#endif
 
+-- Historical documentation: UnivariateTaylorSeriesType: Manuel Bronstein; 6/6/2000;
+-- created.
+-- Historical documentation: UnivariateTaylorSeriesType: Manuel Bronstein; 22/7/2003; added
+-- dot.
+-- Historical documentation: UnivariateTaylorSeriesType2Poly: Manuel Bronstein; 30/11/2001;
+-- created.
+-- Historical documentation: UnivariateTaylorSeriesType2Poly: Manuel Bronstein; 30/6/2003;
+-- added tryExpandFraction,monicNewtonSeries.
+-- Historical documentation: UnivariateTaylorSeriesType2Poly: Manuel Bronstein; 22/7/2003;
+-- added polynomials.
++++: UnivariateTaylorSeriesType R is the category of univariate Taylor series with
++++: coefficients in R.
++++:
++++: $R$ denotes the coefficient domain.
 define UnivariateTaylorSeriesType(R:Join(ArithmeticType, ExpressionType)):
 	Category == UnivariateFreeLinearArithmeticType R with {
+		+++: Returns $[n]$ with $\deg(s)\le n$ when finite support is known, or failed
+		+++: otherwise.
 		degree: % -> Partial Z;
 		dot: V R -> V % -> %;
+		+++: Tests whether the series is known to have finite support. False does not establish
+		+++: infinite support.
 		finite?: % -> Boolean;
-#if ALDOC
-\alpage{degree,finite?}
-\altarget{degree}
-\altarget{finite?}
-\Usage{degree~s\\finite?~s}
-\Signatures{
-degree: & \% $\to$ \altype{Partial} \altype{Integer} \\
-finite?: & \% $\to$ \altype{Boolean}\\
-}
-\Params{ {\em s} & \% & a series\\ }
-\Retval{finite?(s) returns \true if s is known
-to have finite support and \false otherwise, while
-degree(s) returns $[n]$ if s is known
-to have finite support and $\deg(s) \le n = 0$, \failed otherwise.}
-#endif
 		if R has CommutativeRing then {
+			+++: Returns $ds/dx$.
 			differentiate: % -> %;
+			+++: Returns $d^n s/dx^n$ for the differentiation order $n$.
 			differentiate: (%, Integer) -> %;
 			if R has RittRing then {
+				+++: Returns $\int s(x)\,dx$.
 				integrate: % -> %;
+				+++: Returns the iterated integral $\int…\int s(x)\,dx^n$ for the integration
+				+++: order $n$.
 				integrate: (%, Integer) -> %;
 			}
-#if ALDOC
-\alpage{differentiate,integrate}
-\altarget{differentiate}
-\altarget{integrate}
-\Usage{differentiate~s\\ differentiate(s, n)\\ integrate~s}
-\Signatures{
-\name: & \% $\to$ \%\\
-\name: & (\%, \altype{Integer}) $\to$ \%\\
-}
-\Params{
-{\em s} & \% & a series\\
-{\em n} & \altype{Integer} & The order of differentiation or integration\\
-}
-\Retval{differentiate(s), differentiate(s, n), integrate(s) and
-integrate(s, n) return respectively $ds/dx$, $d^n s/dx^n$,
-$\int s(x)dx$ and $\int \dots \int s(x) dx^n$.
-}
-#endif
 			reciprocal: % -> Partial %;
 		}
 		if R has FloatType then {
 			reciprocal: % -> Partial %;
 		}
+		+++: Returns $s$ viewed as a series.
+		+++:
+		+++: $s$ denotes a coefficient sequence.
 		series: Sequence R -> %;
-#if ALDOC
-\alpage{series}
-\Usage{\name~s}
-\Signature{\altype{Sequence} R}{\%}
-\Params{ {\em s} & \altype{Sequence} R & a coefficient sequence\\ }
-\Retval{Returns $s$ viewed as a series.}
-#endif
 		default {
 			if R has CommutativeRing then {
 				if R has RittRing then {
@@ -193,156 +140,77 @@ $\int s(x)dx$ and $\int \dots \int s(x) dx^n$.
 		}
 }
 
-#if ALDOC
-\thistype{UnivariateTaylorSeriesType2Poly}
-\History{Manuel Bronstein}{30/11/2001}{created}
-\History{Manuel Bronstein}{30/6/2003}{added tryExpandFraction,monicNewtonSeries}
-\History{Manuel Bronstein}{22/7/2003}{added polynomials}
-\Usage{import from \this(R, RXX, RX)}
-\Params{
-{\em R} & \altype{ExpressionType} & The coefficient domain\\
-        & \altype{ArithmeticType} &\\
-{\em RXX} & \altype{UnivariateTaylorSeriesType} R & A series type over R\\
-{\em RX} & \altype{UnivariatePolynomialAlgebra} R & A polynomial type over R\\
-}
-\Descr{\this(R, RXX, RX) provides conversion tools between polynomials
-and series.}
-\begin{exports}
-\alexp{expand}: & R $\to$ RX $\to$ RXX & series expansion at a point\\
-\alexp{truncate}: & (RXX, \altype{Integer}) $\to$ RX & truncation of a series\\
-\end{exports}
-\begin{exports}[if R has \altype{Field} then]
-\alexp{expandFraction}:
-& R $\to$ \altype{Fraction} RX $\to$ (\altype{Integer}, RXX) &
-series expansion at a point\\
-\end{exports}
-\begin{exports}[if R has \altype{FloatType} then]
-\alexp{expandFraction}:
-& R $\to$ \altype{Fraction} RX $\to$ (\altype{Integer}, RXX) &
-series expansion at a point\\
-\end{exports}
-\begin{exports}[if R has \altype{CommutativeRing} then]
-\alexp{monicNewtonSeries}: & RX $\to$ RXX & Newton series\\
-\alexp{tryExpandFraction}:
-& R $\to$ (RX, RX) $\to$ (\altype{Integer}, \altype{Partial} RXX) &
-try series expansion\\
-\end{exports}
-\begin{exports}[if R has \altype{IntegralDomain} then]
-\alexp{polynomials}:
-& (V RXX, \altype{Integer}) $\to$ (V RX, M R) & interpolation\\
-& (V RXX, \altype{Integer}, \altype{Integer}) $\to$ (V RX, M R) &\\
-\end{exports}
-\begin{alwhere}
-V &==& \altype{Vector}\\
-M &==& \altype{DenseMatrix}\\
-\end{alwhere}
-#endif
 
++++: UnivariateTaylorSeriesType2Poly(R, RXX, RX) provides conversion tools between
++++: polynomials and series.
++++:
++++: $R$ denotes the coefficient domain. ${RXX}$ denotes a series type over R.
++++: ${RX}$ denotes a polynomial type over R.
 UnivariateTaylorSeriesType2Poly(R:Join(ArithmeticType, ExpressionType),
 	RXX: UnivariateTaylorSeriesType R,
 	RX: UnivariatePolynomialAlgebra0 R): with {
+		+++: expand(a)(p) returns the series expansion of p around a.
+		+++:
+		+++: See expandFraction.
+		+++:
+		+++: $a$ denotes the expansion point.
 		expand: R -> RX -> RXX;
-#if ALDOC
-\alpage{expand}
-\Usage{\name~a\\ \name(a)(p)}
-\Signature{R}{RX $\to$ RXX}
-\Params{
-{\em a} & R & the expansion point\\
-{\em p} & RX & a polynomial\\
-}
-\Retval{\name(a)(p) returns the series expansion of {\em p} around {\em a}.}
-\alseealso{\alexp{expandFraction}}
-#endif
 		if R has Field then {
+			+++: Returns the expansion map taking $f$ to $(n,s)$, where $n≤0$ and the
+			+++: expansion around $a$ is $(x-a)^ns(x-a)$. Also $s(a)≠0$ whenever
+			+++: $n<0$.
+			+++:
+			+++: See expand, tryExpandFraction.
 			expandFraction:R -> Fraction RX -> (Z,RXX);
 		}
 		if R has FloatType then {
+			+++: Returns the expansion map taking $f$ to $(n,s)$, where $n≤0$ and the
+			+++: expansion around $a$ is $(x-a)^ns(x-a)$. Also $s(a)≠0$ whenever
+			+++: $n<0$.
 			expandFraction: R -> Fraction RX -> (Z, RXX);
 		}
-#if ALDOC
-\alpage{expandFraction}
-\Usage{\name~a\\ \name(a)(f)}
-\Signature{R}{\altype{Fraction} RX $\to$ (\altype{Integer}, RXX)}
-\Params{
-{\em a} & R & the expansion point\\
-{\em f} & \altype{Fraction} RX & a rational function\\
-}
-\Retval{\name(a)(f) returns $(n, s)$ where $n \le 0$ and the series expansion
-of $f$ around {\em a} is $(x-a)^{n} s(x-a)$.
-In addition, $s(a) \ne 0$ whenever $n < 0$.}
-\alseealso{\alexp{expand},\alexp{tryExpandFraction}}
-#endif
 		if R has IntegralDomain then {
+			+++: Returns $([p_1,…,p_s],A)$ such that $[s_1,…,s_n]A$ has zero
+			+++: coefficients from $x^{N+1}$ through an order chosen heuristically. The
+			+++: $p_i$ are its truncations to order $N$.
 			polynomials: (V RXX, Z) -> (V RX, M R);
+			+++: Returns $([p_1,…,p_s],A)$ such that $[s_1,…,s_n]A$ has zero
+			+++: coefficients from $x^{N+1}$ through $x^M$. The $p_i$ are its truncations
+			+++: to order $N$.
 			polynomials: (V RXX, Z, Z) -> (V RX, M R);
-#if ALDOC
-\alpage{polynomials}
-\Usage{\name([$s_1,\dots,s_n$], N)\\ \name([$s_1,\dots,s_n$], N, M)}
-\Signatures{
-\name: & (\altype{Vector} RXX, \altype{Integer})
-$\to$ (\altype{Vector} RX, \altype{DenseMatrix} R)\\
-\name: & (\altype{Vector} RXX, \altype{Integer}, \altype{Integer})
-$\to$ (\altype{Vector} RX, \altype{DenseMatrix} R)\\
-}
-\Params{
-$s_i$ & RXX & series\\
-\emph{N} & \altype{Integer} & a degree bound\\
-\emph{M} & \altype{Integer} & an upper bound\\
-}
-\Descr{\name($[s_1,\dots,s_n], N, M$) returns $([p_1,\dots,p_s], A)$
-such that the series $[s_1,\dots,s_n] A$ all have coefficients $0$
-from $x^{N+1}$ to $x^M$, and $[p_1,\dots,p_s]$ are the truncations
-to order $N$ of $[s_1,\dots,s_n] A$. If the upper bound $M$ is not given,
-then the series returned have coefficients $0$ from $x^{N+1}$ up to
-an order that is determined heuristically.}
-#endif
 		}
 		if R has CommutativeRing then {
+			+++: Returns the series
+			+++:
+			+++: $$
+			+++: \sum_{n≥ 0} (y_1 + … + y_d)^n x^n
+			+++: $$
+			+++:
+			+++: where $y_1,…,y_d$ are all the roots of p.
+			+++:
+			+++: $p$ denotes a monic polynomial.
 			monicNewtonSeries: RX -> RXX;
-#if ALDOC
-\alpage{monicNewtonSeries}
-\Usage{\name~p}
-\Signature{RX}{RXX}
-\Params{{\em p} & RX & A monic polynomial\\}
-\Retval{Returns the series
-$$
-\sum_{n\ge 0} (y_1 + \dots + y_d)^n x^n
-$$
-where $y_1,\dots,y_d$ are all the roots of \emph{p}.}
-#endif
+			+++: If $q(a)$ is a unit in R, then tryExpandFraction(a)(p,q) returns $(n, s)$
+			+++: where $n ≤ 0$ and the series expansion of $p/q$ around a is
+			+++: $(x-a)^{n} s(x-a)$. In addition, $s(a) ≠ 0$ whenever $n < 0$.
+			+++: Otherwise, it returns $(n,\failed)$ where n is the order of p/q at $x=a$.
+			+++:
+			+++: See expand,expandFraction.
+			+++:
+			+++: $a$ denotes the expansion point. $p,q$ denote numerator and denominator of
+			+++: a rational function.
 			tryExpandFraction: R -> (RX, RX) -> (Z, Partial RXX);
-#if ALDOC
-\alpage{tryExpandFraction}
-\Usage{\name~a\\ \name(a)(p,q)}
-\Signature{R}{(RX, RX) $\to$ (\altype{Integer}, \altype{Partial} RXX)}
-\Params{
-{\em a} & R & the expansion point\\
-{\em p,q} & RX & numerator and denominator of a rational function\\
-}
-\Retval{If $q(a)$ is a unit in \emph{R},
-then \name(a)(p,q) returns $(n, s)$ where $n \le 0$ and the series expansion
-of $p/q$ around {\em a} is $(x-a)^{n} s(x-a)$.
-In addition, $s(a) \ne 0$ whenever $n < 0$.
-Otherwise, it returns $(n,\failed)$ where \emph{n} is the order of \emph{p/q}
-at $x=a$.}
-\alseealso{\alexp{expand},\alexp{expandFraction}}
-#endif
 		}
+		+++: Returns the truncation of s at order m, i.e.
+		+++:
+		+++: $$
+		+++: \sum_{n=0}^{m-1} a_n x^n
+		+++: $$
+		+++:
+		+++: where $s = \sum_{n ≥ 0} a_n x^n$.
+		+++:
+		+++: $s$ denotes a series. $m$ denotes the truncation order.
 		truncate: (RXX, Z) -> RX;
-#if ALDOC
-\alpage{truncate}
-\Usage{\name(s, m)}
-\Signature{(RXX,\altype{Integer})}{RX}
-\Params{
-{\em s} & \% & a series\\
-{\em m} & \altype{Integer} & the truncation order\\
-}
-\Retval{Returns the truncation of {\em s} at order {\em m}, \ie
-$$
-\sum_{n=0}^{m-1} a_n x^n
-$$
-where $s = \sum_{n \ge 0} a_n x^n$.}
-#endif
 } == add {
 	expand(a:R):RX -> RXX == {
 		f := coeffs a;

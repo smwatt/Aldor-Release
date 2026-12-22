@@ -122,6 +122,7 @@ Int		osRemoveDir		_OF((MutString fn));
 	 *	Return 0 on success and -1 on failure.
 	 */
 Int		osFileIsThere		_OF((MutString fn));
+Int             osFileSame              _OF((MutString a, MutString b));
 	/*
 	 * osFileIsThere(fn)
 	 *	Check for the presence of the named file.

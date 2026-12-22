@@ -4,7 +4,7 @@
 --
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli Â©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
@@ -14,18 +14,10 @@ macro {
 	B == BInt;
 }
 
-#if ALDOC
-\thistype{AldorInteger}
-\altarget{Integer}
-\History{Manuel Bronstein}{7/10/98}{created}
-\Usage{import from \this}
-\Descr{\this~provides an interface to the software (``infinite'' precision)
-integers provided by the \aldor virtual machine.}
-\begin{exports}
-\category{\astype{IntegerType}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: AldorInteger: Manuel Bronstein; 7/10/98; created.
++++: Interface to the arbitrary-precision software integers provided by the Aldor virtual
++++: machine.
 extend AldorInteger: IntegerType with { export from IntegerSegment % } == add {
 	import from Machine;
 

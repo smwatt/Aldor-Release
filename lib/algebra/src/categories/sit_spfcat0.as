@@ -6,63 +6,24 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{SmallPrimeFieldCategory0}
-\History{Manuel Bronstein}{15/12/98}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category for prime fields of the form $\ZZ / p \ZZ$
-where $p \in \ZZ$ is a machine prime.}
-\begin{exports}
-\category{\astype{PrimeFieldCategory0}}\\
-\category{\altype{SerializableType}}\\
-\asexp{coerce}:
-& \astype{MachineInteger} $\to$ \% & conversion to a field element\\
-\asexp{discreteLogTable}:
-& \builtin{Cross}(A, A, \astype{Boolean}) & discrete log table if available\\
-\asexp{machine}:
-& \% $\to$ \astype{MachineInteger} & conversion to a machine integer\\
-\end{exports}
-\begin{aswhere}
-A &==& \astype{PrimitiveArray} \astype{MachineInteger}\\
-\end{aswhere}
-#endif
 
 macro {
 	I == MachineInteger;
 	A == PrimitiveArray;
 }
 
+-- Historical documentation: SmallPrimeFieldCategory0: Manuel Bronstein; 15/12/98; created.
++++: SmallPrimeFieldCategory0 is the category for prime fields of the form
++++: $ℤ / p ℤ$ where $p ∈ ℤ$ is a machine prime.
 define SmallPrimeFieldCategory0: Category == PrimeFieldCategory0 with {
+	+++: Converts the machine integer to an element of the field.
 	coerce: I -> %;
+	+++: Returns the field element as a machine integer.
 	machine: % -> I;
-#if ALDOC
-\aspage{coerce,machine}
-\astarget{coerce}
-\astarget{machine}
-\Usage{n::\%\\ machine~m}
-\Signatures{
-coerce: & \astype{MachineInteger} $\to$ \%\\
-machine: & \% $\to$ \astype{MachineInteger}\\
-}
-\Params{
-{\em m} & \% & an element of the field\\
-{\em n} & \astype{MachineInteger} & a machine integer\\
-}
-\Retval{n::\% returns n as an element of the field and machine(m)
-returns m as a \astype{MachineInteger}.}
-#endif
+	+++: Returns (log, exp, ok?) such that if ok? is true, then exp.i is $g^i$ and log.i
+	+++: is $\log_g(i)$ where $g$ is a generator of the multiplicative of the group
+	+++: ($g$ is stored in exp.1).
 	discreteLogTable: Cross(A I, A I, Boolean);
-#if ALDOC
-\aspage{discreteLogTable}
-\Usage{((log, exp, ok?) := \name}
-\alconstant{\builtin{Cross}(A, A, \astype{Boolean})}
-\begin{aswhere}
-A &==& \astype{PrimitiveArray} \astype{MachineInteger}\\
-\end{aswhere}
-\Retval{Returns (log, exp, ok?) such that if ok? is \true,
-then exp.i is $g^i$ and log.i is $\log_g(i)$ where $g$ is a
-generator of the multiplicative of the group ($g$ is stored in exp.1).}
-#endif
 	default {
 		coerce(n:I):%	== { import from Integer; n::Integer::%; }
 		machine(a:%):I	== { import from Integer; machine lift a; }

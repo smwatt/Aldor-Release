@@ -10,65 +10,38 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{Derivation}
-\History{Manuel Bronstein}{21/12/94}{created}
-\Usage{import from \this~R}
-\Params{ {\em R} & \astype{Ring} & The ring on which the derivations operate\\ }
-\Descr{\this~R provides derivations on $R$.}
-\begin{exports}
-\category{\astype{Module} R}\\
-\asexp{apply}:
-& (\%, R, \astype{Integer}) $\to$ R & Differentiate an element of $R$\\
-\asexp{derivation}: & (R $\to$ R) $\to$ \% & Create a derivation\\
-\asexp{function}: & \% $\to$ (R $\to$ R) & Action of a derivation\\
-\end{exports}
-#endif
 
+-- Historical documentation: Derivation: Manuel Bronstein; 21/12/94; created.
++++: Provides derivations on $R$.
 Derivation(R:Ring): Module R with {
+	+++: Returns $D^n x$, i.e. the result of applying $D$ to $x$ $n$ times.
+	+++:
+	+++: $D$ denotes a derivation. $x$ denotes an element to differentiate. $n$
+	+++: denotes the number of times to differentiate (optional).
 	apply: (%, R, n:Integer == 1) -> R;
-#if ALDOC
-\aspage{apply}
-\Usage{
-\name(D, x)\\
-\name(D, x, n)\\
-D~x\\
-D(x,n)
-}
-\Signature{(\%, R, .:\astype{Integer} == 1)}{R}
-\Params{
-{\em D} & \% & A derivation\\ 
-{\em x} & R & An element to differentiate\\
-{\em n} & \astype{Integer} & The number of times to differentiate (optional)\\
-}
-\Retval{Returns $D^n x$, \ie~the result of applying $D$ to $x$ $n$ times.}
-#endif
+	+++: Returns the derivation $D$ on $R$ given by
+	+++:
+	+++: $$
+	+++: D x = f(x)
+	+++: $$
+	+++:
+	+++: for any $x ∈ R$.
+	+++:
+	+++: $f$ must satisfy the rules of a derivation, namely:
+	+++:
+	+++: $$
+	+++: f(x+y) = f(x) + f(y),\quad\mbox{and}\quad
+	+++: f(xy) = x f(y) + f(x) y
+	+++: $$
+	+++:
+	+++: for any $x, y ∈ R$.
+	+++:
+	+++: $f$ denotes a map.
 	derivation: (R -> R) -> %;
-#if ALDOC
-\aspage{derivation}
-\Usage{\name~f}
-\Signature{(R $\to$ R)}{\%}
-\Params{ {\em f} & R $\to$ R & A map\\ }
-\Retval{Returns the derivation $D$ on $R$ given by
-$$
-D x = f(x)
-$$
-for any $x \in R$.}
-\Remarks{$f$ must satisfy the rules of a derivation, namely:
-$$
-f(x+y) = f(x) + f(y),\quad\mbox{and}\quad
-f(xy) = x f(y) + f(x) y
-$$
-for any $x, y \in R$.}
-#endif
+	+++: Returns the map corresponding to the action of $D$ on the ring.
+	+++:
+	+++: $D$ denotes a derivation.
 	function: % -> (R -> R);
-#if ALDOC
-\aspage{function}
-\Usage{\name~D}
-\Signature{\%}{(R $\to$ R)}
-\Params{ {\em D} & \% & A derivation\\ }
-\Retval{Returns the map corresponding to the action of $D$ on the ring.}
-#endif
 } == add {
 	macro Rep == R -> R;
 

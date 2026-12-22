@@ -16,6 +16,7 @@
 # include "gf_util.h"
 # include "gf_prog.h"
 # include "gf_rtime.h"
+# include "gf_data.h"
 # include "of_inlin.h"
 /* ToDo:
  * Allow 'runtime' calls that are not in runtime.as
@@ -737,6 +738,36 @@ gen0CacheCheck(RTCacheInfo cache, int argc, Foam *argv)
         Foam    flag, test, values, chk;
         Length  i, testLabel;
 
+        // Cache equality compares raw Words. A typed boxing allocation would
+        // make equal wide values different keys; a Word cast loses payload.
+        // Use the existing complete RepCell image, captured once, instead.
+        StoRootVector<Foam> keys;
+        TForm               map = gen0State->type;
+        for (int j = 0; j < argc; ++j) {
+                TForm type = map && tfIsMap(map) && j < tfMapArgc(map)
+                                     ? tfMapArgN(map, j)
+                                     : NULL;
+                if (type && gen0DataStoredValue(type)) {
+                        Foam cell = gen0TempLocal(FOAM_RepCell);
+                        gen0AddStmt(
+                                foamNewSet(foamCopy(cell),
+                                           gen0DataPack(argv[j],
+                                                        gen0Type(type, NULL))),
+                                posn);
+                        keys.push_back(foamNewCast(FOAM_Word,
+                                                   foamNew(FOAM_BCall, 2,
+                                                           FOAM_BVal_RepCellLow,
+                                                           foamCopy(cell))));
+                        keys.push_back(foamNewCast(
+                                FOAM_Word,
+                                foamNew(FOAM_BCall, 2, FOAM_BVal_RepCellHigh,
+                                        cell)));
+                }
+                else
+                        keys.push_back(argv[j]);
+        }
+        argc = keys.size();
+
         gen0MakeEmptyTuple(foamNewSInt(argc), vars, cache->ab);
         tupl = vars[0];
         elts = vars[1];
@@ -758,7 +789,7 @@ gen0CacheCheck(RTCacheInfo cache, int argc, Foam *argv)
         gen0AddStmt(foamNewLabel(testLabel), posn);
 
         for (i = 0; i < argc ; i += 1) {
-                elt = argv[i];
+                elt = keys[i];
                 gen0AddStmt(gen0ASet(elts, (AInt) i, FOAM_Word, elt), posn);
         }
 

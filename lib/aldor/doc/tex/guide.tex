@@ -1,11 +1,11 @@
 \section{User Guide}
 
 This guide introduces the common types and categories provided by \libaldor,
-and presupposes some familiarity with programming in \aldor.
-If you are unfamiliar with \aldor, then after installing \libaldor, go
+and presupposes some familiarity with programming in \aldorlang.
+If you are unfamiliar with \aldorlang, then after installing \libaldor, go
 through the tutorial
 {\tt aldorlib/tutorial/tutorial.ps}, which will familiarize you both with
-\aldor and \libaldor.
+\aldorlang and \libaldor.
 \libaldor{} provides basic categories and types in 3 areas:
 arithmetic, data structures and input/output. Figure~\ref{fig:cats} shows the
 general category hierarchy in those areas and a few of the types provided,
@@ -417,7 +417,7 @@ lists those types that can safely be exchanged with C functions.
 \label{tab:compatc}
 \end{center}
 \end{table}
-Since \aldor does not provide a type that is guaranteed to be compatible 
+Since \aldorlang does not provide a type that is guaranteed to be compatible
 with the C {\tt int} type on all platforms, in order to use C functions
 having {\tt int} in their parameters, you must first write a C wrapper that
 communicates only through the type {\tt long}.
@@ -472,7 +472,7 @@ allocated within \libaldor{} and not within {\tt mktemp}.
 \altarget{sec:gmp}
 The type {\tt Integer} described in this document is actually a macro,
 which defaults to \altype{AldorInteger}, the software integers provided
-by the \aldor{} runtime. For efficiency or other reasons, you may prefer
+by the \aldorlang{} runtime. For efficiency or other reasons, you may prefer
 to use the GMP\footnote{GMP (the GNU Multiple Precision library) is
 a free library for software integers, rationals and floats, available
 from \url{http://www.swox.com/gmp/}.}
@@ -484,10 +484,10 @@ to use GMP is to compile all your source files with the options
 The option {\tt -dGMP} makes {\tt Integer} point to the type
 \altype{GMPInteger}, while the other option, which is necessary
 only when linking an executable, ensure that GMP makes use
-of the \aldor{} garbage collector. All you need is GMP 3.0 or later
+of the \aldorlang{} garbage collector. All you need is GMP 3.0 or later
 installed in a file called {\tt libgmp.a} to produce executables.
 Using GMP generally produces more efficient programs,
-but programs calling GMP cannot be interpreted by the \aldor{}
+but programs calling GMP cannot be interpreted by the \aldorlang{}
 compiler, nor can they run inside its interactive loop.
 
 Using the {\tt -dGMP} option allows you to compile the same sources
@@ -500,7 +500,7 @@ exports and uses internally several of the in--place or higher--level
 operations of GMP, which are not available with \altype{AldorInteger}.
 In addition, variables of type \altype{GMPInteger} are compatible
 with the C type {\tt mpz\_t} from GMP, so you can directly call
-C programs that use GMP from your \aldor{} code.
+C programs that use GMP from your \aldorlang{} code.
 
 \subsection{Profiling}
 \libaldor{} provides a couple of tools to help you determine how much time is

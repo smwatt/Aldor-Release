@@ -7,46 +7,24 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{NonCommutativeIntegralDomain}
-\History{Manuel Bronstein}{22/11/94}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of non--commutative integral domains.}
-\begin{exports}
-\category{\astype{Ring}}\\
-\asexp{leftExactQuotient}:
-& (\%, \%) $\to$ \astype{Partial} \% & Left exact quotient\\
-\asexp{rightExactQuotient}:
-& (\%, \%) $\to$ \astype{Partial} \% & Right exact quotient\\
-\end{exports}
-#endif
 
+-- Historical documentation: NonCommutativeIntegralDomain: Manuel Bronstein; 22/11/94;
+-- created.
++++: Non-commutative integral domains.
 define NonCommutativeIntegralDomain: Category == Ring with {
+	+++: Returns either $q$ such that $x = y\, q$ if such a $q$ exists, failed
+	+++: otherwise.
+	+++:
+	+++: See rightExactQuotient(NonCommutativeIntegralDomain).
+	+++:
+	+++: $x$ denotes the numerator. $y$ denotes the denominator.
 	leftExactQuotient: (%, %) -> Partial %;
-#if ALDOC
-\aspage{leftExactQuotient}
-\Usage{\name(x, y)}
-\Signature{(\%, \%)}{\astype{Partial} \%}
-\Params{
-{\em x} & \% & The numerator\\
-{\em y} & \% & The denominator\\
-}
-\Retval{Returns either $q$ such that $x = y\, q$ if such a $q$ exists,
-\failed otherwise.}
-\alseealso{rightExactQuotient(\this)}
-#endif
+	+++: Returns either $q$ such that $x = q\, y$ if such a $q$ exists, failed
+	+++: otherwise.
+	+++:
+	+++: See leftExactQuotient(NonCommutativeIntegralDomain).
+	+++:
+	+++: $x$ denotes the numerator. $y$ denotes the denominator.
 	rightExactQuotient: (%, %) -> Partial %;
-#if ALDOC
-\aspage{rightExactQuotient}
-\Usage{\name(x, y)}
-\Signature{(\%, \%)}{\astype{Partial} \%}
-\Params{
-{\em x} & \% & The numerator\\
-{\em y} & \% & The denominator\\
-}
-\Retval{Returns either $q$ such that $x = q\, y$ if such a $q$ exists,
-\failed otherwise.}
-\alseealso{leftExactQuotient(\this)}
-#endif
 	default { commutative?:Boolean == false }
 }

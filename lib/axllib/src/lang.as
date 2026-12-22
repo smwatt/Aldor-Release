@@ -278,3 +278,11 @@ FortranComplexReal:Category == with;   -- Complex SF/COMPLEX REAL
 +++ Elements of domains satisfying FortranComplexDouble can be passed to Fortran
 +++ as an object of the (non-standard) type COMPLEX DOUBLE PRECISION.
 FortranComplexDouble:Category == with; -- Complex DF/COMPLEX(KIND=KIND(0.D0))
+
++++ DataType is the type of domains whose value representations may be intrinsic.
++++ An ordinary Type participates with its existing carrier representation.
+DataType: with == add;
+
+#if UseArrow
+((A: Tuple DataType) -> (R: Tuple DataType)): with == add;
+#endif

@@ -1,0 +1,12 @@
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam) (GDecl SInt "arguments" -1 4 0 Foam) (GDecl SInt "operators" -1 4 0 Foam))
+ (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "f1" -1 4) (Decl Prog "f2" -1 4) (Decl Prog "f3" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv) )
+ (DDef (Def (Const 0) (Prog 0 105 NOp 0 8192 0 0 0
+  (DDecl Params) (DDecl Locals (Decl Clos "identity" -1 4) (Decl Clos "side" -1 4) (Decl SInt "cast" -1 4) (Decl SInt "computed" -1 4) (Decl Bool "eager" -1 4)) (DFluid) (DEnv 4)
+  (Seq (Set (Loc 0) (Clos (Env 0) (Const 1))) (Set (Loc 1) (Clos (Env 0) (Const 2))) (Set (Loc 2) (CCall SInt (Loc 0) (Cast SInt (CCall Bool (Loc 1))))) (Set (Loc 3) (CCall SInt (OCall Clos (Const 3) (Env 0)) (SInt 42))) (Set (Loc 4) (BCall BoolAnd (Bool 0) (CCall Bool (Loc 1)))) (If (BCall SIntEQ (Loc 2) (SInt 1)) 100) (BCall Halt (SInt 104)) (Label 100) (If (BCall SIntEQ (Glo 2) (SInt 2)) 101) (BCall Halt (SInt 104)) (Label 101) (If (BCall SIntEQ (Glo 3) (SInt 1)) 102) (BCall Halt (SInt 104)) (Label 102) (If (BCall SIntEQ (Loc 3) (SInt 42)) 103) (BCall Halt (SInt 104)) (Label 103) (If (BCall BoolNot (Loc 4)) 104) (BCall Halt (SInt 104)) (Label 104) (Set (Glo 1) (SInt 42)) (Return (Values)))))
+ (Def (Const 1) (Prog 0 0 SInt 4 0 0 0 0 (DDecl Params (Decl SInt "x" -1 4))
+ (DDecl Locals) (DFluid) (DEnv 4) (Seq (Return (Par 0))))) (Def (Const 2) (Prog 0 0 Bool 4 0 0 0 0 (DDecl Params) (DDecl Locals) (DFluid) (DEnv 4)
+ (Seq (Set (Glo 2) (BCall SIntPlus (Glo 2) (SInt 1))) (Return (Bool 1))))) (Def (Const 3) (Prog 0 0 Clos 4 0 0 0 0 (DDecl Params) (DDecl Locals) (DFluid) (DEnv 4)
+ (Seq (Set (Glo 3) (BCall SIntPlus (Glo 3) (SInt 1))) (Return (Clos (Env 0) (Const 1))))))
+ (Def (Glo 0) (Clos (Env 0) (Const 0))) (Def (Glo 1) (SInt 0)) (Def (Glo 2) (SInt 0)) (Def (Glo 3) (SInt 0))))

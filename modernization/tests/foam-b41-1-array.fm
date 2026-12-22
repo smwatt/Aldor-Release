@@ -1,0 +1,10 @@
+(Unit (DFmt
+      (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init))
+      (DDecl Consts (Decl Prog "smoke" -1 4) )
+      (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+      (DDecl Records (Decl SInt "a" -1 4) (Decl SInt "b" -1 4)
+                     (Decl SInt "c" -1 4) (Decl SInt "d" -1 4)))
+      (DDef (Def (Const 0) (Prog 0 1 NOp 0 8192 0 0 0
+        (DDecl Params) (DDecl Locals (Decl Arr "array" -1 4) (Decl Arr "alias" -1 4)) (DFluid) (DEnv 4)
+        (Seq (Set (Loc 0) (ANew Word (SInt 4))) (Set (AElt Word (SInt 0) (Loc 0)) (Cast Word (SInt 0))) (Set (AElt Word (SInt 1) (Loc 0)) (Cast Word (SInt 1))) (Set (AElt Word (SInt 2) (Loc 0)) (Cast Word (SInt 2))) (Set (AElt Word (SInt 3) (Loc 0)) (Cast Word (SInt 3))) (Set (Loc 1) (NonAssoc (Loc 0))) (Set (AElt Word (SInt 2) (NonAssoc (Loc 1))) (Cast Word (SInt 42))) (If (BCall SIntEQ (Cast SInt (AElt Word (SInt 2) (Loc 0))) (SInt 42)) 0) (BCall Halt (SInt 118)) (Label 0) (Return (Values)))))
+        (Def (Glo 0) (Clos (Env 0) (Const 0)))))

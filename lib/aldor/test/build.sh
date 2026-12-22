@@ -61,7 +61,7 @@ doTest() { (
     local  SrcDir="`pwd`/../src"
     export TestDir="`pwd`"
 
-    export TestOut="$ALDORROOT/testout/lib/aldor"
+    export TestOut="${ALDOR_TEST_OUTPUT_ROOT:-$ALDORROOT/testout}/lib/aldor"
     mkdir -p "$TestOut"
     cd "$TestOut"
 

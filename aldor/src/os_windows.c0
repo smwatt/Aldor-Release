@@ -409,13 +409,17 @@ int
 osPutEnv(MutString eqn)
 {
 #ifdef ENV_CYGWIN
-        /*
-         * Keep getenv/putenv in the same Cygwin/POSIX environment.
-         * SetEnvironmentVariable changes the Win32 environment but does not
-         * update Cygwin's getenv view, which made oslowtst read NULL after a
-         * successful putenv.  putenv keeps eqn, matching osPutEnvIsKept().
-         */
-        return putenv(eqn);
+        /* Keep Cygwin's POSIX environment coherent, but copy bytes instead
+         * of retaining an unregistered managed argument in libc storage. */
+        const char *separator = strchr(eqn, '=');
+        if (!separator) return unsetenv(eqn);
+        size_t n = separator - eqn;
+        char *name = (char *)malloc(n + 1);
+        if (!name) { errno = ENOMEM; return -1; }
+        memcpy(name, eqn, n); name[n] = 0;
+        int result = setenv(name, separator + 1, 1);
+        free(name);
+        return result;
 #else
         MutString var = (MutString)stoAlloc((unsigned)0, strlen(eqn) + 2);
         MutString value;
@@ -438,6 +442,9 @@ osPutEnv(MutString eqn)
         return ret;
 #endif
 }
+
+#define OS_Has_PutEnvIsKept
+CBool osPutEnvIsKept(void) { return false; }
 
 
 /*****************************************************************************
@@ -1068,6 +1075,39 @@ osAllocShow(void)
 struct osMemMap **
 osMemMap(int mask)
 {
+        /* Explicit roots in the compiler's own PE image. Other loaded images
+         * and native heap blocks are not implicitly registered. */
+        if (mask == OSMEM_IDATA) {
+                static struct osMemMap *data;
+                static struct osMemMap **ranges;
+                if (!ranges) {
+                        char *image = (char *)GetModuleHandle(NULL);
+                        IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)image;
+                        IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(image + dos->e_lfanew);
+                        if (dos->e_magic != IMAGE_DOS_SIGNATURE ||
+                            nt->Signature != IMAGE_NT_SIGNATURE) abort();
+                        unsigned count = nt->FileHeader.NumberOfSections;
+                        data = (struct osMemMap *)calloc(count + 1, sizeof(*data));
+                        ranges = (struct osMemMap **)calloc(count + 1, sizeof(*ranges));
+                        if (!data || !ranges) abort();
+                        IMAGE_SECTION_HEADER *section = IMAGE_FIRST_SECTION(nt);
+                        unsigned n = 0;
+                        for (unsigned i = 0; i < count; ++i) {
+                                DWORD required = IMAGE_SCN_MEM_READ | IMAGE_SCN_MEM_WRITE;
+                                if ((section[i].Characteristics & required) != required ||
+                                    !section[i].Misc.VirtualSize) continue;
+                                data[n].use = OSMEM_IDATA;
+                                data[n].lo = image + section[i].VirtualAddress;
+                                data[n].hi = (char *)data[n].lo + section[i].Misc.VirtualSize;
+                                ranges[n] = &data[n];
+                                ++n;
+                        }
+                        data[n].use = OSMEM_END;
+                        ranges[n] = &data[n];
+                }
+                return ranges;
+        }
+
         static struct osMemMap  mmv[MAX_HEAP_SECTIONS];
         static struct osMemMap *mmvp[MAX_HEAP_SECTIONS];
 
@@ -1411,7 +1451,6 @@ static int osInitAlloc(void)
 static void *osFindStackBase(void *sp)
 {
   MEMORY_BASIC_INFORMATION vmem_info;
-  void *sptr = (void *)&vmem_info;
 
   /*
    * Get information about the region of virtual memory which includes the
@@ -1423,6 +1462,16 @@ static void *osFindStackBase(void *sp)
 
   /* This object must lie in a committed page. */
   if (vmem_info.State != MEM_COMMIT) return (void *) NULL;
+
+#ifdef ENV_CYGWIN
+  /*
+   * The x86-64 stack grows down.  If this routine is inlined, the
+   * relative positions of two locals say nothing about stack growth.
+   * Scan up to the end of the committed region containing sp.
+   */
+  return (void *)((UAInt) vmem_info.BaseAddress + (UAInt) vmem_info.RegionSize);
+#else
+  void *sptr = (void *)&vmem_info;
 
   /* What happens next depends on the direction of stack growth. */
   if ((ULong)sp > (ULong)sptr)
@@ -1441,6 +1490,7 @@ static void *osFindStackBase(void *sp)
      */
     return (void *)(vmem_info.AllocationBase);
   }
+#endif
 }
 
 

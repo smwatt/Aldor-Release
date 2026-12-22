@@ -14,6 +14,7 @@
 ---- Copyright (C) 1990-2026 Stephen M. Watt.
 
 #include "axllib"
+#include "foamcount.as"
 
 +++ `Tuple(T)' provides functions for values of type `Tuple T'.
 +++
@@ -50,7 +51,7 @@ extend Tuple(T: Type): with {
 		rep(t).size::SingleInteger;
 
 	element(t: %, i: SingleInteger): T ==
-		get(T)(rep(t).values, prev(i::BSInt));
+		get(T)(rep(t).values, rtCountMachine(rtCountPrev(rtCount(i))));
 
 	dispose!(t: %): () == {
 		dispose! rep(t).values;

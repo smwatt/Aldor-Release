@@ -25,12 +25,12 @@
 struct SrcPosRawAccess;
 
 class SrcPos {
-public:
+      public:
         SrcPos() = default;
 
         static const SrcPos none;
-        static SrcPos top() noexcept;
-        static SrcPos end() noexcept;
+        static SrcPos       top() noexcept;
+        static SrcPos       end() noexcept;
 
         static void   tableToBuffer(Buffer);
         static void   tableFromBuffer(Buffer);
@@ -52,28 +52,40 @@ public:
         Length   line() const;
         Length   character() const noexcept;
 
-        SrcPos   offset(int) const noexcept;
-        bool     equals(SrcPos) const noexcept;
-        SrcPos   min(SrcPos) const noexcept;
-        SrcPos   max(SrcPos) const noexcept;
-        int      compare(SrcPos) const noexcept;
-        bool     isNone() const noexcept { return equals(none); }
-        bool     isSpecial() const noexcept;
+        SrcPos offset(int) const noexcept;
+        bool   equals(SrcPos) const noexcept;
+        SrcPos min(SrcPos) const noexcept;
+        SrcPos max(SrcPos) const noexcept;
+        int    compare(SrcPos) const noexcept;
+        bool
+        isNone() const noexcept
+        {
+                return equals(none);
+        }
+        bool isSpecial() const noexcept;
 
-        int      lineText(Buffer) const;
-        int      print(FILE *) const;
+        int lineText(Buffer) const;
+        int print(FILE *) const;
 
-        bool     isMacroExpanded() const noexcept;
-        SrcPos   macroExpanded() const noexcept;
+        bool   isMacroExpanded() const noexcept;
+        SrcPos macroExpanded() const noexcept;
 
-        friend bool operator==(SrcPos a, SrcPos b) noexcept
-                { return a.equals(b); }
-        friend bool operator!=(SrcPos a, SrcPos b) noexcept
-                { return !a.equals(b); }
+        friend bool
+        operator==(SrcPos a, SrcPos b) noexcept
+        {
+                return a.equals(b);
+        }
+        friend bool
+        operator!=(SrcPos a, SrcPos b) noexcept
+        {
+                return !a.equals(b);
+        }
 
-private:
+      private:
         struct RawTag {};
-        explicit constexpr SrcPos(ULong bits, RawTag) noexcept : bits_(bits) {}
+        explicit constexpr SrcPos(ULong bits, RawTag) noexcept : bits_(bits)
+        {
+        }
         ULong bits_;
         friend struct SrcPosRawAccess;
 };

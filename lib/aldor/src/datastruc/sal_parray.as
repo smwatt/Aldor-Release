@@ -12,19 +12,11 @@
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{PrimitiveArray}
-\History{Manuel Bronstein}{28/9/98}{created}
-\Usage{import from \this~T}
-\Params{{\em T} & Type & the type of the array entries\\}
-\Descr{\this~provides arrays of entries of type $T$,
-$0$-indexed and without bound checking (the debug version
-of \salli provides bound--checking for primitive arrays).}
-\begin{exports}
-\category{\altype{PrimitiveArrayType} T}\\
-\end{exports}
-#endif
 
+-- Historical documentation: PrimitiveArray: Manuel Bronstein; 28/9/98; created.
+-- Historical documentation: PrimitiveArrayType: Manuel Bronstein; 25/5/2000; created.
++++: Primitive arrays of $T$, $0$-indexed and without bounds checking in release
++++: builds. Debug builds check primitive-array bounds.
 PrimitiveArray(T:Type): PrimitiveArrayType T == add {
 	import from Machine;
 #if DEBUG
@@ -164,133 +156,37 @@ PrimitiveArray(T:Type): PrimitiveArrayType T == add {
 	}
 }
 
-#if ALDOC
-\thistype{PrimitiveArrayType}
-\History{Manuel Bronstein}{25/5/2000}{created}
-\Usage{import from \this~T}
-\Params{{\em T} & Type & the type of the array entries\\}
-\Descr{\this~is the category of primitive arrays whose entries are of type $T$.}
-\begin{exports}
-\category{\altype{FiniteLinearStructureType} T}\\
-\alexp{array}: & (\altype{Pointer}, Z) $\to$ \% &
-conversion from a C--array\\
-\alexp{new}: & Z $\to$ \% & creation of an array\\
-\alexp{pointer}: & \% $\to$ \altype{Pointer} &
-conversion to a C--array\\
-\alexp{resize!}: & (\%, Z, Z) $\to$ \% & resize an array\\
-\alexp{sort!}:
-& (\%, Z, Z, (T, T) $\to$ \altype{Boolean}) $\to$ \% & sort an array\\
-\end{exports}
-\begin{exports}[if $T$ has \altype{SerializableType} then]
-\alexp{read}:
-& (\altype{BinaryReader}, Z) $\to$ \% & read using binary encoding\\
-\alexp{write}:
-& (\altype{BinaryWriter}, \%, Z) $\to$ \altype{BinaryWriter} &
-write using binary encoding\\
-\end{exports}
-\begin{exports}[if $T$ has \altype{TotallyOrderedType} then]
-\alexp{sort!}: & (\%, Z, Z) $\to$ \% & sort an array\\
-\end{exports}
-\begin{aswhere}
-Z &==& \altype{MachineInteger}\\
-\end{aswhere}
-#endif
 
++++: Primitive arrays of entries of type $T$.
 define PrimitiveArrayType(T:Type):Category == FiniteLinearStructureType T with {
+	+++: Views a C array at pointer $p$ with nonnegative size $n$. Use this adapter
+	+++: even though it is a no-op in release builds: debug builds require it for array
+	+++: safety.
 	array: (Pointer, Z) -> %;
+	+++: Returns the C pointer corresponding to the primitive array. Use this adapter for C
+	+++: calls even though it is a no-op in release builds; debug builds require it.
 	pointer: % -> Pointer;
-#if ALDOC
-\alpage{array,pointer}
-\altarget{array}
-\altarget{pointer}
-\Usage{array(p, n)\\ pointer~a}
-\Signatures{
-array: & (\altype{Pointer}, \altype{MachineInteger}) $\to$ \%\\
-pointer: & \% $\to$ \altype{Pointer}\\
-}
-\Params{
-{\em p} & \altype{Pointer} & a C--array\\
-{\em n} & \altype{MachineInteger} & a nonnegative size\\
-{\em a} & \% & A primitive array\\
-}
-\Descr{Use those functions to safely convert between pointers
-returned or needed by C--functions and primitive arrays.
-Those function have no effect
-in the release version of \salli, but they are
-necessary when using the debug version, so it is recommended to use
-them in all cases.}
-#endif
+	+++: Creates $n$ uninitialized entries, where $n$ must be nonnegative.
 	new: Z -> %;
-#if ALDOC
-\alpage{new}
-\Usage{\name~n}
-\Signature{\altype{MachineInteger}}{\%}
-\Params{ {\em n} & \altype{MachineInteger} & a nonnegative size\\ }
-\Retval{Returns a primitive array of $n$ uninitialized entries.}
-#endif
 	if T has SerializableType then {
+		+++: Reads $n$ entries in binary form and returns their primitive array. The count
+		+++: $n$ must be nonnegative.
 		read: (BinaryReader, Z) -> %;
+		+++: Writes the first $n$ entries in binary form and returns the writer after the
+		+++: write. The count $n$ must be nonnegative.
 		write: (BinaryWriter, %, Z) -> BinaryWriter;
-#if ALDOC
-\alpage{read,write}
-\altarget{read}
-\altarget{write}
-\Usage{read(in, n)\\ write(out, a, n)}
-\Signatures{
-read: & (\altype{BinaryReader}, \altype{MachineInteger}) $\to$ \%\\
-write:
-& (\altype{BinaryWriter}, \%, \altype{MachineInteger})
-$\to$ \altype{BinaryWriter}\\
-}
-\Params{
-{\em in} & \altype{BinaryReader} & an input stream\\
-{\em out} & \altype{BinaryWriter} & an output stream\\
-{\em n} & \altype{MachineInteger} & a nonnegative size\\
-{\em a} & \% & A primitive array\\
-}
-\Retval{read(in, n) reads a primitive array of $n$ elements
-in binary format from the stream in and
-returns the array read, while
-write(out, a, n) writes the first $n$ elements of $a$ to the stream out
-and returns the stream after the write.}
-#endif
 	}
+	+++: Ensures storage for $m$ entries, preserving the first $n$ old entries when
+	+++: growing; new entries are uninitialized. Both sizes must be nonnegative. The
+	+++: previous storage may be freed, so retain the result before using the old variable
+	+++: again, as in a := resize!(a,n,m).
 	resize!: (%, Z, Z) -> %;
-#if ALDOC
-\alpage{resize!}
-\Usage{\name(a, n, m)}
-\Signature{(\%,\altype{MachineInteger},\altype{MachineInteger})}{\%}
-\Params{
-{\em a} & \% & a primitive array\\
-{\em n, m} & \altype{MachineInteger} & nonnegative sizes\\
-}
-\Retval{Returns a primitive array of $m$ entries, whose first $n$ entries
-are the first $n$ entries of $a$ and whose remaining entries are
-uninitialized.}
-\Remarks{\name~may free the space previously used by $a$, so
-it is unsafe to use the variable $a$
-after the call, unless it has been assigned to the result
-of the call, as in {\tt a := resize!(a, n, m)}.}
-#endif
+	+++: Sorts the subarray $[a.n,…,a.m]$ in place using $x<y\iff f(x,y)$.
 	sort!: (%, Z, Z, (T, T) -> Boolean) -> %;
 	if T has TotallyOrderedType then {
+		+++: Sorts the subarray $[a.n,…,a.m]$ in place using the ordering of $T$.
 		sort!: (%, Z, Z) -> %;
 	}
-#if ALDOC
-\alpage{sort!}
-\Usage{\name(a, n, m)\\ \name(a, n, m, f)}
-\Signature{(\%,\altype{MachineInteger},\altype{MachineInteger},
-(T,T) $\to$ \altype{Boolean})}{\%}
-\Params{
-{\em a} & \% & a primitive array\\
-{\em n, m} & \altype{MachineInteger} & indices\\
-{\em f} & (T, T) $\to$ \altype{Boolean} & a comparison function\\
-}
-\Descr{Sorts the subarray $[a.n,\dots,a.m]$ using the ordering
-$x < y \iff f(x,y)$. The comparison function $f$ is optional if
-$T$ has \altype{TotallyOrderedType}, in which case the order
-function of $T$ is taken.}
-#endif
 	default {
 		if T has SerializableType then {
 			read(p:BinaryReader, n:Z):% == {

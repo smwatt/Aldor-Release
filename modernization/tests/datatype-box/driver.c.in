@@ -1,0 +1,43 @@
+#include "foam_c.h"
+#include <stdio.h>
+#include <stdint.h>
+extern unsigned long stoBytesAlloc;
+extern void stoRootRegion(void *,void *);
+extern void stoRemoveRootRegion(void *,void *);
+extern int INIT__0_boxround(void);
+DECLS
+struct Payload { FiWord value; };
+static unsigned long checks;
+#define CHECK(e) do { ++checks; if(!(e)) { fprintf(stderr,"Box native check %lu failed: %s\n",checks,#e);return 1;} } while(0)
+static FiBox callBox(FiClos f,FiBox x){return ((FiBox(*)(FiEnv,FiBox))f->prog->fun)(f->env,x);}
+static FiWord adapt(FiBox x){return ((FiWord(*)(FiEnv,FiBox))ADAPT->prog->fun)(ADAPT->env,x);}
+static FiBox extract(FiWord x){return ((FiBox(*)(FiEnv,FiWord))EXTRACT->prog->fun)(EXTRACT->env,x);}
+int main(void){
+ fiInitialiseFpu();INIT__0_boxround();fiCall0(void,MODULE);
+ struct Payload *volatile record=0;
+ stoRootRegion((void *)&record,(void *)(&record+1));
+ record=fi0RecNew(struct Payload,CENSUS_Rec);record->value=123456789;
+ FiBits128 wide={UINT64_MAX,UINT64_C(0x123456789abcdef0)};
+ /* Foreign-owned live slots use the persistent-root API before allocations. */
+ volatile FiBox values[8]={0};
+ stoRootRegion((void *)values,(void *)(values+8));
+ values[0]=FI_BOX_FN_BOX(Int32)(UINT32_C(0x80000000));values[1]=FI_BOX_FN_BOX(Int32)(UINT32_MAX);
+ values[2]=FI_BOX_FN_BOX(Bits32)(UINT32_MAX);values[3]=FI_BOX_FN_BOX(Flo32)(-0.0f);
+ values[4]=FI_BOX_FN_BOX(Flo32)(0x1p-149f);values[5]=FI_BOX_FN_BOX(Bits64)(UINT64_MAX);
+ values[6]=FI_BOX_FN_BOX(Bits128)(wide);values[7]=FI_BOX_FN_BOX(Rec)((FiWord)record);
+ for(unsigned i=0;i<sizeof(values)/sizeof(values[0]);++i){
+  CHECK(callBox(ROUND,values[i])==values[i]);CHECK(callBox(GENERIC,values[i])==values[i]);CHECK(extract(adapt(values[i]))==values[i]);
+ }
+ unsigned long before=stoBytesAlloc;
+ for(unsigned n=0;n<64;++n)for(unsigned i=0;i<sizeof(values)/sizeof(values[0]);++i){
+  CHECK(callBox(ROUND,values[i])==values[i]);CHECK(callBox(GENERIC,values[i])==values[i]);CHECK(extract(adapt(values[i]))==values[i]);
+ }
+ unsigned long transport=stoBytesAlloc-before;CHECK(!EXPECT_WRAPPER_ZERO || transport==0);
+ unsigned long directBefore=stoBytesAlloc;for(unsigned n=0;n<64;++n)for(unsigned i=0;i<8;++i)CHECK(extract(adapt(values[i]))==values[i]);unsigned long direct=stoBytesAlloc-directBefore;CHECK(direct==0);
+ for(unsigned n=0;n<5;++n){fiStoForceGC();CHECK((volatile struct Payload*)FI_BOX_FN_UNBOX(Rec)(values[7])==record);CHECK(record->value==123456789);for(unsigned i=0;i<8;++i)CHECK(extract(adapt(values[i]))==values[i]);}
+ CHECK(callBox(PARTIAL,values[7])==values[7]);before=stoBytesAlloc;CHECK(callBox(PARTIAL,values[7])==values[7]);unsigned long partial=stoBytesAlloc-before;
+ printf("BOX-NATIVE PASS checks=%lu transport_bytes=%lu direct_bytes=%lu partial_bytes=%lu gc_cycles=5\n",checks,transport,direct,partial);
+ stoRemoveRootRegion((void *)values,(void *)(values+8));
+ stoRemoveRootRegion((void *)&record,(void *)(&record+1));
+ return 0;
+}

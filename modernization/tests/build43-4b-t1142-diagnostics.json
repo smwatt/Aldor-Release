@@ -1,0 +1,4 @@
+{
+  "scope": "Expected advisory diagnostics for the two deliberately domain-valued operator getters; no dependent type use. Rep warnings are repaired. All text is compared exactly; no warning suppression.",
+  "stdout": "\"t1142.as\", line 45: \n        operator(t:%):OP                == operator tree t;\r\n.................^\n[L45 C18] #1 (Warning) Function returns a domain that might not be constant (which may cause problems if it is used in a dependent type).\n\n\"t1142.as\", line 46:         local operator(t:Tree):OP       == t.oper;\r\n                     .......................^\n[L46 C24] #2 (Warning) Function returns a domain that might not be constant (which may cause problems if it is used in a dependent type).\n\n"
+}

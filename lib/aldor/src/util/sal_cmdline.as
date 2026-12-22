@@ -16,67 +16,27 @@ macro {
 	Z  == MachineInteger;
 }
 
-#if ALDOC
-\thistype{CommandLine}
-\History{Manuel Bronstein}{7/10/98}{created}
-\Usage{import from \this}
-\Descr{\this~provides utilities for command-line processing.}
-\begin{exports}
-\alexp{arguments}: & \altype{Array} \altype{String} & command line arguments\\
-\alexp{command}: & \altype{String} & command line command\\
-\alexp{flag}: & \altype{Character} $\to$ \altype{List} \altype{String}
-& value of a command line flag\\
-\alexp{flag?}: & \altype{Character} $\to$ \altype{Boolean} &
-test for a command line flag\\
-\end{exports}
-#endif
 
+-- Historical documentation: CommandLine: Manuel Bronstein; 7/10/98; created.
++++: Command-line processing utilities.
 CommandLine: with {
+	+++: The command-line arguments, excluding the command itself.
 	arguments: A String;
-#if ALDOC
-\alpage{arguments}
-\Usage{\name}
-\alconstant{\altype{Array} \altype{String}}
-\Retval{Returns an array containing all the arguments of the command line,
-the command itself is not included.}
-#endif
+	+++: The command, the first word of the command line.
 	command: String;
-#if ALDOC
-\alpage{command}
-\alconstant{\altype{String}}
-\Retval{Returns the command, \ie the first word of the command line.}
-#endif
+	+++: Returns every value associated with flag $c$, or an empty list if absent. The
+	+++: optional string $s$ lists flag codes that cause the rest of an argument to be
+	+++: skipped.
+	+++:
+	+++: For command line myprog -lsalli -l gmp -v, flag(char "l") returns ["salli","gmp"].
 	flag: (Ch, s:String == empty) -> List String;
+	+++: Tests whether flag $c$ occurs. The optional string $s$ lists flag codes that
+	+++: cause the rest of an argument to be skipped.
+	+++:
+	+++: If the command line to the program was `myprog -lsalli -l gmp -v`, then
+	+++: `flag?(char "a")` and `flag?(char "v")` both return true, while
+	+++: `flag?(char "b")` and `flag?(char "a", "l")` both return false.
 	flag?: (Ch, s:String == empty) -> Boolean;
-#if ALDOC
-\alpage{flag}
-\altarget{\name?}
-\Usage{ \name~c\\ \name(c, s)\\ \name?~c\\ \name?(c, s) }
-\Signatures{
-\name:& \altype{Character} $\to$ \altype{List} \altype{String}\\
-\name:& (\altype{Character},\altype{String})$\to$\altype{List} \altype{String}\\
-\name?: & \altype{Character} $\to$ \altype{Boolean}\\
-\name?: & (\altype{Character}, \altype{String}) $\to$ \altype{Boolean}\\
-}
-\Params{
-{\em c} & \altype{Character} & flag code to look for\\
-{\em s} & \altype{String} & special flag codes (optional)\\
-}
-\Retval{
-\name(c) returns all the values of the flag c each time it is present
-in the command line, an empty list otherwise.\\
-\name?(c) returns \true~if the flag c is present in the command line,
-\false~otherwise.\\
-In both functions, the optional argument s contains a list of
-flag codes which cause the rest of the argument to be skipped.
-}
-\begin{asex}
-If the command line to the program was {\tt myprog -lsalli -l gmp -v}, then
-{\tt \name?(char "a")} and {\tt \name?(char "v")} both return \true, while
-{\tt \name?(char "b")} and {\tt \name?(char "a", "l")} both return \false.
-In addition, {\tt \name(char "l")} returns the list {\tt [``salli'', ``gmp'']}.
-\end{asex}
-#endif
 } == add {
 	import {
 		mainArgc:  Z;

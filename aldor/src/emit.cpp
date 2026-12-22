@@ -15,6 +15,10 @@
 
 # include "axlphase.h"
 # include "compcfg.h"
+# include "docgen.h"
+# include "docformat.h"
+# include "doclinks.h"
+# include <filesystem>
 
 /****************************************************************************
  *
@@ -97,6 +101,8 @@ emitSelect(MutString arg)
         else if (ftypeIs(ft,FTYPENO_SYMEEXPR)) ftn = FTYPENO_SYMEEXPR;
         else if (ftypeIs(ft,FTYPENO_SYMEEXPREXTENDED))
                                                ftn = FTYPENO_SYMEEXPREXTENDED;
+        else if (ftypeIs(ft,FTYPENO_DOC_MARKDOWN)) ftn = FTYPENO_DOC_MARKDOWN;
+        else if (ftypeIs(ft,FTYPENO_DOC_LATEX))    ftn = FTYPENO_DOC_LATEX;
 
         else if (ftypeEqual(ft, "lsp"))        ftn = FTYPENO_LISP;
         else if (ftypeEqual(ft, "c"))          ftn = FTYPENO_C;
@@ -158,6 +164,11 @@ emitSetOutputFile(FTypeNo ftno, MutString fname)
 {
         if (emitOutputFileName[ftno]) emitOutputFileName[ftno].free();
         emitOutputFileName[ftno] = FileName::parse(fname);
+#if defined(ENV_CYGWIN)
+        /* The linker appends .exe.  Check the actual output on a relink. */
+        if (ftno == FTYPENO_EXEC && !*emitOutputFileName[ftno].type())
+                emitOutputFileName[ftno].setType(FTYPE_EXEC);
+#endif
         return 0;
 }
 
@@ -244,7 +255,8 @@ emitDoneOptions(int argc, MutString *argv)
                   emitDo[FTYPENO_FOAMEXPR] || emitDo[FTYPENO_SYMEEXPR] ||
                   emitDo[FTYPENO_LISP]     || emitDo[FTYPENO_C]        ||
                   emitDo[FTYPENO_OBJECT]   || emitDo[FTYPENO_EXEC]     ||
-                  emitDo[FTYPENO_AXLMAINC]  || emitDoRun || emitDoInterp);
+                  emitDo[FTYPENO_AXLMAINC] || emitDo[FTYPENO_DOC_MARKDOWN] ||
+                  emitDo[FTYPENO_DOC_LATEX] || emitDoRun || emitDoInterp);
 
         emitNeed[FTYPENO_INTERMED] |= emitDoInterp;
 
@@ -304,6 +316,9 @@ emitDoneOptions(int argc, MutString *argv)
 # define        emitInfoIsAXLmain(fi)   ((fi)->isAXLmain)
 # define        emitInfoIsStdIn(fi)     ((fi)->isStdIn)
 
+static bool emitSameDocumentationFile(FileName, FileName);
+static void emitCheckDocumentationFiles(EmitInfo);
+
 EmitInfo
 emitInfoNew(FileName srcfn)
 {
@@ -311,6 +326,7 @@ emitInfoNew(FileName srcfn)
                                  FTYPENO_OLDABSYN, FTYPENO_INTERMED,
                                  FTYPENO_FOAMEXPR, FTYPENO_SYMEEXPR,
                                  FTYPENO_SYMEEXPREXTENDED,
+                                 FTYPENO_DOC_MARKDOWN, FTYPENO_DOC_LATEX,
                                  FTYPENO_LISP, -1};
         EmitInfo        finfo;
         MutString          dir;
@@ -319,6 +335,8 @@ emitInfoNew(FileName srcfn)
 
         finfo = (EmitInfo) stoAlloc((unsigned) OB_Other, sizeof(*finfo));
         finfo->flist = listNil<FileName>;
+        finfo->sourceDocumentation = nullptr;
+        finfo->documentation = nullptr;
         emitInfoFnameTempV(finfo) = NULL;
 
         for (i = 0; i < FTYPENO_LIMIT; i++) {
@@ -346,6 +364,7 @@ emitInfoNew(FileName srcfn)
          * running axiomxl inside a debugger and aborting the debugger.
          */
 
+        emitCheckDocumentationFiles(finfo);
         return finfo;
 }
 
@@ -400,6 +419,8 @@ emitInfoFree(EmitInfo finfo)
         int i;
 
         if (!finfo) return;
+        aldor::documentation::docFree(finfo->documentation);
+        docFreeAttachments(finfo->sourceDocumentation);
 
         if (emitInfoFnameTempV(finfo)) {
                 for (i = 0; emitInfoFnameTemp(finfo, i); i++) {
@@ -670,6 +691,8 @@ emitIsGeneratedFile(FileName fn)
 
         tno = ftypeNo(fn.type());
         switch (tno) {
+        case FTYPENO_DOC_MARKDOWN: hd1 = docMarkdownHeader; break;
+        case FTYPENO_DOC_LATEX:    hd1 = docLatexHeader; break;
         case FTYPENO_C:    hd1 = emitCHdFmt1;    break;
         case FTYPENO_LISP: hd1 = emitLispHdFmt1; break;
 
@@ -706,6 +729,9 @@ emitIsGeneratedFile(FileName fn)
 local void
 emitFileRename(EmitInfo finfo, FTypeNo ft)
 {
+        // Documentation uses its selected filename directly. The historical
+        // backend cleanup rename must not move a refused, user-authored file.
+        if (ft == FTYPENO_DOC_MARKDOWN || ft == FTYPENO_DOC_LATEX) return;
         FileName srcfn = emitSrcFile(finfo);
         String      name  = srcfn.name();
         FileName ofn   = emitFileName(finfo, ft);
@@ -839,7 +865,10 @@ emitTheIntermed(EmitInfo finfo, List<Syme> sl, Foam foam, AbSyn macs)
         fn  = emitFileName(finfo, FTYPENO_INTERMED);
         emitInfoInUse(finfo, FTYPENO_INTERMED) = true;
         lib = libWrite(fn);
-        libPutSymes(lib, sl, foam);
+        // Macro syntax can raise the required reader version. Establish it
+        // before libPutSymes chooses the version-dependent type trailer.
+        libPrepareMacros(lib, macs);
+        libPutSymes(lib, sl, foam, finfo->documentation);
         libPutFoamSymes(lib, foam);
         libPutMacros(lib, macs);
         foam = libPutFoam(lib, foam);
@@ -874,8 +903,152 @@ emitTheDependencies     (EmitInfo finfo)
         printf("\n");
 }
 
+// Output identity must include path aliases, not just FileName's spelling.
+// The error-code overloads leave ordinary file-opening diagnostics in charge
+// when a path cannot be inspected. No filesystem work occurs without docs.
+static bool
+emitSameDocumentationFile(FileName left, FileName right)
+{
+        MutString             ltext = left.unparse(), rtext = right.unparse();
+        std::filesystem::path lpath(ltext), rpath(rtext);
+        strFree(ltext);
+        strFree(rtext);
+        std::error_code lerror, rerror;
+        auto lcanonical = std::filesystem::weakly_canonical(lpath, lerror);
+        auto rcanonical = std::filesystem::weakly_canonical(rpath, rerror);
+        if (!lerror && !rerror && lcanonical == rcanonical)
+                return true;
+        std::error_code error;
+        return std::filesystem::equivalent(lpath, rpath, error) && !error;
+}
+
+// Validate before *any* selected output can truncate an input or catalog.
+// No path inspection occurs during ordinary compilation without doc output.
+static void
+emitCheckDocumentationFiles(EmitInfo finfo)
+{
+        if (!emitIsOutputNeeded(finfo, FTYPENO_DOC_MARKDOWN) &&
+            !emitIsOutputNeeded(finfo, FTYPENO_DOC_LATEX))
+                return;
+        FTypeNo formats[] = {FTYPENO_DOC_MARKDOWN, FTYPENO_DOC_LATEX};
+        for (auto format : formats) {
+                if (!emitIsOutputNeeded(finfo, format))
+                        continue;
+                FileName output = emitFileName(finfo, format);
+                bool collision = emitSameDocumentationFile(output, emitSrcFile(finfo));
+                for (int ft = 0; ft < FTYPENO_LIMIT && !collision; ++ft) {
+                        if (ft == FTYPENO_SRC || ft == format ||
+                            !emitIsOutputNeeded(finfo,
+                                                static_cast<FTypeNo>(ft)))
+                                continue;
+                        collision = emitSameDocumentationFile(
+                                output,
+                                emitFileName(finfo, static_cast<FTypeNo>(ft)));
+                }
+                if (collision) {
+                        MutString name = output.unparse();
+                        comsgFatal(NULL, ALDOR_F_DocOutputCollision, name);
+                        strFree(name);
+                }
+        }
+        const char *catalog = aldor::documentation::docTargetsPath();
+        if (!catalog)
+                return;
+        FileName path = FileName::parse(catalog);
+        bool collision = emitSameDocumentationFile(path, emitSrcFile(finfo));
+        for (int ft = 0; ft < FTYPENO_LIMIT && !collision; ++ft) {
+                if (ft == FTYPENO_SRC ||
+                    !emitIsOutputNeeded(finfo, static_cast<FTypeNo>(ft)))
+                        continue;
+                collision = emitSameDocumentationFile(
+                        path, emitFileName(finfo, static_cast<FTypeNo>(ft)));
+        }
+        path.free();
+        if (collision)
+                comsgFatal(NULL, ALDOR_F_DocOutputCollision, catalog);
+}
+
+// Both formats consume one typed source view; neither changes executable IR.
+void
+emitTheDocumentation(EmitInfo finfo)
+{
+        bool md = emitIsOutputNeeded(finfo, FTYPENO_DOC_MARKDOWN);
+        bool tex = emitIsOutputNeeded(finfo, FTYPENO_DOC_LATEX);
+        if (!md && !tex)
+                return;
+        if (!finfo->documentation) {
+                FTypeNo formats[] = {FTYPENO_DOC_MARKDOWN, FTYPENO_DOC_LATEX};
+                for (auto ft : formats) {
+                        if (!emitIsOutputNeeded(finfo, ft))
+                                continue;
+                        MutString name = emitFileName(finfo, ft).unparse();
+                        comsgWarning(NULL, ALDOR_W_NotCreatingFile, name);
+                        strFree(name);
+                        emitSetDone(ft);
+                }
+                return;
+        }
+        aldor::documentation::docDiagnostics(*finfo->documentation);
+        if (md)
+                md = emitIsOutputNeededOrWarn(finfo, FTYPENO_DOC_MARKDOWN);
+        if (tex)
+                tex = emitIsOutputNeededOrWarn(finfo, FTYPENO_DOC_LATEX);
+        FTypeNo formats[] = {FTYPENO_DOC_MARKDOWN, FTYPENO_DOC_LATEX};
+        for (auto ft : formats) {
+                if (!(ft == FTYPENO_DOC_MARKDOWN ? md : tex))
+                        continue;
+                FileName name = emitFileName(finfo, ft).copy();
+                emitInfoFname(finfo, ft).free();
+                emitInfoFname(finfo, ft) = name;
+        }
+        emitInfoInUse(finfo, FTYPENO_DOC_MARKDOWN) = md;
+        emitInfoInUse(finfo, FTYPENO_DOC_LATEX) = tex;
+        aldor::documentation::TargetCatalog targets(
+                emitSrcFile(finfo),
+                emitIsOutputNeeded(finfo, FTYPENO_INTERMED)
+                        ? emitFileName(finfo, FTYPENO_INTERMED)
+                        : FileName(),
+                emitFileName(finfo, FTYPENO_DOC_MARKDOWN),
+                emitFileName(finfo, FTYPENO_DOC_LATEX));
+        FILE *mdFile =
+                md ? fileWrOpen(emitFileName(finfo, FTYPENO_DOC_MARKDOWN))
+                   : NULL;
+        FILE *texFile =
+                tex ? fileWrOpen(emitFileName(finfo, FTYPENO_DOC_LATEX)) : NULL;
+        aldor::documentation::docRender(
+                *finfo->documentation, mdFile,
+                emitFileName(finfo, FTYPENO_DOC_MARKDOWN), texFile,
+                emitFileName(finfo, FTYPENO_DOC_LATEX),
+                aldor::documentation::TargetCatalog::lookup, &targets,
+                aldor::documentation::TargetCatalog::notice);
+        // The emitter owns the streams. Register destinations only after their
+        // complete output, including close, succeeds; retain an ordinary warning
+        // rather than changing the program's compilation result on I/O failure.
+        auto finish = [&](FILE *file, FTypeNo ft,
+                          aldor::documentation::Format format) {
+                if (!file)
+                        return;
+                bool failed = fflush(file) == EOF || ferror(file);
+                if (fclose(file) == EOF)
+                        failed = true;
+                emitInfoInUse(finfo, ft) = false;
+                if (failed) {
+                        targets.discardOutput(format);
+                        MutString name = emitFileName(finfo, ft).unparse();
+                        comsgWarning(NULL, ALDOR_W_DocOutput, name);
+                        strFree(name);
+                }
+        };
+        finish(mdFile, FTYPENO_DOC_MARKDOWN,
+               aldor::documentation::Format::Markdown);
+        finish(texFile, FTYPENO_DOC_LATEX, aldor::documentation::Format::Latex);
+        targets.save();
+        emitSetDone(FTYPENO_DOC_MARKDOWN);
+        emitSetDone(FTYPENO_DOC_LATEX);
+}
+
 /*
- * Emit lisp-readable symbol meaning information to the .asx file.
+ * Emit extended symbol meaning information to the .axy file.
  */
 void
 emitTheSymbolExprExtended(EmitInfo finfo, List<Syme> symes, AbSyn macs)
@@ -1036,7 +1209,7 @@ emitTheC(EmitInfo finfo, List<CCode> cco)
                                         }
                                         nf = (i > 1) ? i-1 : i;
 
-                                        sprintf(fnnew + k, "%.*d",
+                                        snprintf(fnnew + k, sizeof fnnew - k, "%.*d",
                                                 FN_SUFF_LEN, nf);
 
                                         fname = FileName::create(fn.dir(), fnnew, fn.type());
@@ -1053,7 +1226,9 @@ emitTheC(EmitInfo finfo, List<CCode> cco)
                                 if (emitDoLineNos && ccLineNos())
                                         fprintf(fout, "#line 1 \"%s.as\"\n\n",
                                                 fn.name());
-                                fprintf(fout, "#include \"foam_c.h\"");
+                                genCWriteNonAssocPolicy(fout);
+                                genCWriteMustTailPolicy(fout);
+                                genCWriteRuntimeInclude(fout);
                                 if (l > 1)
                                         fprintf(fout, "\n#include \"%s\"",
                                                 hfn.unparseStatic());

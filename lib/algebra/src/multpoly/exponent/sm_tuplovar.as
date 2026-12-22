@@ -10,13 +10,14 @@
 
 #include "algebra"
 
-+++ `OrderedVariableTuple(t)' creates a finite ordered set of variables 
-+++ from a tuple of symbols.
-+++ The first element in the tuple is the biggest variable in the domain.
-+++ Author: Marc Moreno Maza
-+++ Date Created: 23/05/01 
-+++ Date Last Update: 09/07/01
+-- Author: Marc Moreno Maza
+-- Date Created: 23/05/01
+-- Date Last Update: 09/07/01
 
+-- Historical documentation: OrderedVariableTuple: Marc Moreno Maza; 08/07/01; created.
++++: Finite ordered variables defined by the symbols in $t$, with the first symbol
++++: giving the greatest variable. Implemented by OrderedVariableList using the same
++++: symbols in the same order.
 OrderedVariableTuple(t:Tuple Symbol): FiniteVariableType with {
 
 } == (OrderedVariableList(ls) add { 
@@ -28,20 +29,3 @@ OrderedVariableTuple(t:Tuple Symbol): FiniteVariableType with {
      }
      ls == list(t);
 })
-
-
-
-#if ALDOC
-\thistype{OrderedVariableTuple}
-\History{Marc Moreno Maza}{08/07/01}{created}
-\Usage{import from \this~t}
-\Params{
-{\em t} & \astype{Tuple}~\astype{Symbol} & The symbols defining the variables of the type \\
-}
-\Descr{\this~{\em t}~implements the finite set of ordered variables given by {\em t}.\\
-\this~{\em t} is implemented as \astype{OrderedVariableList}~{\em l}
-where {\em l} is the list of items in {\em t} in the same order.}
-\begin{exports}
-\category{\astype{FiniteVariableType}} \\
-\end{exports}
-#endif

@@ -14,18 +14,12 @@ macro {
 	Z  == MachineInteger;
 }
 
-#if ALDOC
-\thistype{List}
-\History{Manuel Bronstein}{28/9/98}{created}
-\Usage{import from \this~T}
-\Params{{\em T} & Type & the type of the list entries\\}
-\Descr{\this~provides lists of entries of type $T$, $1$-indexed and without
-bound checking.}
-\begin{exports}
-\category{\altype{ListType} T}\\
-\end{exports}
-#endif
 
+-- Historical documentation: List: Manuel Bronstein; 28/9/98; created.
+-- Historical documentation: ListException: Manuel Bronstein; 10/7/2001; created.
+-- Historical documentation: ListExceptionType: Manuel Bronstein; 10/7/2001; created.
+-- Historical documentation: ListType: Manuel Bronstein; 9/7/2001; created.
++++: Lists of $T$, $1$-indexed and without bounds checking.
 List(T:Type): ListType T == add {
 	Rep == Record(elt:T, next:%);
 	import from Rep;
@@ -367,282 +361,87 @@ List(T:Type): ListType T == add {
 	}
 }
 
-#if ALDOC
-\thistype{ListException}
-\History{Manuel Bronstein}{10/7/2001}{created}
-\Usage{
-throw \this\\
-try \dots catch E in \{ E has \altype{ListExceptionType} $=>$ \dots \}
-}
-\Descr{\this~is an exception type thrown by list access.}
-#endif
++++: ListException is an exception type thrown by list access.
++++:
++++: ~~~aldor
++++: throw ListException
++++: try ... catch E in { E has ListExceptionType => ... }
++++: ~~~
 ListException: ListExceptionType == add;
 
-#if ALDOC
-\thistype{ListExceptionType}
-\History{Manuel Bronstein}{10/7/2001}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of exceptions thrown by list access.}
-#endif
++++: Exceptions raised by list access.
 define ListExceptionType:Category == with;
 
-#if ALDOC
-\thistype{ListType}
-\History{Manuel Bronstein}{9/7/2001}{created}
-\Usage{\this~T: Category}
-\Params{{\em T} & Type & the type of the list entries\\}
-\Descr{\this~is the category of lists of entries of type $T$.}
-\begin{exports}
-\category{\altype{BoundedFiniteLinearStructureType} T}\\
-\category{\altype{DynamicDataStructureType} T}\\
-\alexp{$+$}: & (\%, \altype{MachineInteger}) $\to$ \% & translate the base\\
-\alexp{append!}: & (\%, T) $\to$ \% & adds an entry at the end\\
-\alexp{append!}: & (\%, \%) $\to$ \% & adds a list at the end\\
-\alexp{cons}: & (T, \%) $\to$ \% & adds an entry at the front\\
-\alexp{delete!}: & (\%, \altype{MachineInteger}) $\to$ \% & remove an entry\\
-\alexp{first}: & \% $\to$ T & first entry\\
-\alexp{merge!}:
-& (\%, \%, (T, T) $\to$ \altype{Boolean}) $\to$ \% & merge sorted lists\\
-\alexp{rest}: & \% $\to$ \% & all entries after the first\\
-\alexp{reverse}: & \% $\to$ \% & reverse a list\\
-\alexp{reverse!}: & \% $\to$ \% & reverse a list in--place\\
-\alexp{setFirst!}: & (\%, T) $\to$ T & changes the first element of a list\\
-\alexp{setRest!}: & (\%, \%) $\to$ \% & changes the rest of a list\\
-\alexp{sort!}: & (\%, (T, T) $\to$ \altype{Boolean}) $\to$ \% & sort a list\\
-\alexp{split!}: & (\%, T $\to$ \altype{Boolean}) $\to$ (\%, \%) & split a list\\
-\end{exports}
-\begin{exports}[if $T$ has \altype{PrimitiveType} then]
-\alexp{find}: & (T, \%) $\to$ (\%, \altype{MachineInteger}) & linear search\\
-\end{exports}
-\begin{exports}[if $T$ has \altype{TotallyOrderedType} then]
-\category{\altype{TotallyOrderedType}}\\
-\alexp{merge!}: & (\%, \%) $\to$ \% & merge sorted lists\\
-\alexp{sort!}: & \% $\to$ \% & sort a list\\
-\end{exports}
-#endif
 
++++: Lists with entries of type $T$.
 define ListType(T:Type): Category == Join(BoundedFiniteLinearStructureType T,
 					DynamicDataStructureType T) with {
+	+++: Returns the tail beginning at element $n+1$ without copying: $l+0$ is $l$,
+	+++: $l+1$ starts at its second element, and so on. For example,
+	+++: $[1,2,3,4,5]+2=[3,4,5]$.
 	+: (%, Z) -> %;
-#if ALDOC
-\alpage{$+$}
-\Usage{l \name~n}
-\Signature{(\%, \altype{MachineInteger})}{\%}
-\Params{
-{\em l} & \% & a list\\
-{\em n} & \altype{MachineInteger} & an index\\
-}
-\Retval{$l\name n$ returns the sublist of $l$ starting at the
-${(n+1)}^{{\rm st}}$ element of $l$, \ie $l + 0$ returns $l$, $l + 1$
-returns the subslist starting at the second element of $l$, etc\dots.
-No copy of $l$ is made.}
-\begin{asex}
-If $l$ is the list of \altype{MachineInteger} $[1,2,3,4,5]$,
-then $l + 2$ is the list $[3,4,5]$.
-\end{asex}
-#endif
+	+++: Appends element $x$ to $l$ and returns the resulting list. The first list is
+	+++: modified without copying. Retain the returned list before using the old variable
+	+++: again, as in `l := append!(l, x)`.
 	append!: (%, T) -> %;
+	+++: Appends the entries of the second list to the first and returns the resulting list.
+	+++: The first list is modified without copying. Retain the returned list before using
+	+++: the old variable again, as in `l := append!(l, x)`.
 	append!: (%, %) -> %;
-#if ALDOC
-\alpage{append!}
-\Usage{\name(l, x)\\ \name(l, s)}
-\Signatures{
-\name: & (\%, T) $\to$ \%\\
-\name: & (\%, \%) $\to$ \%\\
-}
-\Params{
-{\em l,s} & \% & lists\\
-{\em x} & T & an entry\\
-}
-\Retval{\name(l,x) and \name(l,s) return the lists
-$[l,x]$ and $[l,s]$ respectively.}
-\Remarks{\name~does not make a copy of $l$, which is therefore
-modified after the call. It is unsafe to use the variable $l$
-after the call, unless it has been assigned to the result
-of the call, as in {\tt l := append!(l, x)}.}
-\alseealso{\alexp{cons}}
-#endif
+	+++: Prepends $x$ to $l$ without copying $l$.
 	cons: (T, %) -> %;
-#if ALDOC
-\alpage{cons}
-\Usage{\name(x, l)}
-\Signature{(T, \%)}{\%}
-\Params{
-{\em x} & T & an entry\\
-{\em l} & \% & a list\\
-}
-\Retval{Returns the list $[x, l]$. Does not make a copy of $l$.}
-\alseealso{\alexp{append!}}
-#endif
+	+++: Returns $l$ with element $l.n$ removed, without copying the list.
 	delete!: (%, Z) -> %;
-#if ALDOC
-\alpage{delete!}
-\Usage{\name(l, n)}
-\Signature{(\%, \altype{MachineInteger})}{\%}
-\Params{
-{\em l} & \% & a list\\
-{\em n} & \altype{MachineInteger} & an index\\
-}
-\Retval{Returns the list $l$ with $l.n$ removed. Does not make a copy of $l$.}
-#endif
 	if T has PrimitiveType then {
+		+++: Returns (b,i). If $t$ occurs in $l$, $i$ is its first position and $b$
+		+++: is the tail starting at that entry. Otherwise $b$ is empty and $i$ is
+		+++: undefined. No copy is made, so a nonempty $b$ shares data with $l$. The list
+		+++: need not be sorted; expected complexity is linear in its size. Repeated searches
+		+++: can find every occurrence, as in this example with machine-integer lists.
+		+++:
+		+++: ~~~aldor
+		+++: l1 := [1,6,2,5,3,7,2,4];
+		+++: (l2, n) := find(2, l1);       -- l2 = [2,5,3,7,2,4], n = 3
+		+++: (l3, n) := find(2, rest l2);  -- l3 = [2,4], n = 4
+		+++: (l4, n) := find(2, rest l3);  -- l4 = empty
+		+++: ~~~
 		find: (T, %) -> (%, Z);
-#if ALDOC
-\alpage{find}
-\Usage{\name(t, l)}
-\Signature{(T, \%)}{(\%, \altype{MachineInteger})}
-\Params{
-{\em t} & T & the value to search for\\
-{\em l} & \% & a list\\
-}
-\Retval{Returns (b, i) such that:
-\begin{itemize}
-\item if b is not \alfunc{FiniteLinearStructureType}{empty},
-then $l.i = t$ is the first occurence
-of t in l, and b is the sublist of l starting at $l.i$,
-\item if b is \alfunc{FiniteLinearStructureType}{empty},
-then i is undefined and t does not occur in l.
-\end{itemize}
-The list a does not need to be sorted, and the complexity is expected
-to be linear in its size.}
-\Remarks{No copy of l is made:
-if b is not \alfunc{FiniteLinearStructureType}{empty},
-then its data is shared with l.
-This function allows all the occurences of t to be found
-successively in a list, as in the example below.}
-\begin{asex}
-If {\tt l1} is the list of \altype{MachineInteger} [1,6,2,5,3,7,2,4],
-then {\tt (l2, n) := find(2, l1)} sets {\tt l2} to [2,5,3,7,2,4]
-and {\tt n} to 3, the further call {\tt (l3, n) := find(2, rest l2)}
-sets {\tt l3} to [2,4] and {\tt n} to 4, and the further call
-{\tt (l4, n) := find(2, rest l3)} sets {\tt l4} to
-\alfunc{FiniteLinearStructureType}{empty}.
-\end{asex}
-#endif
 	}
+	+++: Returns the first entry of a nonempty list.
 	first: % -> T;
-#if ALDOC
-\alpage{first}
-\Usage{\name~l}
-\Signature{\%}{T}
-\Params{ {\em l} & \% & a nonempty list\\ }
-\Retval{Returns the first entry of $l$.}
-#endif
+	+++: Merges two lists sorted using $x<y\iff f(x,y)$, retaining all their elements in
+	+++: that order. No copies are made: both input lists may be modified. Retain the
+	+++: returned list before reusing either old variable.
 	merge!: (%, %, (T, T) -> Boolean) -> %;
 	if T has TotallyOrderedType then {
 		TotallyOrderedType;
+		+++: Merges two lists sorted using the ordering of $T$, retaining all their elements
+		+++: in that order. No copies are made: both input lists may be modified. Retain the
+		+++: returned list before reusing either old variable.
 		merge!: (%, %) -> %;
-#if ALDOC
-\alpage{merge!}
-\Usage{\name($l_1,l_2$)\\ \name($l_1, l_2$, f)}
-\Signature{(\%,\%,(T,T) $\to$ \altype{Boolean})}{\%}
-\Params{
-$l_1,l_2$ & \% & sorted lists\\
-{\em f} & (T, T) $\to$ \altype{Boolean} & a comparison function\\
-}
-\Descr{Given sorted $l_i = [t_{i1},t_{i2},\dots]$ where $f(t_{ij}, t_{ik})$
-is \true{} whenever $j < k$, returns the list containing all the
-elements of $l_1$ and $l_2$, sorted using the ordering
-$x < y \iff f(x,y)$. The comparison function $f$ is optional if
-$T$ has \altype{TotallyOrderedType}, in which case the order
-function of $T$ is taken.}
-\Remarks{\name~does not make copies of $l_1$ and $l_2$, which are therefore
-modified after the call. It is unsafe to use the variable $l_1$ and $l_2$
-after the call, unless the result of the call has been assigned,
-as in {\tt l := \name($l_1,l_2$)}.}
-\alseealso{\alexp{sort!}}
-#endif
 	}
+	+++: Returns the tail of a nonempty list after its first entry, without copying it.
 	rest: % -> %;
-#if ALDOC
-\alpage{rest}
-\Usage{\name~l}
-\Signature{\%}{\%}
-\Params{ {\em l} & \% & a nonempty list\\ }
-\Retval{Returns $l$ with the first element removed.
-Does not make a copy of $l$.}
-\alseealso{\alexp{setRest!}}
-#endif
+	+++: Returns a copy with the entries in reverse order.
 	reverse: % -> %;
+	+++: Reverses the list in place without copying it. Retain the returned list before
+	+++: using the old variable again, as in `l := reverse! l`.
 	reverse!: % -> %;
-#if ALDOC
-\alpage{reverse}
-\altarget{\name!}
-\Usage{\name~l\\ \name!~l}
-\Signature{\%}{\%}
-\Params{ {\em l} & \% & a list\\ }
-\Retval{\name(l) returns a copy of $l$ with the elements in reverse order,
-while \name!(l) reverses $l$ without copying it.}
-\Remarks{\name!~does not make a copy of $l$, which is therefore
-modified after the call. It is unsafe to use the variable $l$
-after the call, unless it has been assigned to the result
-of the call, as in {\tt l := reverse!~l}.}
-#endif
+	+++: Replaces the first entry of a nonempty list by $t$, returning $t$. The list
+	+++: is modified without copying.
 	setFirst!: (%, T) -> T;
-#if ALDOC
-\alpage{setFirst!}
-\Usage{\name(l,t)}
-\Signature{(\%,T)}{T}
-\Params{
-{\em l} & \% & a nonempty list\\
-{\em t} & \% & an element\\
-}
-\Descr{Replaces the first element of {\em l} by {\em t} and returns {\em t}.}
-\Remarks{\name(l,t) does not make a copy of {\em l}, which is therefore
-modified after the call.}
-\alseealso{\alexp{setRest!}}
-#endif
+	+++: Replaces the tail of a nonempty list by $t$, producing [first(l),t], and returns
+	+++: $t$. The list is modified without copying.
 	setRest!: (%, %) -> %;
-#if ALDOC
-\alpage{setRest!}
-\Usage{\name(l,t)}
-\Signature{(\%,\%)}{\%}
-\Params{
-{\em l} & \% & a nonempty list\\
-{\em t} & \% & a list\\
-}
-\Descr{Replaces l by the list {\tt [first(l),t]} and returns t.}
-\Remarks{\name(l,t) does not make a copy of {\em l}, which is therefore
-modified after the call.}
-\alseealso{\alexp{setFirst!}}
-#endif
+	+++: Sorts $l$ in place using $x<y\iff f(x,y)$. When $T$ has
+	+++: TotallyOrderedType, $f$ is optional and its ordering is used. No copy is made;
+	+++: retain the returned list before using the old variable again, as in `l := sort! l`.
 	sort!: (%, (T, T) -> Boolean) -> %;
 	if T has TotallyOrderedType then sort!: % -> %;
-#if ALDOC
-\alpage{sort!}
-\Usage{\name~l\\ \name(l, f)}
-\Signature{(\%,(T,T) $\to$ \altype{Boolean})}{\%}
-\Params{
-{\em l} & \% & a list\\
-{\em f} & (T, T) $\to$ \altype{Boolean} & a comparison function\\
-}
-\Descr{Sorts the list $a$ using the ordering
-$x < y \iff f(x,y)$. The comparison function $f$ is optional if
-$T$ has \altype{TotallyOrderedType}, in which case the order
-function of $T$ is taken.}
-\Remarks{\name~does not make a copy of $l$, which is therefore
-modified after the call. It is unsafe to use the variable $l$
-after the call, unless it has been assigned to the result
-of the call, as in {\tt l := \name~l}.}
-\alseealso{\alexp{merge!}}
-#endif
+	+++: Partitions $l$ into lists $l_t$ and $l_f$ containing respectively the
+	+++: entries for which $f$ is true and false. The original list is destroyed: no new
+	+++: list is allocated, and its nodes are relinked into the two results.
 	split!: (%, T -> Boolean) -> (%, %);
-#if ALDOC
-\alpage{split!}
-\Usage{\name(l, f)}
-\Signature{(\%,T $\to$ \altype{Boolean})}{(\%,\%)}
-\Params{
-{\em l} & \% & a list\\
-{\em f} & T $\to$ \altype{Boolean} & a predicate\\
-}
-\Retval{Returns sublists $l_t$ and $l_f$ of \emph{l} such
-that $l_t$ is the list of elements of \emph{l} for which \emph{f}
-is \true, and $l_f$ is the list of elements of \emph{l} for which \emph{f}
-is \false.}
-\Remarks{\name~does not make a copy of \emph{l}, which is therefore
-destroyed after the call. No new list is created by \name, but
-the elements of \emph{l} are relinked into $l_t$ and $l_f$.}
-#endif
 	default {
 		if T has TotallyOrderedType then {
 			sort!(a:%):%		== sort!(a, <$T);

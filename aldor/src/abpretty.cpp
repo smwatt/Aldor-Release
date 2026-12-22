@@ -14,7 +14,84 @@
 // Copyright (C) 1990-2026 Stephen M. Watt.
 
 # include "axlobs.h"
+# include "unicode.h"
 
+static const Matchfix *
+abMatchfix(String name)
+{
+        for (const auto &op : matchfixes)
+                if (*name == *op.symbol && strcmp(name, op.symbol) == 0)
+                        return &op;
+        return nullptr;
+}
+
+static bool
+abPlainSourceName(String s)
+{
+        if (!s[0] || !((s[0] >= 'A' && s[0] <= 'Z') ||
+                       (s[0] >= 'a' && s[0] <= 'z') || s[0] == '%'))
+                return false;
+        for (const unsigned char *p = (const unsigned char *) s; *p; ++p)
+                if (*p >= 128 ||
+                    !(isalnum(*p) || *p == '%' || *p == '!' || *p == '?'))
+                        return false;
+        return keyTag(s) == TK_LIMIT;
+}
+
+static std::string
+abSourceName(String name)
+{
+        std::string_view s(name);
+        std::string      out;
+        // Existing symbolic operator vocabulary already has valid source syntax.
+        if (!s.empty() && !isalnum((unsigned char) s[0]) &&
+            keyTag(name) != TK_LIMIT && s[0] != '?')
+                return std::string(s);
+        bool keyword = keyTag(name) != TK_LIMIT;
+        for (size_t i = 0; i < s.size();) {
+                size_t   begin = i;
+                uint32_t c;
+                if (!aldor::unicode::decode(s, i, c))
+                        return std::string(s);
+                // Emit an uncomposed base and its mark as one source atom.
+                size_t width = 0;
+                if (c >= 128 || (i < s.size() && (unsigned char) s[i] >= 128))
+                        width = aldor::unicode::identifierAtom(s.substr(begin));
+                if (width)
+                        i = begin + width;
+                bool ordinary;
+                if (c < 128) {
+                        ordinary =
+                                isalnum(c) || c == '%' || c == '!' || c == '?';
+                        if (begin == 0 && (c == '!' || c == '?' || isdigit(c)))
+                                ordinary = (s == "0" || s == "1");
+                }
+                else
+                        ordinary = width != 0;
+                if (!ordinary || (begin == 0 && keyword))
+                        out += '_';
+                out.append(s.substr(begin, i - begin));
+        }
+        return out;
+}
+
+static std::string
+abSourceLiteral(String contents)
+{
+        std::string out;
+        for (const char *s = contents; *s; ++s) {
+                if (*s == '\n')
+                        out += "_u000A";
+                else if (*s == '\r')
+                        out += "_u000D";
+                else {
+                        if (*s == '_' || *s == '"')
+                                out += '_';
+                        out += *s;
+                }
+        }
+        return out;
+}
 
 #define CONTINUED       "..."
 #define NCONTINUED      (sizeof("...") - 1)
@@ -49,6 +126,12 @@ local bool      isLeftAssociative(AbSyn ab);
 
 static int      sequenceLevel;
 static bool     usePiles;
+static AbPrettyObserver prettyObserver;
+static void *prettyContext;
+static bool elideWithBodies;
+static bool declarationIdentifier;
+
+local MutString abPrettyOptions(AbSyn, long, int, AbPrettyObserver, void *, bool);
 
 
 /*****************************************************************************
@@ -69,13 +152,31 @@ abPretty(AbSyn ab)
 MutString
 abPrettyClippedIn(AbSyn ab, long maxchars, int ind)
 {
+        return abPrettyOptions(ab, maxchars, ind, nullptr, nullptr, false);
+}
+
+MutString
+abPrettyObserved(AbSyn ab, AbPrettyObserver observer, void *context, bool elide)
+{
+        return abPrettyOptions(ab, ABPP_UNCLIPPED, ABPP_NOINDENT, observer,
+                               context, elide);
+}
+
+local MutString
+abPrettyOptions(AbSyn ab, long maxchars, int ind, AbPrettyObserver observer,
+                void *context, bool elide)
+{
         /* ind = number of tabs stops of indentation */
 
         Buffer  buf;
         bool    hasContinuedRoom = (maxchars >= NCONTINUED);
 
-        sequenceLevel = ind;
-        usePiles = true;
+        Fluid savedSequence(sequenceLevel, ind);
+        Fluid savedPiles(usePiles, true);
+        Fluid savedObserver(prettyObserver, observer);
+        Fluid savedContext(prettyContext, context);
+        Fluid savedElision(elideWithBodies, elide);
+        Fluid savedDeclaration(declarationIdentifier, false);
 
         buf = Buffer::create();
 
@@ -164,8 +265,12 @@ symePrettyClippedIn(Syme syme, long maxchars, int ind)
         bool    hasContinuedRoom = (maxchars >= NCONTINUED);
 
         assert(syme);
-        sequenceLevel = ind;
-        usePiles = true;
+        Fluid savedSequence(sequenceLevel, ind);
+        Fluid savedPiles(usePiles, true);
+        Fluid savedObserver(prettyObserver, static_cast<AbPrettyObserver>(nullptr));
+        Fluid savedContext(prettyContext, static_cast<void *>(nullptr));
+        Fluid savedElision(elideWithBodies, false);
+        Fluid savedDeclaration(declarationIdentifier, false);
 
         buf = Buffer::create();
 
@@ -213,14 +318,42 @@ abPPClipped0(Buffer buf, AbSyn ab, long *pmaxchars)
                 f = f && abPPClipped0(buf, ab->abLabel.expr , pmaxchars);
                 break;
         case AB_Paren:
+                f = f && abPPPuts(buf, "(", pmaxchars);
                 f = f && abPPClipped0(buf, ab->abParen.expr , pmaxchars);
+                f = f && abPPPuts(buf, ")", pmaxchars);
+                break;
+        case AB_TypeOf:
+                f = f && abPPPuts(buf, "TypeOf(", pmaxchars);
+                f = f && abPPClipped0(buf, abArgv(ab)[0], pmaxchars);
+                f = f && abPPPuts(buf, ")", pmaxchars);
+                break;
+        case AB_Splice:
+                f = f && abPPPuts(buf, "&(", pmaxchars);
+                f = f && abPPClipped0(buf, abArgv(ab)[0], pmaxchars);
+                f = f && abPPPuts(buf, ")", pmaxchars);
+                break;
+        case AB_TypedPair:
+                f = f && abPPPuts(buf, "(: ", pmaxchars);
+                f = f && abPPClipped0(buf, abArgv(ab)[1], pmaxchars);
+                f = f && abPPPuts(buf, " :)", pmaxchars);
                 break;
 
         case AB_Blank:
-        case AB_IdSy:
-        case AB_Id:
                 f = f && abPPPuts(buf, (abLeafSym(ab)).string(), pmaxchars);
                 break;
+        case AB_IdSy:
+        case AB_Id:
+            {
+                Length begin = buf.position();
+                str = (abLeafSym(ab)).string();
+                const auto *op = abMatchfix(str);
+                f = f && abPPPuts(buf, op ? op->identifier :
+                                 abPlainSourceName(str) ? str : abSourceName(str).c_str(), pmaxchars);
+                if (f && prettyObserver)
+                        prettyObserver(ab, begin, buf.position(),
+                                       declarationIdentifier, prettyContext);
+                break;
+            }
 
         case AB_LitInteger:
         case AB_LitFloat:
@@ -230,7 +363,7 @@ abPPClipped0(Buffer buf, AbSyn ab, long *pmaxchars)
         case AB_LitString:
                 {
                     f = f && abPPPutc(buf, '"', pmaxchars)
-                          && abPPPuts(buf, ab->abLitString.str, pmaxchars)
+                          && abPPPuts(buf, strpbrk(ab->abLitString.str, "_\"\n\r") ? abSourceLiteral(ab->abLitString.str).c_str() : ab->abLitString.str, pmaxchars)
                           && abPPPutc(buf, '"', pmaxchars);
                     break;
                 }
@@ -256,7 +389,7 @@ abPPClipped0(Buffer buf, AbSyn ab, long *pmaxchars)
 
         case AB_DocText:
                 {
-                    String d = (ab->abDocText.doc).string();
+                String d = (ab->abDocText.doc).string();
 
                     f = f && abPPIndent(buf, pmaxchars)
                           && abPPPuts(buf, "++", pmaxchars);
@@ -414,12 +547,8 @@ abPPClipped0(Buffer buf, AbSyn ab, long *pmaxchars)
         case AB_Declare:
                 {
                     if (abIsNotNothing(abArgv(ab)[0])) {
-                            if (abIsTheId(abArgv(ab)[0], ssymBracket))
-                                    f = f && abPPPuts(buf, (ssymBracket).string(), pmaxchars);
-                            else if (abIsTheId(abArgv(ab)[0], ssymBrace))
-                                    f = f && abPPPuts(buf, (ssymBrace).string(), pmaxchars);
-                            else
-                                    f = f && abPPClipped0(buf, abArgv(ab)[0], pmaxchars);
+                            Fluid declaration(declarationIdentifier, true);
+                            f = f && abPPClipped0(buf, abArgv(ab)[0], pmaxchars);
                             f = f && abPPPuts(buf, ": ", pmaxchars);
                     }
                     f = f && abPPClipped0(buf, abArgv(ab)[1], pmaxchars);
@@ -586,7 +715,7 @@ abPPClipped0(Buffer buf, AbSyn ab, long *pmaxchars)
                 if (abIsNotNothing(base))
                         f = f && abPPClipped0(buf, base, pmaxchars);
                 f = f && abPPPuts(buf, " with ", pmaxchars);
-                if (abIsNotNothing(within))
+                if (!elideWithBodies && abIsNotNothing(within))
                         f = f && abPPClipped0(buf, within, pmaxchars);
                 break;
             }
@@ -774,18 +903,19 @@ abPPApply(Buffer buf, AbSyn ab, long *pmaxchars)
         TokenTag tTag = TK_LIMIT;
         UByte   mInf = 0;
         int     i, p;
-        bool    bracket = abIsTheId(op, ssymBracket);
+        const Matchfix *match = nullptr;
         bool    brace   = abIsTheId(op, ssymBrace  );
 
 
         if (abHasTag(op,AB_Id)) {
                 str = (op->abId.sym).string();
+                match = abMatchfix(str);
                 tTag = keyTag(str);
                 mInf = (tTag == TK_LIMIT) ? (UByte) 0 : tokInfo(tTag).isMaybeInfix;
         }
 
-        if (bracket || brace) {
-                f = f && abPPPutc(buf, (bracket ? '[' : '{'), pmaxchars);
+        if (match || brace) {
+                f = f && abPPPuts(buf, match ? match->left : "{", pmaxchars);
 
                 for (i = 1; f && i < ab->abHdr.argc; i++) {
                         f = f && abPPClipped0(buf,
@@ -794,7 +924,7 @@ abPPApply(Buffer buf, AbSyn ab, long *pmaxchars)
                                 f = f && abPPPuts(buf, ", ", pmaxchars);
                 }
 
-                f = f && abPPPutc(buf, (bracket ? ']' : '}'), pmaxchars);
+                f = f && abPPPuts(buf, match ? match->right : "}", pmaxchars);
         }
         else if ((tTag == KW_Minus) && (abApplyArgc(ab) == 1)) {
                 /* prefix '-': has higher precedence than binary '-' */
@@ -804,7 +934,7 @@ abPPApply(Buffer buf, AbSyn ab, long *pmaxchars)
                       && abPPPutc(buf, ' ', pmaxchars)
                       && abPPParens(p, buf, abArgv(ab)[1], pmaxchars);
         }
-        else if (mInf && (abApplyArgc(ab) == 2)) {
+        else if (mInf && (ab->abHdr.infix || abIsAnyMap(ab)) && (abApplyArgc(ab) == 2)) {
                 int q;
                 p = getPrecedence(op);
 
@@ -819,7 +949,14 @@ abPPApply(Buffer buf, AbSyn ab, long *pmaxchars)
                       && abPPParens(p, buf, abArgv(ab)[2], pmaxchars);
         }
         else {
+                // A symbolic operator in prefix application needs its own
+                // parentheses (notably (^)(a,b,c)). Printing a binary prefix
+                // call as ungrouped infix would also let a surrounding chain
+                // absorb it and change the arity selected on a round trip.
+                if (mInf)
+                        f = f && abPPPutc(buf, '(', pmaxchars);
                 f = f && abPPClipped0(buf, abArgv(ab)[0], pmaxchars);
+                if (mInf) f = f && abPPPutc(buf, ')', pmaxchars);
                 f = f && abPPPutc(buf, '(', pmaxchars);
 
                 for (i = 1; f && i < ab->abHdr.argc; i++) {
@@ -930,14 +1067,14 @@ abPPLambda(Buffer buf, AbSyn ab, long *pmaxchars, bool packed,
         else {
                 bool    saveUsePiles = usePiles;
                 bool    brace        = label && abIsTheId(label,ssymBrace);
-                bool    bracket      = label && abIsTheId(label,ssymBracket);
+                const Matchfix *match = label ? abMatchfix(str) : nullptr;
 
                 usePiles = false;
 
-                if (bracket || brace)
-                        f = f && abPPPutc(buf, bracket ? '[' : '{', pmaxchars)
+                if (match || brace)
+                        f = f && abPPPuts(buf, match ? match->left : "{", pmaxchars)
                               && abPPClipped0(buf, param, pmaxchars)
-                              && abPPPutc(buf, bracket ? ']' : '}', pmaxchars);
+                              && abPPPuts(buf, match ? match->right : "}", pmaxchars);
                 else
                         f = f && abPPPuts(buf, str, pmaxchars)
                               && abPPParens(MAX_PREC, buf, param, pmaxchars);

@@ -18,28 +18,17 @@ macro {
 	TEXT		== TextReader;
 }
 
-#if ALDOC
-\thistype{Scanner}
-\History{Manuel Bronstein}{23/11/95}{created}
-\History{Manuel Bronstein}{20/09/96}{added /* */ and conversion ** --> ^}
-\History{Manuel Bronstein}{12/05/97}{added scanning of floats}
-\History{Manuel Bronstein}{15/12/97}{added scanning of < > <= >=}
-\Usage{import from \this}
-\Descr{\this~provides a simple scanner for mathematical expressions.}
-\begin{exports}
-\alexp{scan}: & \altype{TextReader} $\to$ \altype{Token} & Scan a token\\
-\end{exports}
-#endif
 
+-- Historical documentation: Scanner: Manuel Bronstein; 23/11/95; created.
+-- Historical documentation: Scanner: Manuel Bronstein; 20/09/96; added /* */ and
+-- conversion ** -> ^.
+-- Historical documentation: Scanner: Manuel Bronstein; 12/05/97; added scanning of floats.
+-- Historical documentation: Scanner: Manuel Bronstein; 15/12/97; added scanning of < > <=
+-- >=.
++++: Scanner provides a simple scanner for mathematical expressions.
 Scanner: with {
+	+++: Returns the next token read from the text reader.
 	scan!: TEXT -> Token;
-#if ALDOC
-\alpage{scan}
-\Usage{\name~p}
-\Signature{\altype{TextReader}}{\altype{Token}}
-\Params{ {\em p} & \altype{TextReader} & Text to scan\\ }
-\Retval{Returns the next token read from the reader $p$.}
-#endif
 } == add {
 	import from String;
 

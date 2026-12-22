@@ -46,9 +46,17 @@
 # define OS_LINUX 1
 # define ENV_POSIX 1
 # define CONFIG "LINUX"
-# define CONFIGSYS "linux"
+# if defined(__LP64__) && __SIZEOF_POINTER__ == 8 && __SIZEOF_LONG__ == 8
+#  define CONFIGSYS "linux64"
+# else
+#  define CONFIGSYS "linux"
+# endif
 #else
 # error "Unsupported Aldor operating-system environment"
+#endif
+
+#if defined(OS_MAC_OSX) || (defined(OS_LINUX) && defined(__LP64__))
+# define OS_VM_ARENA 1
 #endif
 
 /* ---------- compiler family ---------- */
@@ -73,6 +81,42 @@
 # define CC_VERSION_PATCH 0
 #else
 # error "Unsupported Aldor C/C++ compiler"
+#endif
+
+#ifndef __has_attribute
+# define __has_attribute(x) 0
+#endif
+
+/* Optional optimization hints belong here, not in ordinary implementations. */
+#if __has_attribute(noinline)
+# define NoInlinePlease __attribute__((__noinline__))
+#elif defined(CC_MSVC)
+# define NoInlinePlease __declspec(noinline)
+#else
+# define NoInlinePlease
+#endif
+#if __has_attribute(cold)
+# define ColdPlease __attribute__((__cold__))
+#else
+# define ColdPlease
+#endif
+
+/* Preserve small shared expressions even in unoptimized generated C. */
+#if __has_attribute(always_inline)
+# define AlwaysInlinePlease __attribute__((__always_inline__))
+#else
+# define AlwaysInlinePlease
+#endif
+
+/* Compatibility spelling for existing interpreter dispatch annotations. */
+#define ALDOR_NOINLINE NoInlinePlease
+
+/* Mandatory-tail capability for the interpreter's C++ bridge. Keep this
+ * feature query in the portability layer, independent of compiler family. */
+#if __has_attribute(musttail)
+# define CC_HAS_C_MUSTTAIL 1
+#else
+# define CC_HAS_C_MUSTTAIL 0
 #endif
 
 #define CC_VERSION_ENCODE(MAJ, MIN, PAT) \
@@ -107,6 +151,82 @@
 # else
 #  error "Unsupported Aldor Linux architecture"
 # endif
+#endif
+
+/* Machine arithmetic capabilities. Optional ISA is selected only by the
+ * native compiler's target options. The override is for regression probes only,
+ * not a distribution/build profile or runtime dispatch mechanism. */
+#ifndef __has_builtin
+# define __has_builtin(x) 0
+#endif
+#ifndef __has_extension
+# define __has_extension(x) 0
+#endif
+/* No-output GNU asm goto is needed only by optional native branch selection.
+ * Keep capability knowledge here, rather than inferring it in GenC or from
+ * the target arithmetic width. Older compilers retain ordinary C branches. */
+#if (defined(CC_CLANG) && __has_extension(gnu_asm_goto_with_outputs)) || \
+    (defined(CC_GCC) && CC_VERSION_MAJOR>=5)
+# define CC_HAS_ASM_GOTO 1
+#else
+# define CC_HAS_ASM_GOTO 0
+#endif
+#if !defined(ALDOR_MACHINEOPS_TEST_PORTABLE)
+# if (defined(CC_GCC) || defined(CC_CLANG)) && __SIZEOF_LONG_LONG__ == 8
+#  if !defined(HW_RISCV64) || defined(__riscv_zbb)
+#   define CC_HAS_COUNT64 1
+#  endif
+#  define CC_HAS_BSWAP64 1
+# endif
+# if defined(CC_CLANG) || (defined(CC_GCC) && \
+     ((defined(HW_ARM64) && defined(__ARM_NEON)) || defined(__POPCNT__) || defined(__riscv_zbb)))
+#  define CC_HAS_POPCOUNT64 1
+# endif
+# if __has_builtin(__builtin_bitreverse64)
+#  define CC_HAS_BITREVERSE64 1
+# endif
+# if __has_builtin(__builtin_addcll) && __has_builtin(__builtin_subcll) && __SIZEOF_LONG_LONG__ * __CHAR_BIT__ == 64
+#  define CC_HAS_CARRY64 1
+# endif
+# if defined(CC_GCC) && defined(HW_ARM64)
+#  define CC_HAS_ARM_RBIT64 1
+# endif
+# if defined(HW_X86_64) && defined(__BMI2__) && (defined(CC_GCC) || defined(CC_CLANG))
+#  define CC_HAS_BMI2_64 1
+# endif
+# if defined(__SIZEOF_INT128__) && __SIZEOF_INT128__ == 16
+#  define CC_HAS_UINT128 1
+# endif
+# if defined(HW_X86_64) && !defined(ENV_MSVC) && (defined(CC_GCC) || defined(CC_CLANG))
+#  define CC_HAS_X86_DIVQ 1
+# endif
+#endif
+#ifndef CC_HAS_COUNT64
+# define CC_HAS_COUNT64 0
+#endif
+#ifndef CC_HAS_BSWAP64
+# define CC_HAS_BSWAP64 0
+#endif
+#ifndef CC_HAS_POPCOUNT64
+# define CC_HAS_POPCOUNT64 0
+#endif
+#ifndef CC_HAS_BITREVERSE64
+# define CC_HAS_BITREVERSE64 0
+#endif
+#ifndef CC_HAS_ARM_RBIT64
+# define CC_HAS_ARM_RBIT64 0
+#endif
+#ifndef CC_HAS_BMI2_64
+# define CC_HAS_BMI2_64 0
+#endif
+#ifndef CC_HAS_UINT128
+# define CC_HAS_UINT128 0
+#endif
+#ifndef CC_HAS_X86_DIVQ
+# define CC_HAS_X86_DIVQ 0
+#endif
+#ifndef CC_HAS_CARRY64
+# define CC_HAS_CARRY64 0
 #endif
 
 /* All currently supported targets are little-endian. */

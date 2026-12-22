@@ -17,45 +17,21 @@ macro {
 	LEAF == ExpressionTreeLeaf;
 }
 
-#if ALDOC
-\thistype{ExpressionType}
-\History{Manuel Bronstein}{21/11/94}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of types whose elements can
-be converted to \altype{ExpressionTree}.}
-\begin{exports}
-\category{\altype{OutputType}}\\
-\category{\altype{PrimitiveType}}\\
-\alexp{extree}:
-& \% $\to$ \altype{ExpressionTree} & Conversion to an expression tree\\
-\alexp{relativeSize}:
-& \% $\to$ \altype{MachineInteger} & Complexity measure\\
-\end{exports}
-#endif
 
+-- Historical documentation: ExpressionType: Manuel Bronstein; 21/11/94; created.
++++: Types whose elements can be converted to ExpressionTree.
 define ExpressionType: Category == Join(OutputType, PrimitiveType) with {
+	+++: Converts $x$ to an expression tree.
+	+++:
+	+++: $x$ denotes the element to convert.
 	extree: % -> TREE;
-#if ALDOC
-\alpage{extree}
-\Usage{\name~x}
-\Signature{\%}{\altype{ExpressionTree}}
-\Params{ {\em x} & \% & The element to convert\\ }
-\Descr{Converts $x$ to an expression tree.}
-#endif
+	+++: Returns some measure of the complexity of x.
+	+++:
+	+++: This measure does not have to be absolute, but it should be usable to compare 2
+	+++: elements of the type and decide which one is the ``cheapest'' for calculations.
+	+++: This measure has no mathematical meaning in general, but can be used for selection
+	+++: strategies, for example in Gaussian elimination.
 	relativeSize: % -> MachineInteger;
-#if ALDOC
-\alpage{relativeSize}
-\Usage{\name~x}
-\Signature{\%}{\altype{MachineInteger}}
-\Params{ {\em x} & \% & An element of the type\\ }
-\Retval{Returns some measure of the complexity of x.}
-\Remarks{This measure does not have to be absolute, but it should
-be usable to compare 2 elements of the type
-and decide which one is the ``cheapest'' for calculations.
-This measure has no mathematical meaning in general, but can
-be used for selection strategies, for example in Gaussian
-elimination.}
-#endif
 	default {
 		relativeSize(x:%):MachineInteger == 1;
 

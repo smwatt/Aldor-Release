@@ -9,42 +9,17 @@
 
 #include "aldor"
 
-#if ALDOC
-\thistype{TotallyOrderedType}
-\History{Manuel Bronstein}{28/9/98}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of totally ordered types, \ie~partially
-ordered types where every pair $x\ne y$ is comparable.}
-\begin{exports}
-\category{\altype{PartiallyOrderedType}}\\
-\alexp{compare}: & (\%,\%) $\to$ \altype{MachineInteger} & comparison\\
-\alexp{max}: & (\%,\%) $\to$ \% & greater element\\
-\alexp{min}: & (\%,\%) $\to$ \% & smaller element\\
-\end{exports}
-#endif
 
+-- Historical documentation: TotallyOrderedType: Manuel Bronstein; 28/9/98; created.
++++: Partially ordered types in which every pair $x≠ y$ is comparable.
 define TotallyOrderedType:Category == PartiallyOrderedType with {
+	+++: Returns a negative integer when $a<b$, zero when $a=b$, and a positive
+	+++: integer when $a>b$.
 	compare: (%, %) -> MachineInteger;
-#if ALDOC
-\alpage{compare}
-\Signature{(\%,\%)}{\altype{MachineInteger}}
-\Usage{\name(a,b)}
-\Params{ {\em a, b} & \% & elements of the type\\}
-\Retval{\name(a,b) returns $n < 0$ if $a < b$, $n = 0$ if $a = b$
-and $n > 0$ if $a > b$.}
-#endif
+	+++: Returns the larger argument.
 	max: (%, %) -> %;
+	+++: Returns the smaller argument.
 	min: (%, %) -> %;
-#if ALDOC
-\alpage{max,min}
-\altarget{max}
-\altarget{min}
-\Usage{max(a,b)\\min(a,b)}
-\Signature{(\%,\%)}{\%}
-\Params{ {\em a, b} & \% & elements of the type\\}
-\Retval{max(a,b) and min(a,b) respectively the largest and the smallest
-among a and b.}
-#endif
 	default {
 		(a:%) > (b:%):Boolean	== ~(a <= b);
 		(a:%) >= (b:%):Boolean	== ~(a < b);

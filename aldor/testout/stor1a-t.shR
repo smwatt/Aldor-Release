@@ -44,5 +44,6 @@ Hi mark: audit
 Lo mark: audit
 Lo mark: audit
 Storage workload: OK
+Repeated mixed storage: OK
 
 Test "store1a" completed.

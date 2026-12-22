@@ -1,65 +1,33 @@
 ------------------------- sit_heugcd.as ----------------------------
 #include "algebra"
 
-#if ALDOC
-\thistype{HeuristicGcd}
-\History{Manuel Bronstein}{13/8/94}{created}
-\Usage{import from \this(Z, P)}
-\Params{
-{\em Z} & \astype{IntegerCategory} & An integer--like ring\\
-{\em P} & \astype{UnivariatePolynomialAlgebra0} Z & Polynomials over Z\\
-}
-\Descr{\this~provides an implementation of the HEUGCD algorithm for
-univariate polynomials over the integers.}
-\begin{exports}
-\asexp{balancedRemainder}: & (Z, Z) $\to$ Z & Symmetric Remainder\\
-\asexp{heuristicGcd}: & (P, P) $\to$ (\astype{Partial} P, P, P) &
-the Heuristic gcd algorithm\\
-\asexp{radixInterpolate}: & (Z, Z) $\to$ P & Radix interpolation\\
-\end{exports}
-#endif
 
+-- Historical documentation: HeuristicGcd: Manuel Bronstein; 13/8/94; created.
++++: HeuristicGcd provides an implementation of the HEUGCD algorithm for univariate
++++: polynomials over the integers.
++++:
++++: $Z$ denotes an integer-like ring. $P$ denotes polynomials over Z.
 HeuristicGcd(Z:IntegerCategory, P:UnivariatePolynomialAlgebra0 Z): with {
+		+++: Returns $-m/2 ≤ r < m/2$ such that $n ≡ r \pmod m$.
 		balancedRemainder: (Z, Z) -> Z;
-#if ALDOC
-\aspage{balancedRemainder}
-\Usage{\name(n, m)}
-\Signature{(Z, Z)}{Z}
-\Params{
-{\em n} & Z & An integer\\
-{\em m} & Z & An integer\\
-}
-\Retval{Returns $-m/2 \le r < m/2$ such that $n \equiv r \pmod m$.}
-#endif
+		+++: Returns $(g, q_1, q_2)$ such that $g = \gcd(p_1, p_2)$, $p_1 = g q_1$ and
+		+++: $p_2 = g q_2$.
+		+++:
+		+++: This heuristic can fail in theory, in which case (failed, $p_1, p_2$) is
+		+++: returned, although this has never been reported.
 		heuristicGcd: (P, P) -> (Partial P, P, P);
-#if ALDOC
-\aspage{heuristicGcd}
-\Usage{\name($p_1, p_2$)}
-\Signature{(P, P)}{(\astype{Partial} P, P, P)}
-\Params{ {\em $p_1, p_2$} & P & Polynomials\\ }
-\Retval{Returns $(g, q_1, q_2)$ such that $g = \gcd(p_1, p_2)$,
-$p_1 = g q_1$ and $p_2 = g q_2$.}
-\Remarks{This heuristic can fail in theory, in which case
-(\failed, $p_1, p_2$) is returned, although this has never been reported.}
-#endif
+		+++: Returns the unique polynomial $p$ such that $p(n) = m$ and
+		+++:
+		+++: $$
+		+++: \vert\vert p \vert\vert_∞ ≤ \frac{n - 1}2\,.
+		+++: $$
+		+++:
+		+++: The above bound is useful when an upper bound $M$ on
+		+++: $\vert\vert p \vert\vert_∞$ is known a priori, since it is then sufficient
+		+++: to take $n ≥ 2 M + 1$.
+		+++:
+		+++: $n$ denotes a point. $m$ denotes the value of the desired polynomial at n.
 		radixInterpolate: (Z, Z) -> P;
-#if ALDOC
-\aspage{radixInterpolate}
-\Usage{\name(n, m)}
-\Signature{(Z, Z)}{P}
-\Params{
-{\em n} & Z & A point\\
-{\em m} & R & The value of the desired polynomial at n\\
-}
-\Retval{Returns the unique polynomial $p$ such that $p(n) = m$ and
-$$
-\vert\vert p \vert\vert_\infty \le \frac{n - 1}2\,.
-$$
-}
-\Remarks{The above bound is useful when an upper bound $M$
-on $\vert\vert p \vert\vert_\infty$ is known a priori,
-since it is then sufficient to take $n \ge 2 M + 1$.}
-#endif
 } == add {
 	-- From Zippel, "Effective Polynomial Computation",
 	-- sec. 15.1 on HeuristicGCD

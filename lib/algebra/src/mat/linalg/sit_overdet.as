@@ -1,46 +1,31 @@
 ------------------------- sit_overdet.as --------------------------
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"
 
-#if ALDOC
-\thistype{OverdeterminedLinearSystemSolver}
-\History{Manuel Bronstein}{8/6/98}{created}
-\Usage{import from \this(R, M)}
-\Params{
-{\em R} & \astype{IntegralDomain} & A domain\\
-{\em M} & \astype{MatrixCategory} R & A matrix type over R\\
-}
-\Descr{\this(R, M) provides a solver for overdetermined linear algebraic
-equations with coefficients in R.}
-\begin{exports}
-\asexp{kernel!} & (M, M $\to$ M) $\to$ M & Solve an overdetermined system\\
-\end{exports}
-#endif
 
 macro {
 	I	== MachineInteger;
 	V	== Vector;
 }
 
+-- Historical documentation: OverdeterminedLinearSystemSolver: Manuel Bronstein; 8/6/98;
+-- created.
++++: OverdeterminedLinearSystemSolver(R, M) provides a solver for overdetermined linear
++++: algebraic equations with coefficients in R.
++++:
++++: $R$ denotes a domain. $M$ denotes a matrix type over R.
 OverdeterminedLinearSystemSolver(R:IntegralDomain, M: MatrixCategory R): with {
+		+++: Returns a basis for the kernel of m, uses a specialized algorithm if m is
+		+++: overdetermined, uses f when the system is no longer overdetermined.
+		+++:
+		+++: Can destroy m.
+		+++:
+		+++: $f$ denotes computes a kernel.
 		kernel!: (M, M -> M) -> M;
-#if ALDOC
-\aspage{kernel!}
-\Usage{\name(m, f)}
-\Signature{(M, M $\to$ M)}{M}
-\Params{
-{\em m} & M & A matrix\\
-{\em f} & M $\to$ M & Computes a kernel\\
-}
-\Retval{Returns a basis for the kernel of m,
-uses a specialized algorithm if m is overdetermined,
-uses f when the system is no longer overdetermined.}
-\Remarks{Can destroy m.}
-#endif
 } == add {
 	local gcd?:Boolean == R has GcdDomain;
 

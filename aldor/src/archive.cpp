@@ -64,6 +64,13 @@ local void              arFilterMarkExpanded    (Archive, ArEntry);
 static char     arEmptyString[] = "";
 MutString          arCurrentFileName = arEmptyString; /* archive member being compiled */
 MutString          arCurrentFileId   = arEmptyString; /* ID of member being compiled */
+static Lib arDocumentationReplacement = NULL;
+static bool arDocumentationReplacementAmbiguous = false;
+
+Lib arReplacedLibrary() {
+        return arDocumentationReplacementAmbiguous ? NULL : arDocumentationReplacement;
+}
+
 PathList        arLibraryFileList = 0;  /* library archive file names */
 PathList        arLibraryKeyList  = 0;  /* library archive file keys */
 
@@ -87,6 +94,8 @@ arInit(MutString * files, MutString * keys)
 void
 arFileInit(FileName fn, String id)
 {
+        arDocumentationReplacement = NULL;
+        arDocumentationReplacementAmbiguous = false;
         arCurrentFileName = strCopy(fn.unparseStaticWithout());
         if (strEqual(id, "axiom")) id = "";
         arCurrentFileId   = strCopy(id);
@@ -139,6 +148,7 @@ arAllocEntry(MutString name, Archive ar, Offset pos)
         arent->name     = name;
         arent->ar       = ar;
         arent->pos      = pos;
+        arent->size     = -1;
         arent->lib      = NULL;
         arent->mark     = true;
 
@@ -197,7 +207,7 @@ arExtractEntry(Archive ar, ArEntry arent)
 {
         Lib     lib;
 
-        lib = libExtract(FileName::parse(arent->name), arFile(ar), arent->pos);
+        lib = libExtract(FileName::parse(arent->name), arFile(ar), arent->pos, arent->size);
         lib->arent = arent;
 
         arent->lib = lib;
@@ -246,7 +256,12 @@ arRdTable(Archive ar)
                          * not by the physical member filename ("lang.ao"). */
                         MutString key = strCopy(arEntryKey(name));
                         strFree(name);
+                        if (m.dataOffset > LONG_MAX || m.size > LONG_MAX)
+                                comsgFatal(
+                                        NULL, ALDOR_E_ExplicitMsg,
+                                        "archive member exceeds supported file offset range");
                         ArEntry arent = arAllocEntry(key, ar, (Offset) m.dataOffset);
+                        arent->size = (Offset) m.size;
                         members = listCons<ArEntry>(arent, members);
                         ar->hasIntermed = true;
                 }
@@ -495,6 +510,11 @@ arFilter(Archive ar)
         if (!strEqual(tmp, arCurrentFileId))
                 return;
 
+        // Reuse the authoritative archive replacement established here.
+        if (arDocumentationReplacement &&
+            arDocumentationReplacement != arent0->lib)
+                arDocumentationReplacementAmbiguous = true;
+        arDocumentationReplacement = arent0->lib;
         arDEBUG(fprintf(dbOut, "arFilter:\n"));
         comsgWarning(NULL, ALDOR_W_OverRideLibraryFile, arToString(ar));
 

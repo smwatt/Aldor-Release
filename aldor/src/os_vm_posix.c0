@@ -1,0 +1,61 @@
+/*****************************************************************************
+ *
+ * os_vm_posix.c0: POSIX virtual-memory reservation and page operations.
+ *
+ * This file is part of Aldor.
+ *
+ * Aldor is licensed under the Apache License, Version 2.0.
+ *
+ * See legal/LICENSE in the Aldor distribution for details.
+ *
+ * Copyright (C) 2026 Stephen M. Watt.
+ */
+
+/* POSIX virtual memory operations for os_vm_arena.c0. Sizes are bytes.
+ * A reservation retains its address until release. Only accessible pages
+ * can be used. No assumption about immediate physical backing is made. */
+#include <sys/mman.h>
+#include <unistd.h>
+#include <stdint.h>
+
+local size_t
+osVmPageSize(void)
+{
+        long n = sysconf(_SC_PAGESIZE);
+        return n > 0 ? (size_t) n : 0;
+}
+
+local void
+osVmRelease(void *base, size_t bytes)
+{
+        munmap(base, bytes);
+}
+
+local void *
+osVmReserve(size_t bytes)
+{
+        void *p = mmap(0, bytes, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
+        if (p == MAP_FAILED) return nullptr;
+        if (!p) osVmRelease(p, bytes);
+        return p;
+}
+
+local bool
+osVmCommit(void *base, size_t bytes)
+{
+        return mprotect(base, bytes, PROT_READ | PROT_WRITE) == 0;
+}
+
+local bool
+osVmDecommit(void *base, size_t bytes)
+{
+        /* Keep the mapping even if discard is unavailable or fails.
+         * The return value reports protection, not resident memory. */
+        if (mprotect(base, bytes, PROT_NONE) != 0) return false;
+#if defined(OS_LINUX)
+        (void) madvise(base, bytes, MADV_DONTNEED);
+#elif defined(MADV_FREE)
+        (void) madvise(base, bytes, MADV_FREE);
+#endif
+        return true;
+}

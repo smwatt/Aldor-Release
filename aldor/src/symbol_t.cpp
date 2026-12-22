@@ -19,7 +19,7 @@ void testSymbol(void) { }
 
 #else
 
-# include "axlgen.h"
+# include "axlobs.h"
 
 void
 testSymbol(void)
@@ -28,6 +28,15 @@ testSymbol(void)
         Symbol  sym;
         String str;
 
+        Symbol fresh =
+                Symbol::internConst("symbol compiler information regression");
+        if (fresh.info() != nullptr || symCoInfo(fresh) != nullptr)
+                bug("fresh symbol has compiler information");
+        symCoInfoInit(fresh);
+        if (symCoInfo(fresh) == nullptr)
+                bug("symbol compiler information was not initialized");
+        if (symCoInfo(fresh)->foamTagVal != FOAM_BVAL_LIMIT)
+                bug("fresh symbol lost its builtin-limit sentinel");
 
         for (i = 0; i < 3; i++) {
                 switch(i) {

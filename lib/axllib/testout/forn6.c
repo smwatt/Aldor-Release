@@ -107,17 +107,18 @@ static FiWord CF18_sfloat_MINUS_init(FiEnv e1, FiSInt P0_idx);
 
 extern FiClos G_336E3_forn6;
 static FiClos *pG_NQYQM_noOperation;
-extern FiSInt x_();
+extern FiSInt x_(FiDFlo (*callback0)(FiWord, FiWord), FiWord, void (*callback2)(FiWord, FiWord, int ));
 static FiClos GFtnClo__x0;
-static FiDFlo GFtnPar__x0();
+static FiDFlo GFtnPar__x0(FiWord, FiWord);
 static FiClos GFtnClo__x1;
-static void GFtnPar__x1();
-extern FiDFlo y_();
+static void GFtnPar__x1(FiWord, FiWord, int );
+extern FiDFlo y_(FiWord, FiWord);
 extern FiClos G_4WKMJ_forn6__xl2__953380000;
 extern FiClos G_A7UEE_forn6__xl1__201174703;
 static FiClos *pG_XIPRL_runtime;
 static FiWord *pG_Z4122_textwrit__TextWriter;
 static FiClos *pG_KK8CX_rtLazyDomFrInit;
+static FiClos *pG_QMH1R_domainWithLayout;
 static FiClos *pG_LD0B5_domainHash_BANG_;
 static FiClos *pG_4NZQI_lazyGetExport_BANG_;
 static FiClos *pG_R3D1K_lazyForceImport;
@@ -162,8 +163,14 @@ GFtnPar__x1(FiWord P0, FiWord P1, int CHRLEN0)
 static void
 CF0_forn6(FiEnv e1)
 {
-        FiWord T14, T18, T22, T23;
-        FiClos T0, T1, T2, T3, T5, T6, T7, T8, T10, T11, T13, T15, T17, T19, T21;
+        volatile PFmt10 gcRootL9 = 0L;
+        volatile PFmt10 gcRootL12 = 0L;
+        volatile PFmt10 gcRootL16 = 0L;
+        volatile PFmt10 gcRootL20 = 0L;
+        
+        FiWord T14, T18, T22, T27, T28, T29;
+        struct _FiClos  T24, T26;
+        FiClos T0, T1, T2, T3, T5, T6, T7, T8, T10, T11, T13, T15, T17, T19, T21, T23, T25;
         PFmt10 T9, T12, T16, T20;
         FiSInt T4;
         PFmt15 l0;
@@ -188,20 +195,23 @@ CF0_forn6(FiEnv e1)
         l0->X27 = 0L;
         l0->X28 = 0L;
         l0->X29 = 0L;
-        l0->X6_TextWriter = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T0, 0L);
+        T22 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T0, 0L);
+        l0->X6_TextWriter = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T22, ((FiWord)UINT64_C(1288)));
         l0->X16_dom = l0->X6_TextWriter;
         l0->X10_print = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), 
         	l0->X16_dom, 828947258L, 182752316L);
-        l0->X0_SingleInteger = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T1, 0L);
+        T22 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T1, 0L);
+        l0->X0_SingleInteger = fiCall(FiWord, (*
+        	pG_QMH1R_domainWithLayout), T22, ((FiWord)UINT64_C(1288)));
         l0->X17_dom = l0->X0_SingleInteger;
         T22 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X17_dom, 
         	51492426L, 1430340162L);
         l0->X11__LT__LT_ = fiCall(FiClos, (*
         	pG_DLXW8_stdGetWordWordRetWord), T22);
-        l0->X3_SingleFloat = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T2, 0L);
+        T22 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T2, 0L);
+        l0->X3_SingleFloat = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T22, ((FiWord)UINT64_C(1288)));
         T22 = fiCall(FiWord, (*pG_RSHLY_rtDelayedInit_BANG_), T3, 0L);
         l0->X5_Complex = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
         	T22);
@@ -210,9 +220,17 @@ CF0_forn6(FiEnv e1)
         fiEnvEnsure(l0->X5_Complex->env);
         T4 = -1458279164L;
 L1:	T22 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X18_dom, 
-        	715535944L, fiAldorHash32Combine((FiSInt) 189518043L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) 32236L, (FiSInt) 
-        	fiAldorHash32Combine((FiSInt) T4, (FiSInt) 51489085L))));
+        	715535944L, fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((
+        	uint64_t) (FiBits32) ((uint64_t) (FiBits32) 
+        	UINT64_C(189518043) ^ (uint64_t) (FiBits32) (FiWord) 
+        	fiBitsToSInt(foamc_Int32ToInt64((FiBits32) ((uint64_t) (
+        	FiBits32) ((uint64_t) (FiBits32) UINT64_C(32236) ^ (
+        	uint64_t) (FiBits32) (FiWord) fiBitsToSInt(foamc_Int32ToInt64((
+        	FiBits32) ((uint64_t) (FiBits32) ((uint64_t) (FiBits32) (
+        	FiWord) T4 ^ (uint64_t) (FiBits32) UINT64_C(51489085)) * (
+        	uint64_t) (FiBits32) UINT64_C(16777619))))) * (uint64_t) (
+        	FiBits32) UINT64_C(16777619))))) * (uint64_t) (FiBits32) 
+        	UINT64_C(16777619)))));
         l0->X15_real = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
         	T22);
         l0->X19_dom = l0->X3_SingleFloat;
@@ -220,8 +238,9 @@ L1:	T22 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X18_dom,
         	51492426L, -1904730080L);
         l0->X13__LT__LT_ = fiCall(FiClos, (*
         	pG_DLXW8_stdGetWordWordRetWord), T22);
-        l0->X1_Character = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T5, 0L);
+        T22 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T5, 0L);
+        l0->X1_Character = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T22, ((FiWord)UINT64_C(1288)));
         l0->X20_dom = l0->X1_Character;
         l0->X9_newline = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), 
         	l0->X20_dom, 493486801L, 803414590L);
@@ -229,15 +248,17 @@ L1:	T22 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X18_dom,
         	51492426L, 936629095L);
         l0->X8__LT__LT_ = fiCall(FiClos, (*
         	pG_DLXW8_stdGetWordWordRetWord), T22);
-        l0->X4_DoubleFloat = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T6, 0L);
+        T22 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T6, 0L);
+        l0->X4_DoubleFloat = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T22, ((FiWord)UINT64_C(1288)));
         l0->X21_dom = l0->X4_DoubleFloat;
         T22 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X21_dom, 
         	474568739L, -349802997L);
         l0->X14_float = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
         	T22);
-        l0->X2_String = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T7, 
-        	0L);
+        T22 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T7, 0L);
+        l0->X2_String = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T22, 
+        	((FiWord)UINT64_C(1288)));
         l0->X22_dom = l0->X2_String;
         T22 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X22_dom, 
         	51492426L, -421540838L);
@@ -246,7 +267,7 @@ L1:	T22 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X18_dom,
         l0->X12_1 = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), l0->
         	X17_dom, 200090L, 142471813L);
         T8 = fiClosMake(e0, C3_x);
-        T9 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
+        gcRootL9 = T9 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
         T9->X0_int = (FiSInt) fiCall(FiWord, (*pG_R3D1K_lazyForceImport), 
         	l0->X12_1);
         T10 = fiClosMake(e0, C4_x);
@@ -254,11 +275,11 @@ L1:	T22 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X18_dom,
         GFtnClo__x0 = T8;
         if (GFtnClo__x1) fiHalt((FiSInt) 105);
         GFtnClo__x1 = T10;
-        x_(GFtnPar__x0, (FiWord) T9, GFtnPar__x1);
+        x_(GFtnPar__x0, (FiWord) (FiWord) T9, GFtnPar__x1);
         GFtnClo__x0 = NULL;
         GFtnClo__x1 = NULL;
         T11 = fiClosMake(e0, C5_x);
-        T12 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
+        gcRootL12 = T12 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
         T12->X0_int = (FiSInt) fiCall(FiWord, (*pG_R3D1K_lazyForceImport), 
         	l0->X12_1);
         T13 = fiClosMake(e0, C6_x);
@@ -266,11 +287,11 @@ L1:	T22 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X18_dom,
         GFtnClo__x0 = T11;
         if (GFtnClo__x1) fiHalt((FiSInt) 105);
         GFtnClo__x1 = T13;
-        T14 = x_(GFtnPar__x0, (FiWord) T12, GFtnPar__x1);
+        T14 = x_(GFtnPar__x0, (FiWord) (FiWord) T12, GFtnPar__x1);
         GFtnClo__x0 = NULL;
         GFtnClo__x1 = NULL;
         T15 = fiClosMake(e0, C7_x);
-        T16 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
+        gcRootL16 = T16 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
         T16->X0_int = (FiSInt) fiCall(FiWord, (*pG_R3D1K_lazyForceImport), 
         	l0->X12_1);
         T17 = fiClosMake(e0, C8_x);
@@ -278,16 +299,26 @@ L1:	T22 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X18_dom,
         GFtnClo__x0 = T15;
         if (GFtnClo__x1) fiHalt((FiSInt) 105);
         GFtnClo__x1 = T17;
-        T18 = x_(GFtnPar__x0, (FiWord) T16, GFtnPar__x1);
+        T18 = x_(GFtnPar__x0, (FiWord) (FiWord) T16, GFtnPar__x1);
         GFtnClo__x0 = NULL;
         GFtnClo__x1 = NULL;
+        T23 = l0->X8__LT__LT_;
+        T24 = *T23;
+        T23 = &T24;
+        T25 = l0->X11__LT__LT_;
+        T26 = *T25;
+        T25 = &T26;
         T22 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X10_print);
         T22 = fiCall(FiWord, l0->X11__LT__LT_, T22, T14);
-        T22 = fiCall(FiWord, l0->X11__LT__LT_, T22, T18);
-        T23 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X9_newline);
-        fiCall(FiWord, l0->X8__LT__LT_, T22, T23);
+        T27 = T22;
+        T28 = T18;
+        T22 = fiCall(FiWord, T25, T27, T28);
+        T27 = T22;
+        T28 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X9_newline);
+        T29 = T28;
+        fiCall(FiWord, T23, T27, T29);
         T19 = fiClosMake(e0, C10_x);
-        T20 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
+        gcRootL20 = T20 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
         T20->X0_int = (FiSInt) fiCall(FiWord, (*pG_R3D1K_lazyForceImport), 
         	l0->X12_1);
         T21 = fiClosMake(e0, C11_x);
@@ -295,10 +326,15 @@ L1:	T22 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X18_dom,
         GFtnClo__x0 = T19;
         if (GFtnClo__x1) fiHalt((FiSInt) 105);
         GFtnClo__x1 = T21;
-        x_(GFtnPar__x0, (FiWord) T20, GFtnPar__x1);
+        x_(GFtnPar__x0, (FiWord) (FiWord) T20, GFtnPar__x1);
         GFtnClo__x0 = NULL;
-        GFtnClo__x1 = NULL;
+        GFtnClo__x1 = NULL;{
+        (void ) gcRootL9;
+        (void ) gcRootL12;
+        (void ) gcRootL16;
+        (void ) gcRootL20;
         return ;
+}
 L0:	T22 = fiCall(FiWord, l0->X5_Complex, l0->X3_SingleFloat);
         T4 = fiCall(FiSInt, (*pG_LD0B5_domainHash_BANG_), T22);
         goto L1;
@@ -315,15 +351,27 @@ static struct _FiProg  tmp0_forn6 = {
 static FiWord
 CF1_xl1(FiEnv e1, FiWord P0_a, FiWord P1_b)
 {
-        FiWord T0, T1;
+        FiWord T4, T5, T6, T7;
+        struct _FiClos  T1, T3;
+        FiClos T0, T2;
         PFmt15 l1;
         l1 = (PFmt15) fiEnvLevel(e1);
-        T0 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X10_print);
-        T0 = fiCall(FiWord, l1->X11__LT__LT_, T0, P0_a);
-        T1 = fiCall(FiWord, l1->X15_real, P1_b);
-        T0 = fiCall(FiWord, l1->X13__LT__LT_, T0, T1);
-        T1 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X9_newline);
-        fiCall(FiWord, l1->X8__LT__LT_, T0, T1);
+        T0 = l1->X8__LT__LT_;
+        T1 = *T0;
+        T0 = &T1;
+        T2 = l1->X13__LT__LT_;
+        T3 = *T2;
+        T2 = &T3;
+        T4 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X10_print);
+        T4 = fiCall(FiWord, l1->X11__LT__LT_, T4, P0_a);
+        T5 = T4;
+        T6 = fiCall(FiWord, l1->X15_real, P1_b);
+        T7 = T6;
+        T4 = fiCall(FiWord, T2, T5, T7);
+        T5 = T4;
+        T6 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X9_newline);
+        T7 = T6;
+        fiCall(FiWord, T0, T5, T7);
         return fiCall(FiWord, l1->X14_float, (FiWord) "99.9");
 }
 
@@ -338,14 +386,26 @@ static struct _FiProg  tmp1_xl1 = {
 static void
 CF2_xl2(FiEnv e1, FiWord P0_a, FiWord P1_b)
 {
-        FiWord T0, T1;
+        FiWord T4, T5, T6, T7;
+        struct _FiClos  T1, T3;
+        FiClos T0, T2;
         PFmt15 l1;
         l1 = (PFmt15) fiEnvLevel(e1);
-        T0 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X10_print);
-        T0 = fiCall(FiWord, l1->X13__LT__LT_, T0, P0_a);
-        T0 = fiCall(FiWord, l1->X7__LT__LT_, T0, P1_b);
-        T1 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X9_newline);
-        fiCall(FiWord, l1->X8__LT__LT_, T0, T1);
+        T0 = l1->X8__LT__LT_;
+        T1 = *T0;
+        T0 = &T1;
+        T2 = l1->X7__LT__LT_;
+        T3 = *T2;
+        T2 = &T3;
+        T4 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X10_print);
+        T4 = fiCall(FiWord, l1->X13__LT__LT_, T4, P0_a);
+        T5 = T4;
+        T6 = P1_b;
+        T4 = fiCall(FiWord, T2, T5, T6);
+        T5 = T4;
+        T6 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X9_newline);
+        T7 = T6;
+        fiCall(FiWord, T0, T5, T7);
         return ;
 }
 
@@ -360,17 +420,29 @@ static struct _FiProg  tmp2_xl2 = {
 static FiDFlo
 CF3_x(FiEnv e1, FiWord P0_x0, FiWord P1_x1)
 {
+        volatile PFmt12 gcRootL1 = 0L;
+        volatile FiWord gcRootL2 = 0L;
+        volatile FiWord gcRootP0 = P0_x0;
+        volatile FiWord gcRootP1 = P1_x1;
+        
         FiWord T0, T2;
         PFmt12 T1;
         FiEnv e0;
         PFmt15 l1;
         l1 = (PFmt15) fiEnvLevel(e1);
         T0 = (FiWord) ((PFmt10) P0_x0)->X0_int;
-        T1 = fi0RecNew(struct Fmt12 , CENSUS_Rec);
+        gcRootL1 = T1 = fi0RecNew(struct Fmt12 , CENSUS_Rec);
         fiWORD_FR_SFLO(T1->X0_real, ((PFmt11) P1_x1)->X0_real);
         fiWORD_FR_SFLO(T1->X1_imag, ((PFmt11) P1_x1)->X1_imag);
-        T2 = fiCall(FiWord, G_A7UEE_forn6__xl1__201174703, T0, T1);
-        return ((PFmt13) T2)->X0_double;
+        gcRootL2 = T2 = fiCall(FiWord, G_A7UEE_forn6__xl1__201174703, 
+        	T0, T1);{
+        FiDFlo gcRootResult = ((PFmt13) T2)->X0_double;
+        (void ) gcRootL1;
+        (void ) gcRootL2;
+        (void ) gcRootP0;
+        (void ) gcRootP1;
+        return gcRootResult;
+}
 }
 
 static struct _FiProg  tmp3_x = {
@@ -384,13 +456,17 @@ static struct _FiProg  tmp3_x = {
 static void
 CF4_x(FiEnv e1, FiWord P0_x0, FiWord P1_x1)
 {
+        volatile FiWord gcRootP0 = P0_x0;
+        
         FiWord T0;
         FiEnv e0;
         PFmt15 l1;
         l1 = (PFmt15) fiEnvLevel(e1);
         fiWORD_FR_SFLO(T0, ((PFmt14) P0_x0)->X0_float);
-        fiCall(void, G_4WKMJ_forn6__xl2__953380000, T0, P1_x1);
+        fiCall(void, G_4WKMJ_forn6__xl2__953380000, T0, P1_x1);{
+        (void ) gcRootP0;
         return ;
+}
 }
 
 static struct _FiProg  tmp4_x = {
@@ -404,17 +480,29 @@ static struct _FiProg  tmp4_x = {
 static FiDFlo
 CF5_x(FiEnv e1, FiWord P0_x0, FiWord P1_x1)
 {
+        volatile PFmt12 gcRootL1 = 0L;
+        volatile FiWord gcRootL2 = 0L;
+        volatile FiWord gcRootP0 = P0_x0;
+        volatile FiWord gcRootP1 = P1_x1;
+        
         FiWord T0, T2;
         PFmt12 T1;
         FiEnv e0;
         PFmt15 l1;
         l1 = (PFmt15) fiEnvLevel(e1);
         T0 = (FiWord) ((PFmt10) P0_x0)->X0_int;
-        T1 = fi0RecNew(struct Fmt12 , CENSUS_Rec);
+        gcRootL1 = T1 = fi0RecNew(struct Fmt12 , CENSUS_Rec);
         fiWORD_FR_SFLO(T1->X0_real, ((PFmt11) P1_x1)->X0_real);
         fiWORD_FR_SFLO(T1->X1_imag, ((PFmt11) P1_x1)->X1_imag);
-        T2 = fiCall(FiWord, G_A7UEE_forn6__xl1__201174703, T0, T1);
-        return ((PFmt13) T2)->X0_double;
+        gcRootL2 = T2 = fiCall(FiWord, G_A7UEE_forn6__xl1__201174703, 
+        	T0, T1);{
+        FiDFlo gcRootResult = ((PFmt13) T2)->X0_double;
+        (void ) gcRootL1;
+        (void ) gcRootL2;
+        (void ) gcRootP0;
+        (void ) gcRootP1;
+        return gcRootResult;
+}
 }
 
 static struct _FiProg  tmp5_x = {
@@ -428,13 +516,17 @@ static struct _FiProg  tmp5_x = {
 static void
 CF6_x(FiEnv e1, FiWord P0_x0, FiWord P1_x1)
 {
+        volatile FiWord gcRootP0 = P0_x0;
+        
         FiWord T0;
         FiEnv e0;
         PFmt15 l1;
         l1 = (PFmt15) fiEnvLevel(e1);
         fiWORD_FR_SFLO(T0, ((PFmt14) P0_x0)->X0_float);
-        fiCall(void, G_4WKMJ_forn6__xl2__953380000, T0, P1_x1);
+        fiCall(void, G_4WKMJ_forn6__xl2__953380000, T0, P1_x1);{
+        (void ) gcRootP0;
         return ;
+}
 }
 
 static struct _FiProg  tmp6_x = {
@@ -448,17 +540,29 @@ static struct _FiProg  tmp6_x = {
 static FiDFlo
 CF7_x(FiEnv e1, FiWord P0_x0, FiWord P1_x1)
 {
+        volatile PFmt12 gcRootL1 = 0L;
+        volatile FiWord gcRootL2 = 0L;
+        volatile FiWord gcRootP0 = P0_x0;
+        volatile FiWord gcRootP1 = P1_x1;
+        
         FiWord T0, T2;
         PFmt12 T1;
         FiEnv e0;
         PFmt15 l1;
         l1 = (PFmt15) fiEnvLevel(e1);
         T0 = (FiWord) ((PFmt10) P0_x0)->X0_int;
-        T1 = fi0RecNew(struct Fmt12 , CENSUS_Rec);
+        gcRootL1 = T1 = fi0RecNew(struct Fmt12 , CENSUS_Rec);
         fiWORD_FR_SFLO(T1->X0_real, ((PFmt11) P1_x1)->X0_real);
         fiWORD_FR_SFLO(T1->X1_imag, ((PFmt11) P1_x1)->X1_imag);
-        T2 = fiCall(FiWord, G_A7UEE_forn6__xl1__201174703, T0, T1);
-        return ((PFmt13) T2)->X0_double;
+        gcRootL2 = T2 = fiCall(FiWord, G_A7UEE_forn6__xl1__201174703, 
+        	T0, T1);{
+        FiDFlo gcRootResult = ((PFmt13) T2)->X0_double;
+        (void ) gcRootL1;
+        (void ) gcRootL2;
+        (void ) gcRootP0;
+        (void ) gcRootP1;
+        return gcRootResult;
+}
 }
 
 static struct _FiProg  tmp7_x = {
@@ -472,13 +576,17 @@ static struct _FiProg  tmp7_x = {
 static void
 CF8_x(FiEnv e1, FiWord P0_x0, FiWord P1_x1)
 {
+        volatile FiWord gcRootP0 = P0_x0;
+        
         FiWord T0;
         FiEnv e0;
         PFmt15 l1;
         l1 = (PFmt15) fiEnvLevel(e1);
         fiWORD_FR_SFLO(T0, ((PFmt14) P0_x0)->X0_float);
-        fiCall(void, G_4WKMJ_forn6__xl2__953380000, T0, P1_x1);
+        fiCall(void, G_4WKMJ_forn6__xl2__953380000, T0, P1_x1);{
+        (void ) gcRootP0;
         return ;
+}
 }
 
 static struct _FiProg  tmp8_x = {
@@ -492,19 +600,30 @@ static struct _FiProg  tmp8_x = {
 static FiWord
 CF9_foreignWrapper(FiEnv e1, FiWord P0, FiWord P1)
 {
+        volatile PFmt10 gcRootL0 = 0L;
+        volatile PFmt11 gcRootL1 = 0L;
+        volatile PFmt13 gcRootL2 = 0L;
+        volatile FiWord gcRootP1 = P1;
+        
         PFmt13 T2;
         PFmt11 T1;
         PFmt10 T0;
         PFmt15 l0;
         FiEnv e0;
-        T0 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
+        gcRootL0 = T0 = fi0RecNew(struct Fmt10 , CENSUS_Rec);
         T0->X0_int = (FiSInt) P0;
-        T1 = fi0RecNew(struct Fmt11 , CENSUS_Rec);
+        gcRootL1 = T1 = fi0RecNew(struct Fmt11 , CENSUS_Rec);
         fiSFLO_FR_WORD(T1->X0_real, ((PFmt12) P1)->X0_real);
         fiSFLO_FR_WORD(T1->X1_imag, ((PFmt12) P1)->X1_imag);
-        T2 = fi0RecNew(struct Fmt13 , CENSUS_Rec);
-        T2->X0_double = y_((FiWord) T0, T1);
-        return (FiWord) T2;
+        gcRootL2 = T2 = fi0RecNew(struct Fmt13 , CENSUS_Rec);
+        T2->X0_double = y_((FiWord) (FiWord) T0, (FiWord) T1);{
+        FiWord gcRootResult = (FiWord) T2;
+        (void ) gcRootL0;
+        (void ) gcRootL1;
+        (void ) gcRootL2;
+        (void ) gcRootP1;
+        return gcRootResult;
+}
 }
 
 static struct _FiProg  tmp9_foreignWrapper = {
@@ -518,17 +637,29 @@ static struct _FiProg  tmp9_foreignWrapper = {
 static FiDFlo
 CF10_x(FiEnv e1, FiWord P0_x0, FiWord P1_x1)
 {
+        volatile PFmt12 gcRootL1 = 0L;
+        volatile FiWord gcRootL2 = 0L;
+        volatile FiWord gcRootP0 = P0_x0;
+        volatile FiWord gcRootP1 = P1_x1;
+        
         FiWord T0, T2;
         PFmt12 T1;
         FiEnv e0;
         PFmt15 l1;
         l1 = (PFmt15) fiEnvLevel(e1);
         T0 = (FiWord) ((PFmt10) P0_x0)->X0_int;
-        T1 = fi0RecNew(struct Fmt12 , CENSUS_Rec);
+        gcRootL1 = T1 = fi0RecNew(struct Fmt12 , CENSUS_Rec);
         fiWORD_FR_SFLO(T1->X0_real, ((PFmt11) P1_x1)->X0_real);
         fiWORD_FR_SFLO(T1->X1_imag, ((PFmt11) P1_x1)->X1_imag);
-        T2 = fiCall(FiWord, fiClosMake(e1, C9_foreignWrapper), T0, T1);
-        return ((PFmt13) T2)->X0_double;
+        gcRootL2 = T2 = fiCall(FiWord, fiClosMake(e1, C9_foreignWrapper), 
+        	T0, T1);{
+        FiDFlo gcRootResult = ((PFmt13) T2)->X0_double;
+        (void ) gcRootL1;
+        (void ) gcRootL2;
+        (void ) gcRootP0;
+        (void ) gcRootP1;
+        return gcRootResult;
+}
 }
 
 static struct _FiProg  tmp10_x = {
@@ -542,13 +673,17 @@ static struct _FiProg  tmp10_x = {
 static void
 CF11_x(FiEnv e1, FiWord P0_x0, FiWord P1_x1)
 {
+        volatile FiWord gcRootP0 = P0_x0;
+        
         FiWord T0;
         FiEnv e0;
         PFmt15 l1;
         l1 = (PFmt15) fiEnvLevel(e1);
         fiWORD_FR_SFLO(T0, ((PFmt14) P0_x0)->X0_float);
-        fiCall(void, G_4WKMJ_forn6__xl2__953380000, T0, P1_x1);
+        fiCall(void, G_4WKMJ_forn6__xl2__953380000, T0, P1_x1);{
+        (void ) gcRootP0;
         return ;
+}
 }
 
 static struct _FiProg  tmp11_x = {
@@ -729,6 +864,10 @@ INIT__0_forn6(void)
         C18_sfloat_MINUS_init = &tmp18_sfloat_MINUS_init;
         C0_forn6 = &tmp0_forn6;
         fiExportGlobal("G_336E3_forn6", G_336E3_forn6);
+        stoRootRegion(&GFtnClo__x0, (char*) &GFtnClo__x0 + sizeof 
+        	GFtnClo__x0);
+        stoRootRegion(&GFtnClo__x1, (char*) &GFtnClo__x1 + sizeof 
+        	GFtnClo__x1);
         fiExportGlobal("G_4WKMJ_forn6__xl2__953380000", 
         	G_4WKMJ_forn6__xl2__953380000);
         fiExportGlobal("G_A7UEE_forn6__xl1__201174703", 
@@ -738,6 +877,8 @@ INIT__0_forn6(void)
         fiImportGlobal("G_Z4122_textwrit__TextWriter__", 
         	pG_Z4122_textwrit__TextWriter);
         fiImportGlobal("G_KK8CX_rtLazyDomFrInit", pG_KK8CX_rtLazyDomFrInit);
+        fiImportGlobal("G_QMH1R_domainWithLayout_BANG_", 
+        	pG_QMH1R_domainWithLayout);
         fiImportGlobal("G_LD0B5_domainHash_BANG_", pG_LD0B5_domainHash_BANG_);
         fiImportGlobal("G_4NZQI_lazyGetExport_BANG_", 
         	pG_4NZQI_lazyGetExport_BANG_);

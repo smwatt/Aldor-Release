@@ -66,6 +66,7 @@ extern AbSub            absFail                 (void);
 extern int              absPrint                (FILE *, AbSub);
 extern int              absPrintDb              (AbSub);
 extern AbSub            absRefer                (AbSub);
+extern AbSub            absCopyBindings         (AbSub);
 extern void             absFree                 (AbSub);
 extern void             absFreeDeeply           (AbSub);
 

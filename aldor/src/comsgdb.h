@@ -405,4 +405,17 @@ extern struct msgInfo comsgdb_msgs[];
 # define ALDOR_S_Syme_Trigger 378
 # define ALDOR_S_Syme_Temp 379
 
+# define ALDOR_W_DocReference 380
+# define ALDOR_R_DocReference 381
+# define ALDOR_R_DocImport 382
+
+# define ALDOR_F_DocOutputCollision 383
+
+# define ALDOR_W_DocTargets 384
+
+# define ALDOR_W_DocOutput 385
+
+# define ALDOR_W_DocLegacyAO 386
+# define ALDOR_W_GreekLookalike 387
+
 #endif

@@ -104,7 +104,7 @@ static int      bufIsAlloc = 0;
 char *
 formatSInt(FiSInt i)
 {
-        sprintf(buf, "%ld", i);
+        snprintf(buf, bufferSize, "%ld", i);
         return buf;
 }
 
@@ -157,7 +157,7 @@ char *
 formatSFloat(FiSFlo sf)
 {
         int prec = 9;
-        sprintf(buf, "%.*g", prec, sf);
+        snprintf(buf, bufferSize, "%.*g", prec, sf);
         fixFloat();
         return buf;
 }
@@ -166,7 +166,7 @@ char *
 formatDFloat(FiDFlo d)
 {
         int prec = 17;
-        sprintf(buf, "%.*g", prec, d);
+        snprintf(buf, bufferSize, "%.*g", prec, d);
         fixFloat();
         return buf;
 }

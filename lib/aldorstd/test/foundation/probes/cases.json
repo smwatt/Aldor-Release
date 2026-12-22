@@ -1,0 +1,116 @@
+[
+  {
+    "name": "constant-int16",
+    "mode": "reject",
+    "expected": "Non-Word DataType value exports are not implemented",
+    "kind": "compiler-limit"
+  },
+  {
+    "name": "constant-int64",
+    "mode": "reject",
+    "expected": "Non-Word DataType value exports are not implemented",
+    "kind": "compiler-limit"
+  },
+  {
+    "name": "constant-int128",
+    "mode": "reject",
+    "expected": "Non-Word DataType value exports are not implemented",
+    "kind": "compiler-limit"
+  },
+  {
+    "name": "extension-int64",
+    "mode": "reject",
+    "expected": "DataType implementation inheritance is not implemented",
+    "kind": "compiler-limit"
+  },
+  {
+    "name": "default-int64",
+    "mode": "reject",
+    "expected": "DataType defaults require an explicit intrinsic implementation",
+    "kind": "compiler-limit"
+  },
+  {
+    "name": "generator-int64",
+    "mode": "reject",
+    "expected": "Expected type Type",
+    "kind": "library-type-contract"
+  },
+  {
+    "name": "extension-int128",
+    "mode": "reject",
+    "expected": "DataType implementation inheritance is not implemented",
+    "kind": "compiler-limit"
+  },
+  {
+    "name": "default-int128",
+    "mode": "reject",
+    "expected": "DataType defaults require an explicit intrinsic implementation",
+    "kind": "compiler-limit"
+  },
+  {
+    "name": "generator-int128",
+    "mode": "reject",
+    "expected": "Expected type Type",
+    "kind": "library-type-contract"
+  },
+  {
+    "name": "ordinary-extension",
+    "mode": "execute",
+    "expected": "PASS ordinary\n",
+    "kind": "positive-control"
+  },
+  {
+    "name": "ordinary-default",
+    "mode": "execute",
+    "expected": "PASS ordinary default\n",
+    "kind": "positive-control"
+  },
+  {
+    "name": "ordinary-generator",
+    "mode": "execute",
+    "expected": "PASS ordinary generator\n",
+    "kind": "positive-control"
+  },
+  {
+    "name": "literal-two",
+    "mode": "execute",
+    "expected": "PASS literal two\n",
+    "kind": "positive-control"
+  },
+  {
+    "name": "literal-zero-one",
+    "mode": "reject",
+    "expected": "No meaning for identifier `0",
+    "kind": "compiler-limit"
+  },
+  {
+    "name": "explicit-category-required",
+    "mode": "reject",
+    "expected": "Expected type AS21Plus.",
+    "kind": "language-contract"
+  },
+  {
+    "name": "cross-scalar",
+    "mode": "execute",
+    "expected": "PASS cross scalar\n",
+    "kind": "positive-control"
+  },
+  {
+    "name": "constant-int1-zero",
+    "mode": "reject",
+    "expected": "Non-Word DataType value exports are not implemented",
+    "kind": "compiler-limit"
+  },
+  {
+    "name": "constant-flo128",
+    "mode": "reject",
+    "expected": "Non-Word DataType value exports are not implemented",
+    "kind": "compiler-limit"
+  },
+  {
+    "name": "narrow-arithmetic",
+    "mode": "reject",
+    "expected": "Unknown built-in",
+    "kind": "compiler-limit"
+  }
+]

@@ -17,7 +17,9 @@
 
 # include "axlobs.h"
 
-extern void     scopeBind       (Stab, AbSyn);
+// Private semantic queries resolve against ancestors without propagating
+// transient use records outside their own invocation root.
+extern void     scopeBind       (Stab, AbSyn, bool propagateOuterUses = true);
 
 extern void     scobindInitGlobal       (void);
 extern void     scobindFiniGlobal       (void);

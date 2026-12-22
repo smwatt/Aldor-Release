@@ -481,7 +481,8 @@ otIsMovableData(Foam foam)
 
         otDereferenceCast(foam);
 
-        result = (foamTag(foam) == FOAM_SInt ||
+        result = ((foamIsFixedBitType(foamTag(foam)) && !foamIsWordRepresentation(foamTag(foam))) ||
+                  foamTag(foam) == FOAM_SInt ||
                   foamTag(foam) == FOAM_Char ||
                   foamTag(foam) == FOAM_Bool ||
                   foamTag(foam) == FOAM_Byte ||

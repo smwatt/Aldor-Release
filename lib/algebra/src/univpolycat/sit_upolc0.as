@@ -20,288 +20,152 @@ macro {
 define UnivariatePolynomialAlgebra0(R:Join(ArithmeticType, ExpressionType)):
 	Category == Join(UnivariatePolynomialRing R,
 				IndexedFreeAlgebra(R, Z)) with {
+	+++: Returns $p(a)=\sum_{i=0}^na_i a^i$, where $p=\sum_{i=0}^na_ix^i$.
 	apply: (%, R) -> R;
+	+++: Returns $p(q)=\sum_{i=0}^na_i q^i$, where $p=\sum_{i=0}^na_ix^i$.
 	apply: (%, %) -> %;
-#if ALDOC
-\alpage{apply}
-\Usage{ \name(p, a)\\ \name(p, q)\\ p~a\\ p~q }
-\Signatures{
-\name: & (\%, R) $\to$ R\\
-\name: & (\%, \%) $\to$ \%\\
-}
-\Params{
-{\em p} & \% & A polynomial\\
-{\em q} & \% & A polynomial\\
-{\em a} & R & A scalar\\
-}
-\Retval{
-Returns
-$$
-p(a) = \sum_{i=0}^n a_i a^i
-$$
-or
-$$
-p(q) = \sum_{i=0}^n a_i q^i
-$$
-where $p = \sum_{i=0}^n a_i x^i$.}
-#endif
+	+++: Returns true if $a = b c \pmod{x^n}$, false otherwise.
+	+++:
+	+++: $n$ denotes the order of truncation.
 	equal?: (%, %, %, Z) -> Boolean;
-#if ALDOC
-\alpage{equal?}
-\Usage{\name(a, b, c, n)}
-\Signature{(\%, \%, \%, \altype{Integer})}{\altype{Boolean}}
-\Params{
-{\em a, b, c} & \% & Polynomials \\
-{\em n} & \altype{Integer} & The order of truncation\\
-}
-\Retval{Returns \true~if $a = b c \pmod{x^n}$, \false~otherwise.}
-#endif
-	if R has OrderedArithmeticType then height: % -> R;
-#if ALDOC
-\alpage{height}
-\Usage{\name~p}
-\Signature{\%}{R}
-\Params{ {\em p} & \% & A polynomial\\ }
-\Retval{Returns
-$$
-\vert\vert p \vert\vert_\infty = \max_{i=0}^n\left(\vert a_i \vert\right)
-$$
-where $p = \sum_{i=0}^n a_i x^i$.}
-#endif
+	if R has OrderedArithmeticType then {
+	    +++: Returns $\Vert p\Vert_∞=\max_{i=0}^n|a_i|$, where
+	    +++: $p=\sum_{i=0}^na_ix^i$.
+	    height: % -> R;
+	}
+	+++: Returns $(q, p(a))$ such that $p = q (x - a) + p(a)$.
+	+++:
+	+++: $a$ denotes a point.
 	Horner: (%, R) -> (%, R);
-#if ALDOC
-\alpage{Horner}
-\Usage{\name(p, a)}
-\Signature{(\%, R)}{(\%, R)}
-\Params{
-{\em p} & \% & A polynomial\\
-{\em a} & R & A point\\
-}
-\Retval{Returns $(q, p(a))$ such that $p = q (x - a) + p(a)$.}
-#endif
 	if R has CommutativeRing then {
 	    ModularComputation;
 	    DifferentialRing;
 	    if R has RittRing then {
+		+++: Returns $\int p(x)\,dx$.
 		integrate: % -> %;
+		+++: Returns the $n$-fold integral of $p$.
 		integrate: (%, Integer) -> %;
 	    }
-#if ALDOC
-\alpage{integrate}
-\Usage{\name~p\\ \name(p, n)}
-\Signatures{
-\name: & \% $\to$ \%\\
-\name: & (\%, \altype{Integer}) $\to$ \%\\
-}
-\Params{
-{\em p} & \% & A polynomial\\
-{\em n} & \altype{Integer} & The order of integration\\
-}
-\Retval{\name(p) returns $\int p(x) dx$,
-while integrate(s, n) returns $\int \dots \int s(x) dx^n$.}
-#endif
 		-- TEMPORARY: pretend SHOULD NOT BE NEEDED
 		-- lift: (Derivation R, %) -> Derivation %;
+		+++: Returns the unique extension of the derivation $D$ such that $D x = x'$.
+		+++:
+		+++: $D$ denotes a derivation on R. x' denotes the desired derivative of x.
 		lift: (Derivation(R pretend Ring), %) -> Derivation %;
-#if ALDOC
-\alpage{lift}
-\Usage{\name(D, x')}
-\Signature{(\altype{Derivation} R, \%)}{\altype{Derivation} \%}
-\Params{
-{\em D} & \altype{Derivation} R & A derivation on R\\
-{\em x'} & \% & The desired derivative of x\\
-}
-\Retval{Returns the unique extension of the derivation $D$ such that
-$D x = x'$.}
-#endif
+		+++: Returns $(q,r)$ with $a=bq+r$ and either $r=0$ or $\deg r<\deg b$. The
+		+++: leading coefficient of $b$ must be a unit in $R$.
+		+++:
+		+++: See pseudoRemainder.
 		monicDivide: (%, %) -> (%, %);
+		+++: Computes the same result as monicDivide. The dividend $a$ may be destroyed or
+		+++: reused. It must be locally allocated and must not share storage with other
+		+++: polynomials; operations can create aliases. Use the returned value after the call.
 		monicDivide!: (%, %) -> (%, %);
+		+++: Returns the map $a\mapsto\mathrm{monicDivide}(a,b)$ for fixed $b$, whose
+		+++: leading coefficient must be a unit in $R$.
 		monicDivideBy: % -> % -> (%, %);
+		+++: Returns the map $a\mapsto\mathrm{monicDivide!}(a,b)$ for fixed $b$, whose
+		+++: leading coefficient must be a unit in $R$. The dividend $a$ may be destroyed
+		+++: or reused. It must be locally allocated and must not share storage with other
+		+++: polynomials; operations can create aliases. Use the returned value after the call.
 		monicDivideBy!: % -> % -> (%, %);
+		+++: Returns $q$ with $a-bq=0$ or $\deg(a-bq)<\deg b$. The leading coefficient
+		+++: of $b$ must be a unit in $R$.
 		monicQuotient: (%, %) -> %;
+		+++: Computes the same result as monicQuotient. The dividend $a$ may be destroyed or
+		+++: reused. It must be locally allocated and must not share storage with other
+		+++: polynomials; operations can create aliases. Use the returned value after the call.
 		monicQuotient!: (%, %) -> %;
+		+++: Returns the map $a\mapsto\mathrm{monicQuotient}(a,b)$ for fixed $b$, whose
+		+++: leading coefficient must be a unit in $R$.
 		monicQuotientBy: % -> % -> %;
+		+++: Returns the map $a\mapsto\mathrm{monicQuotient!}(a,b)$ for fixed $b$, whose
+		+++: leading coefficient must be a unit in $R$. The dividend $a$ may be destroyed
+		+++: or reused. It must be locally allocated and must not share storage with other
+		+++: polynomials; operations can create aliases. Use the returned value after the call.
 		monicQuotientBy!: % -> % -> %;
+		+++: Returns $r$ with $a\equiv r\pmod b$ and either $r=0$ or
+		+++: $\deg r<\deg b$. The leading coefficient of $b$ must be a unit in $R$.
 		monicRemainder: (%, %) -> %;
+		+++: Computes the same result as monicRemainder. The dividend $a$ may be destroyed
+		+++: or reused. It must be locally allocated and must not share storage with other
+		+++: polynomials; operations can create aliases. Use the returned value after the call.
 		monicRemainder!: (%, %) -> %;
+		+++: Returns the map $a\mapsto\mathrm{monicRemainder}(a,b)$ for fixed $b$, whose
+		+++: leading coefficient must be a unit in $R$.
 		monicRemainderBy: % -> % -> %;
+		+++: Returns the map $a\mapsto\mathrm{monicRemainder!}(a,b)$ for fixed $b$, whose
+		+++: leading coefficient must be a unit in $R$. The dividend $a$ may be destroyed
+		+++: or reused. It must be locally allocated and must not share storage with other
+		+++: polynomials; operations can create aliases. Use the returned value after the call.
 		monicRemainderBy!: % -> % -> %;
-#if ALDOC
-\alpage{monicDivide,monicQuotient, monicRemainder}
-\altarget{monicDivide}
-\altarget{monicDivide!}
-\altarget{monicDivideBy}
-\altarget{monicDivideBy!}
-\altarget{monicQuotient}
-\altarget{monicQuotient!}
-\altarget{monicQuotientBy}
-\altarget{monicQuotientBy!}
-\altarget{monicRemainder}
-\altarget{monicRemainder!}
-\altarget{monicRemainderBy}
-\altarget{monicRemainderBy!}
-\Usage{monicXXX(a, b)\\ monicXXX!(a, b)\\ monicXXXBy(b)(a)\\ monicXXXBy!(b)(a)}
-\Signatures{
-monicDivide, monicDivide!: & (\%, \%) $\to$ (\%, \%)\\
-monicDivideBy, monicDivideBy!: & \% $\to$ \% $\to$ (\%, \%)\\
-monicQuotient, monicQuotient!: & (\%, \%) $\to$ \%\\
-monicRemainder, monicRemainder!: & (\%, \%) $\to$ \%\\
-monicQuotientBy, monicQuotientBy!: & \% $\to$ \% $\to$ \%\\
-monicRemainderBy, monicRemainderBy!: & \% $\to$ \% $\to$ \%\\
-}
-\Params{
-{\em a} & \% & A polynomial\\
-{\em b} & \% & A polynomial whose leading coefficient is a unit in {\em R}\\
-}
-\Retval{monicRemainder(a, b) returns {\em r} such that
-either $r = 0$ or $\deg(r) < \deg(b)$ or $a \equiv r \pmod b$,
-monicQuotient(a, b) returns {\em q} such that $a - bq = 0$ or
-$\deg(a - bq) < \deg(b)$, and monicDivide(a, b) returns
-$(q, r)$ such that $a = b q + r$ and either $r = 0$ or $\deg(r) < \deg(b)$.
-The functions monicDivide!, monicQuotient! and monicRemainder! return the
-same results but allow the storage used by {\em a} to be destroyed or reused.
-Finally, monicXXXBy(b) returns the map $a \to \mbox{monicXXX}(a, b)$, while
-monicXXXBy!(b) returns the map $a \to \mbox{monicXXX!}(a, b)$.}
-\Remarks{When using monicXXX!(a,b) or monicXXXBy!(b)(a),
-the storage used by a is allowed to be
-destroyed or reused, so a is lost after this call.
-This may cause a to be destroyed, so do not use this unless a has been locally
-allocated, and is thus guaranteed not to share space with other polynomials.}
-\alseealso{\alexp{pseudoRemainder}}
-#endif
 		monicLinearGenerator: % -> V R -> Generator R;
 	}
 	if R has CharacteristicZero then {
+		+++: Returns an integer $n$ such that $p(n) ≠ 0$.
+		+++:
+		+++: $p$ denotes a nonzero polynomial.
 		ordinaryPoint: % -> Z;
-#if ALDOC
-\alpage{ordinaryPoint}
-\Usage{\name~p}
-\Signature{\%}{\altype{Integer}}
-\Params{ {\em p} & \% & A nonzero polynomial\\ }
-\Retval{Returns an integer $n$ such that $p(n) \ne 0$.}
-#endif
 	}
 	if R has IntegralDomain then {
 		IntegralDomain;
+		+++: Returns $(q, r)$ such that $c^n a = b q + r$ and either $r = 0$ or
+		+++: $\deg(r) < \deg(b)$, where $c$ is the leading coefficient of $b$ and
+		+++: $n = \deg(a) - \deg(b) + 1$.
+		+++:
+		+++: See pseudoRemainder.
+		+++:
+		+++: $b$ denotes a nonzero polynomial.
 		pseudoDivide: (%, %) -> (%, %);
-#if ALDOC
-\alpage{pseudoDivide}
-\Usage{\name(a, b)}
-\Signature{(\%, \%)}{(\%, \%)}
-\Params{
-{\em a} & \% & A polynomial\\
-{\em b} & \% & A nonzero polynomial\\
-}
-\Retval{Returns $(q, r)$ such that $c^n a = b q + r$ and either $r = 0$
-or $\deg(r) < \deg(b)$, where $c$ is the leading coefficient of $b$ and
-$n = \deg(a) - \deg(b) + 1$.}
-\alseealso{\alexp{pseudoRemainder}}
-#endif
+		+++: Returns $r$ with $c^na=bq+r$ and either $r=0$ or $\deg r<\deg b$,
+		+++: where $b≠0$, $c$ is its leading coefficient and $n=\deg a-\deg b+1$.
+		+++:
+		+++: See pseudoDivide.
 		pseudoRemainder: (%, %) -> %;
+		+++: Returns $r$ with $c^na=bq+r$ and either $r=0$ or $\deg r<\deg b$,
+		+++: where $b≠0$, $c$ is its leading coefficient and $n=\deg a-\deg b+1$.
+		+++: The dividend $a$ may be destroyed or reused. It must be locally allocated and
+		+++: must not share storage with other elements; operations can create aliases. Use the
+		+++: returned value after the call.
 		pseudoRemainder!: (%, %) -> %;
-#if ALDOC
-\alpage{pseudoRemainder}
-\altarget{\name!}
-\Usage{\name(a, b)\\ \name!(a, b)}
-\Signature{(\%, \%)}{\%}
-\Params{
-{\em a} & \% & A polynomial\\
-{\em b} & \% & A nonzero polynomial\\
-}
-\Retval{Returns $r$ such that $c^n a = b q + r$ and either $r = 0$
-or $\deg(r) < \deg(b)$, where $c$ is the leading coefficient of $b$ and
-$n = \deg(a) - \deg(b) + 1$.}
-\Remarks{When using \name!($a,b$), the storage used by a is allowed to be
-destroyed or reused, so a is lost after this call.
-This may cause a to be destroyed, so do not use this unless a has been locally
-allocated, and is thus guaranteed not to share space with other polynomials.}
-\alseealso{\alexp{pseudoDivide}}
-#endif
 	}
 	if R has Field then {
+		+++: rationalReconstruction(m)(u) returns either $(a,b)$ such that
+		+++: $a/b = u \pmod m$, $\deg(a) ≤ (\deg(m)-1)/2$ and
+		+++: $\deg(b) ≤ (\deg(m)-1)/2$, or failed if no such $a,b$ exist.
+		+++:
+		+++: The resulting $a$ and $b$ are guaranteed to be unique.
+		+++:
+		+++: See rationalReconstruction from EuclideanDomain.
+		+++:
+		+++: $m$ denotes a modulus of positive degree.
 		rationalReconstruction: % -> % -> Partial Cross(%, %);
-#if ALDOC
-\alpage{rationalReconstruction}
-\Usage{\name~m\\ \name(m)(u)}
-\Signature{\%}{\% $\to$ \altype{Partial} \builtin{Cross}(\%, \%)}
-\Params{
-\emph{m} & \% & A modulus of positive degree\\
-\emph{u} & \% & A polynomial\\
-}
-\Retval{\name(m)(u) returns either $(a,b)$ such that $a/b = u \pmod m$,
-$\deg(a) \le (\deg(m)-1)/2$ and $\deg(b) \le (\deg(m)-1)/2$,
-or \failed~if no such $a,b$ exist.}
-\Remarks{The resulting $a$ and $b$ are guaranteed to be unique.}
-\alseealso{\alfunc{EuclideanDomain}{rationalReconstruction}}
-#endif
 	}
 	if R has IntegralDomain then {
+		+++: Returns the resultant of p and q.
 		resultant: (%, %) -> R;
-#if ALDOC
-\alpage{resultant}
-\Usage{\name(p, q)}
-\Signature{(\%, \%)}{R}
-\Params{
-{\em p} & \% & A polynomial\\
-{\em q} & \% & A polynomial\\
-}
-\Retval{Returns the resultant of p and q.}
-#endif
 	}
 	if R has Field then {
+		+++: Returns a nonzero polynomial $q = \sum_{i=0}^m a_i x^i$ of minimal degree such
+		+++: that $q(x^n)$ is a multiple of $p(x)$.
+		+++:
+		+++: $n$ denotes a positive integer.
 		sparseMultiple: (%, Z) -> %;
-#if ALDOC
-\alpage{sparseMultiple}
-\Usage{\name(p, n)}
-\Signature{(\%, \altype{Integer})}{\%}
-\Params{
-{\em p} & \% & A polynomial\\
-{\em n} & \altype{Integer} & A positive integer\\
-}
-\Retval{Returns a nonzero polynomial $q = \sum_{i=0}^m a_i x^i$
-of minimal degree such that $q(x^n)$ is a multiple of $p(x)$.}
-#endif
 	}
 	if R has GcdDomain then {
 		DecomposableRing;
 		GcdDomain;
+		+++: Returns $(c,p_1^{e_1}\cdots p_n^{e_n})$ with pairwise coprime squarefree
+		+++: $p_i$ and $p=c\prod_{i=1}^np_i^{e_i}$.
 		squareFree: % -> (R, Product %);
+		+++: Returns squarefree $p^\ast$ such that $p^\ast\mid p$ and every irreducible
+		+++: factor of $p$ divides $p^\ast$.
 		squareFreePart: % -> %;
-#if ALDOC
-\alpage{squareFree,squareFreePart}
-\altarget{squareFree}
-\altarget{squareFreePart}
-\Usage{squareFree~p\\ squareFreePart~p}
-\Signatures{
-squareFree: & \% $\to$ (R, \altype{Product} \%)\\
-squareFreePart: & \% $\to$ \%\\
-}
-\Params{ {\em p} & \% & A polynomial\\ }
-\Descr{squareFree(p) returns $(c, p_1^{e_1} \cdots p_n^{e_n})$ such that
-each $p_i$ is squarefree, the $p_i$'s have no common factors, and
-$$
-p = c\;\prod_{i=1}^n p_i^{e_i}\,,
-$$
-while squareFreePart(p) returns $p^\ast$ such that $p^\ast$ is squarefree,
-$p^\ast \mid p$ and every irreducible factor of $p$ divides $p^\ast$.
-}
-#endif
 	}
 	if R has Ring then {
+		+++: Generates $p(a),p(a+1),p(a+2),…$ using arrays of differences, which can be
+		+++: more efficient than repeated Horner evaluation.
 		values: (%, R) -> Generator R;
-#if ALDOC
-\alpage{values}
-\Usage{\name(p, a)}
-\Signature{(\%,R)}{\altype{Generator} R}
-\Params{
-{\em p} & \% & A polynomial\\
-{\em a} & R & A scalar\\
-}
-\Retval{Returns a generator generating the
-sequence $p(a), p(a+1), p(a+2),\ldots$}
-\Remarks{\name~uses arrays of differences and can be more efficient
-that repeated Horner evaluation.}
-#endif
 	}
 	if R has Field then EuclideanDomain;
 	if R has Specializable then Specializable;

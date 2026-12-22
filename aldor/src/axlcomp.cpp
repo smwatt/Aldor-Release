@@ -14,8 +14,12 @@
 // Copyright (C) 1990-2026 Stephen M. Watt.
 
 # include "axltop.h"
+# include "of_selftail.h"
+# include "foam_read.h"
+# include "foamop.h"
 # include "compcfg.h"
 # include "emit.h"
+# include "docgen.h"
 # include "cxxexcept.h"
 
 String     compRootDir     = 0;
@@ -648,15 +652,39 @@ compSourceFile(EmitInfo finfo)
                 emitTheCpp();
         }
 
+        bool documentationOutput =
+                emitIsOutputNeeded(finfo, FTYPENO_DOC_MARKDOWN) ||
+                emitIsOutputNeeded(finfo, FTYPENO_DOC_LATEX);
+        if (ab && !comsgErrorCount() &&
+            (documentationOutput ||
+             emitIsOutputNeeded(finfo, FTYPENO_INTERMED))) {
+                MutString id = emitGetFileIdName(finfo);
+                finfo->documentation = aldor::documentation::docExtract(
+                        ab, emitSrcFile(finfo), id, finfo->sourceDocumentation);
+        }
         if (compIsMoreAfterFront(finfo)) {
                 foam = compFileMiddle(finfo, stab, ab);
 
-                compFileSave(finfo, stab, foam);
-                compFileBack(finfo, foam);
+                if (finfo->documentation) {
+                        // Keep executable generation ahead of private semantic
+                        // queries, and save AO before invoking the host compiler.
+                        compPhasePutLisp(finfo, foam);
+                        compPhasePutC(finfo, foam);
+                        aldor::documentation::docResolve(*finfo->documentation);
+                        compFileSave(finfo, stab, foam);
+                        compPhasePutObject(finfo);
+                }
+                else {
+                        compFileSave(finfo, stab, foam);
+                        compFileBack(finfo, foam);
+                }
 
                 foamFree(foam);
         }
 
+        else if (finfo->documentation)
+                aldor::documentation::docResolve(*finfo->documentation);
+        if (ab && !comsgErrorCount()) emitTheDocumentation(finfo);
         msgCount = comsgErrorCount();
         compFileFini(finfo);
         /* abFree(ab); !! ab is seeping into types. */
@@ -668,6 +696,16 @@ compSourceFile(EmitInfo finfo)
 /*
  * Compile .fm or .ao file, returning error count.
  */
+static bool
+compHasRawProtect(Foam foam)
+{
+        if (foamTag(foam) == FOAM_Protect)
+                return true;
+        bool found = false;
+        foamIter(foam, arg, if (!found) found = compHasRawProtect(*arg));
+        return found;
+}
+
 int
 compSavedFile(EmitInfo finfo)
 {
@@ -677,7 +715,35 @@ compSavedFile(EmitInfo finfo)
         compFileInit(finfo);
 
         stab  = stabFile();
+        bool documentationOutput =
+                emitIsOutputNeeded(finfo, FTYPENO_DOC_MARKDOWN) ||
+                emitIsOutputNeeded(finfo, FTYPENO_DOC_LATEX);
+        if (documentationOutput &&
+            ftypeHas(emitSrcFile(finfo), FTYPENO_INTERMED)) {
+                Lib lib = libRead(emitSrcFile(finfo));
+                finfo->documentation = libGetDocumentation(lib);
+                if (!finfo->documentation) {
+                        comsgWarning(NULL, ALDOR_W_DocLegacyAO);
+                        finfo->documentation =
+                                aldor::documentation::docFromLibrary(lib);
+                }
+                emitTheDocumentation(finfo);
+                if (!compIsMoreAfterFront(finfo)) {
+                        compFileFini(finfo);
+                        return comsgErrorCount();
+                }
+        }
+        else if (documentationOutput)
+                emitTheDocumentation(finfo);
         foam  = compFileLoadFoam(finfo);
+        // Preserve the loader's existing optimization boundary. Raw legacy
+        // Protect/CFG forms are valid backend input but need not be normalized
+        // optimizer input. Scalar lowering alone must not select another path.
+        bool optimize = foamHasNewBuiltins(foam) && !compHasRawProtect(foam);
+        if (optIsScalarEmitWanted())
+                foam = foamEmitScalarOps(foam, !optimize);
+        if (optimize)
+                foam = compPhaseOptFoam(finfo, foam);
 
         compFileSave(finfo, stab, foam);
         compFileBack(finfo, foam);
@@ -856,6 +922,16 @@ compIsMoreAfterInclude(EmitInfo finfo)
 bool
 compIsMoreAfterSyntax(EmitInfo finfo)
 {
+        if (comsgErrorCount() != 0)
+                return false;
+        return compIsMoreAfterFront(finfo) ||
+               emitIsOutputNeeded(finfo, FTYPENO_DOC_MARKDOWN) ||
+               emitIsOutputNeeded(finfo, FTYPENO_DOC_LATEX);
+}
+
+bool
+compIsMoreAfterFront(EmitInfo finfo)
+{
         if (comsgErrorCount() != 0) return false;
         if (fintMode == FINT_LOOP) return true;
 
@@ -868,13 +944,6 @@ compIsMoreAfterSyntax(EmitInfo finfo)
                 emitIsOutputNeeded(finfo, FTYPENO_LISP)     ||
                 emitIsOutputNeeded(finfo, FTYPENO_EXEC);
 }
-
-bool
-compIsMoreAfterFront(EmitInfo finfo)
-{
-        return compIsMoreAfterSyntax(finfo);
-}
-
 
 /*****************************************************************************
  *
@@ -925,9 +994,13 @@ compPhaseLoadFoam(EmitInfo finfo)
         if (ftype == FTYPENO_FOAMEXPR) {
                 FILE   *fin;
                 fin  = fileRdOpen(fn);
-                foam = foamRdSExpr(fin, &fn, NULL);
+                foam = foamRdText(fin, &fn, NULL);
                 fclose(fin);
         }
+
+        // Scalar saved units run self-tail in the complete pipeline after load.
+        // Legacy-only saved units retain their established loading behavior.
+        if (!foamHasNewBuiltins(foam) && optIsSelfTailWanted()) selfTailUnit(foam);
 
         phEnd((PhPrFun) foamPrint, (PhPrFun) 0, foam.asPointer());
         return foam;
@@ -959,6 +1032,13 @@ compPhaseScan(EmitInfo finfo, List<SrcLine> sll)
 
         tl = scan(sll);
 
+        if (emitIsOutputNeeded(finfo, FTYPENO_DOC_MARKDOWN) ||
+            emitIsOutputNeeded(finfo, FTYPENO_DOC_LATEX) ||
+            emitIsOutputNeeded(finfo, FTYPENO_INTERMED)) {
+                docFreeAttachments(finfo->sourceDocumentation);
+                finfo->sourceDocumentation = docCollectSections(tl, emitSrcFile(finfo));
+        }
+
         phEnd((PhPrFun) toklistPrint, (PhPrFun) 0, (void *) tl);
         return tl;
 }
@@ -980,6 +1060,7 @@ compPhaseLinear(EmitInfo finfo, List<Token> tl)
         phStart(PH_Linear);
 
         tl = linearize(tl);
+        docLimitSections(finfo->sourceDocumentation, tl);
 
         phEnd((PhPrFun) toklistPrint, (PhPrFun) 0, (void *) tl);
         return tl;
@@ -1047,6 +1128,12 @@ compPhaseScoBind(EmitInfo finfo, Stab stab, AbSyn ab)
                         context = AB_Use_Value;
         }
 
+        if (ftypeHas(emitSrcFile(finfo), FTYPENO_SRC) &&
+            (emitIsOutputNeeded(finfo, FTYPENO_DOC_MARKDOWN) ||
+             emitIsOutputNeeded(finfo, FTYPENO_DOC_LATEX) ||
+             emitIsOutputNeeded(finfo, FTYPENO_INTERMED))) {
+                docPreserveAttachments(finfo->sourceDocumentation, ab);
+        }
         abPutUse(ab, context);          /* annotates the tree in-place */
         scopeBind(stab, ab);            /* annotates the tree in-place */
 
@@ -1074,6 +1161,7 @@ compPhaseGenFoam(EmitInfo finfo, Stab stab, AbSyn ab)
         phStart(PH_GenFoam);
 
         foam = generateFoam(stab, ab, fn);
+        if (optIsScalarEmitWanted()) foam = foamEmitScalarOps(foam);
 
         phEnd((PhPrFun) foamPrint, (PhPrFun) 0, foam.asPointer());
         return foam;
@@ -1242,7 +1330,7 @@ compInfoAudit(void)
                         bug("symeInfo is badly initialized at %d.", i);
         compInfoByteLimit(SYME_LIMIT, "SYME_LIMIT");
 
-        for (i = FOAM_START; i < FOAM_LIMIT; i++)
+        for (i = FOAM_START; i < FOAM_TAG_LIMIT; i++)
                 if (foamInfo(i).tag != i)
                         bug("foamInfo is badly initialized at %s = %d.",
                             foamStr(i), i);
@@ -1275,7 +1363,6 @@ compInfoAudit(void)
 #endif
 }
 
-
 /*
  * Run the interpreter with a C++ exception boundary.  The setjmp here is
  * used only as an OS signal trampoline: SIGINT and synchronous faults cannot
@@ -1287,7 +1374,7 @@ compFintRun(Foam foam)
 {
         OsSignalHandler oldBreak = osSetBreakHandler(compFintBreakHandler);
         OsSignalHandler oldFault = osSetFaultHandler(compFintFaultHandler);
-        int status;
+        int             status;
 
         compFintSignalArmed = 1;
         if (setjmp(compFintSignalBuf) != 0) {
@@ -1297,7 +1384,7 @@ compFintRun(Foam foam)
                 try {
                         status = fint(foam) ? 1 : 0;
                 }
-                catch (const FintAbort&) {
+                catch (const FintAbort &) {
                         status = -1;
                 }
         }
@@ -1385,6 +1472,18 @@ MostAlignedType *
 compStoreError(int errnum)
 {
         int     stoerr;
+
+        /* comsgFatal/comsgFini and compiler exit cleanup allocate storage.
+         * Exhaustion must use an emergency diagnostic without that recursion. */
+        if (errnum == StoErr_OutOfMemory || errnum == StoErr_CantBuild) {
+                fprintf(osStderr ? osStderr : stderr,
+                        "Storage allocation error (%s).\n",
+                        errnum == StoErr_OutOfMemory
+                                ? "out of memory"
+                                : "can't build internal structure");
+                osExit(EXIT_FAILURE);
+                NotReached(return 0);
+        }
 
         switch (errnum) {
         case StoErr_OutOfMemory:

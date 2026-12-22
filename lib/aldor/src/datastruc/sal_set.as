@@ -14,86 +14,35 @@ macro {
 	Z  == MachineInteger;
 }
 
-#if ALDOC
-\thistype{Set}
-\History{Manuel Bronstein}{9/11/99}{created}
-\Usage{import from \this~T}
-\Params{{\em T} & \altype{PrimitiveType} & the type of the set entries\\}
-\Descr{\this~provides sets of entries of type $T$, $1$-indexed and without
-bound checking.}
-\begin{exports}
-\category{\altype{BoundedFiniteLinearStructureType} T}\\
-\category{\altype{DynamicDataStructureType} T}\\
-\alexp{$-$}: & (\%, \%) $\to$ \% & set difference\\
-\alexp{intersection}: & (\%, \%) $\to$ \% & intersect two sets\\
-\alexp{intersection!}: & (\%, \%) $\to$ \% & intersect two sets\\
-\alexp{minus!}: & (\%, \%) $\to$ \% & set difference\\
-\alexp{union}: & (\%, T) $\to$ \% & add an element\\
-               & (\%, \%) $\to$ \% & add a set of elements\\
-\alexp{union!}: & (\%, T) $\to$ \% & add an element\\
-                & (\%, \%) $\to$ \% & add a set of elements\\
-\end{exports}
-#endif
 
+-- Historical documentation: Set: Manuel Bronstein; 9/11/99; created.
++++: Sets of $T$, $1$-indexed and without bounds checking.
 Set(T:PrimitiveType): Join(BoundedFiniteLinearStructureType T,
 					DynamicDataStructureType T) with {
+	+++: Returns the difference $x-y=\{a∈ x\st a∉ y\}$.
 	-: (%, %) -> %;
-#if ALDOC
-\alpage{$-$}
-\Usage{$x - y$}
-\Signature{(\%, \%)}{\%}
-\Params{ {\em x,y} & \% & sets\\ }
-\Retval{Return $x - y = \{ a \in x \st a \notin y\}$.}
-\alseealso{\alexp{minus!}}
-#endif
+	+++: Returns $x\cap y=\{a\st a∈ x\mbox{ and }a∈ y\}$.
 	intersection: (%, %) -> %;
+	+++: Returns $x\cap y=\{a\st a∈ x\mbox{ and }a∈ y\}$, modifying $x$ in place.
+	+++: No copy of $x$ is made. Retain the result before using the old variable again,
+	+++: as in `x := intersection!(x, y)`.
 	intersection!: (%, %) -> %;
-#if ALDOC
-\alpage{intersection}
-\altarget{\name!}
-\Usage{\name(x,y)\\ \name!(x,y)}
-\Signature{(\%, \%)}{\%}
-\Params{ {\em x,y} & \% & sets\\ }
-\Retval{Return $x \cap y = \{ a \st a \in x \mbox{ and } a \in y\}$.}
-\Remarks{\name!~does not make a copy of $x$, which is therefore
-modified after the call. It is unsafe to use the variable $x$
-after the call, unless it has been assigned to the result
-of the call, as in {\tt x := \name!(x, y)}.}
-#endif
+	+++: Returns $x-y=\{a∈ x\st a∉ y\}$, modifying $x$ in place. No copy of
+	+++: $x$ is made. Retain the result before using the old variable again,
+	+++: as in `x := minus!(x, y)`.
 	minus!: (%, %) -> %;
-#if ALDOC
-\alpage{minus!}
-\Usage{\name(x,y)}
-\Signature{(\%, \%)}{\%}
-\Params{ {\em x,y} & \% & sets\\ }
-\Descr{Return $x - y = \{ a \in x \st a \notin y\}$.}
-\Remarks{\name~does not make a copy of $x$, which is therefore
-modified after the call. It is unsafe to use the variable $x$
-after the call, unless it has been assigned to the result
-of the call, as in {\tt x := \name(x, y)}.}
-\alseealso{\alexp{$-$}}
-#endif
+	+++: Returns $x\cup\{t\}$.
 	union: (%, T) -> %;
+	+++: Returns the union $x\cup y=\{a\st a∈ x\mbox{ or }a∈ y\}$.
 	union: (%, %) -> %;
+	+++: Returns $x\cup\{t\}$, modifying $x$ in place. No copy of $x$ is made.
+	+++: Retain the result before using the old variable again.
 	union!: (%, T) -> %;
+	+++: Returns the union $x\cup y=\{a\st a∈ x\mbox{ or }a∈ y\}$, modifying $x$
+	+++: in place. No copy of $x$ is made. Retain the result before using the old
+	+++: variable again,
+	+++: as in `x := union!(x, y)`.
 	union!: (%, %) -> %;
-#if ALDOC
-\alpage{union}
-\altarget{\name!}
-\Usage{\name(x,t)\\ \name(x,y)\\ \name!(x,t)\\ \name!(x,y)}
-\Signature{(\%, \%)}{\%}
-\Params{
-{\em x,y} & \% & sets\\
-{\em t} & T & an element\\
-}
-\Retval{\name(x,y) and \name!(x,y) both
-return $x \cup y = \{ a \st a \in x \mbox{ or } a \in y\}$,
-while \name(x,t) and \name!(x,t) both return $x \cup \{t\}$.}
-\Remarks{\name!~does not make a copy of $x$, which is therefore
-modified after the call. It is unsafe to use the variable $x$
-after the call, unless it has been assigned to the result
-of the call, as in {\tt x := \name!(x, y)}.}
-#endif
 } == add {
 	Rep == List T;
 	import from Rep;

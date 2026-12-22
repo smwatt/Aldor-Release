@@ -2,232 +2,84 @@
 --
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli �INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{IntegerType}
-\History{Manuel Bronstein}{28/9/98}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of types representing integers.}
-\begin{exports}
-\category{\altype{BooleanArithmeticType}}\\
-\category{\altype{HashType}}\\
-\category{\altype{InputType}}\\
-\category{\altype{OrderedArithmeticType}}\\
-\category{\altype{OutputType}}\\
-\category{\altype{SerializableType}}\\
-\alexp{bit?}:
-& (\%, \altype{MachineInteger}) $\to$ \astype{Boolean} & check a bit\\
-\alexp{clear}: & (\%, \altype{MachineInteger}) $\to$ \% & clear a bit\\
-\alexp{coerce}:
-& \altype{MachineInteger} $\to$ \% & conversion from machine integer\\
-\alexp{divide}: & (\%, \%) $\to$ (\%, \%) & Euclidean division\\
-\alexp{even?}: & \% $\to$ \altype{Boolean} & test whether a number is even\\
-\alexp{factorial}: & \% $\to$ \% & factorial\\
-\alexp{gcd}: & (\%, \%) $\to$ \% & greatest common divisor\\
-\alexp{lcm}: & (\%, \%) $\to$ \% & least common multiple\\
-\alexp{length}: & \% $\to$ \altype{MachineInteger} & number of bits\\
-\alexp{machine}:
-& \% $\to$ \altype{MachineInteger} & conversion to a machine integer\\
-\alexp{mod}: & (\%, \%) $\to$ \% & remainder\\
-             & (\%, \altype{MachineInteger}) $\to$ \astype{MachineInteger} & \\
-\alexp{next}: & \% $\to$ \% & next greater integer\\
-\alexp{nthRoot}: & (\%, \%) $\to$ (\altype{Boolean}, \%) & $\sth{n}$--root\\
-\alexp{odd?}: & \% $\to$ \altype{Boolean} & test whether a number is odd\\
-\alexp{prev}: & \% $\to$ \% & next smaller integer\\
-\alexp{quo}: & (\%, \%) $\to$ \% & quotient\\
-\alexp{random}: & () $\to$ \% & random integer\\
-                & \altype{MachineInteger} $\to$ \% & \\
-\alexp{rem}: & (\%, \%) $\to$ \% & remainder\\
-\alexp{set}: & (\%, \altype{MachineInteger}) $\to$ \% & set a bit\\
-\alexp{shift}: & (\%, \altype{MachineInteger}) $\to$ \% & shift\\
-\alexp{shift!}: & (\%, \altype{MachineInteger}) $\to$ \% & in--place shift\\
-\end{exports}
-#endif
 
+-- Historical documentation: IntegerType: Manuel Bronstein; 28/9/98; created.
++++: Types representing integers.
 define IntegerType:Category ==
 	Join(OrderedArithmeticType, BooleanArithmeticType, HashType,
 			InputType, OutputType, SerializableType) with {
+		+++: Tests bit $n$ of $a$. The index $n$ must be nonnegative; bit $0$ is
+		+++: the rightmost bit.
 		bit?: (%, Z) -> Boolean;
+		+++: Returns a copy of $a$ with bit $n$ cleared. The index $n$ must be
+		+++: nonnegative; bit $0$ is the rightmost bit.
 		clear: (%, Z) -> %;
+		+++: Returns a copy of $a$ with bit $n$ set. The index $n$ must be
+		+++: nonnegative; bit $0$ is the rightmost bit.
 		set: (%, Z) -> %;
-#if ALDOC
-\alpage{bit?,clear,set}
-\altarget{bit?}
-\altarget{clear}
-\altarget{set}
-\Usage{bit?(a, n)\\ clear(a, n)\\ set(a, n)}
-\Signatures{
-bit?: & (\%, \altype{MachineInteger}) $\to$ \astype{Boolean}\\
-clear, set: & (\%, \altype{MachineInteger}) $\to$ \%\\
-}
-\Params{
-{\em a} & \% & an integer\\
-{\em n} & \altype{MachineInteger} & a nonnegative machine integer\\
-}
-\Retval{bit?(a, n) returns \true if the $\sth{n}$ bit of a is 1, \false if it
-is 0, while clear(a, n) and set(a, n) return copies of a where the $\sth{n}$ bit
-is set respectively to 0 and 1. For all 3 functions,
-the rightmost bit of a is the $\sth{0}$ bit and so on.}
-#endif
+		+++: Converts a machine integer to this type.
 		coerce: Z -> %;
+		+++: Returns the low machine word as a MachineInteger; higher words are lost if the
+		+++: value exceeds a machine word.
 		machine: % -> Z;
-#if ALDOC
-\alpage{coerce,machine}
-\altarget{coerce}
-\altarget{machine}
-\Usage{n::\%\\ machine~a}
-\Signatures{
-coerce: & \altype{MachineInteger} $\to$ \%\\
-machine: & \% $\to$ \altype{MachineInteger}\\
-}
-\Params{
-{\em a} & \% & an integer\\
-{\em n} & \altype{MachineInteger} & a machine integer\\
-}
-\Retval{n::\% returns n converted to the current type, while machine(a)
-returns the low machine word of a converted to a \altype{MachineInteger}.
-That operation can cause a loss of precision if a is greater than a machine
-word.}
-#endif
+		+++: Returns the pair (a quo b, a rem b). The divisor $b$ must be nonzero.
 		divide: (%, %) -> (%, %);
+		+++: Returns the unique remainder $m$ with $0 \le m < |n|$ and
+		+++: $a\equiv m\pmod n$, for nonzero machine integer $n$. This specialization
+		+++: permits more efficient implementations.
 		mod: (%, Z) -> Z;
+		+++: Returns the unique remainder $m$ with $0 ≤ m < |b|$ and
+		+++: $a\equiv m\pmod b$, for $b≠0$. This is more expensive than rem and is not
+		+++: guaranteed compatible with quo.
 		mod: (%, %) -> %;
+		+++: Returns $(a-(a$ rem $b))/b$ for nonzero $b$.
 		quo: (%, %) -> %;
+		+++: Returns a remainder $r$ with $-|b|<r<|b|$ and $a\equiv r\pmod b$, for
+		+++: $b≠0$.
 		rem: (%, %) -> %;
-#if ALDOC
-\alpage{divide,mod,quo,rem}
-\altarget{divide}
-\altarget{mod}
-\altarget{quo}
-\altarget{rem}
-\Usage{divide(a, b)\\ a mod n\\ a mod b\\ a quo b\\ a rem b}
-\Signatures{
-divide: & (\%,\%) $\to$ (\%, \%)\\
-mod,quo,rem: & (\%,\%) $\to$ \%\\
-mod: & (\%,\altype{MachineInteger}) $\to$ \astype{MachineInteger}\\
-}
-\Params{
-{\em a,b} & \% & integers, $b \ne 0$\\
-{\em n} & \altype{MachineInteger} & a nonzero machine integer\\
-}
-\Retval{$a$ mod $b$ (resp.~$a$ mod $n$) returns $m$ such that $0 \le m < |b|$
-(resp.~$0 \le m < |n|$) and $a \equiv m \pmod b$ (resp $n$),
-while $a$ rem $b$ returns $r$ such that $-|b| < r < |b|$ and
-$a \equiv r \pmod b$,
-$a$ quo $b$ returns $(a - (a$ rem $b)) / b$,
-and divide(a, b) returns the pair (a quo b, a rem b).}
-\Remarks{mod returns a unique remainder modulo b, but is more expensive
-to compute than rem, and is not guaranteed to be compatible with the
-result of quo. The version whose second argument is a
-\altype{MachineInteger} allows for more efficient implementations.}
-#endif
+		+++: Tests whether the argument is even.
 		even?: % -> Boolean;
+		+++: Tests whether the argument is odd.
 		odd?: % -> Boolean;
-#if ALDOC
-\alpage{even?,odd?}
-\altarget{even?}
-\altarget{odd?}
-\Usage{even?~a\\odd?~a}
-\Signature{\%}{\altype{Boolean}}
-\Params{ {\em a} & \% & an integer\\ }
-\Retval{even?(a) and odd?(a) return \true when a is even, respectively odd,
-\false otherwise.}
-#endif
+		+++: Returns $a! = \prod_{i=1}^a i$ for a nonnegative integer $a$.
 		factorial: % -> %;
-#if ALDOC
-\alpage{factorial}
-\Usage{\name~a}
-\Signature{\%}{\%}
-\Params{ {\em a} & \% & a nonnegative integer\\ }
-\Retval{Returns $a! = \prod_{i=1}^a i$.}
-#endif
+		+++: Returns a greatest common divisor of the two arguments.
 		gcd: (%, %) -> %;
+		+++: Returns a least common multiple of the two arguments.
 		lcm: (%, %) -> %;
-#if ALDOC
-\alpage{gcd,lcm}
-\altarget{gcd}
-\altarget{lcm}
-\Usage{gcd(a, b)\\ lcm(a, b)}
-\Signature{(\%,\%)}{\%}
-\Params{ {\em a,b} & \% & integers\\ }
-\Retval{gcd(a, b) and lcm(a, b) return respectively a greatest common divisor
-and a least common multiple of a and b.}
-#endif
 		integer: Literal -> %;
+		+++: Returns the binary bit length $n$ of $a$: bit $n-1$ is set and every bit
+		+++: $m≥ n$ is clear.
 		length: % -> Z;
-#if ALDOC
-\alpage{length}
-\Usage{\name~a}
-\Signature{\%}{\altype{MachineInteger}}
-\Params{ {\em a} & \% & an integer\\ }
-\Retval{Returns the number of binary bits of a, \ie n such that
-\alexp{bit?}$(a, n-1)$ is \true and \alexp{bit?}$(a, m)$
-is \false for $m \ge n$.}
-#endif
+		+++: Returns $a+1$.
 		next: % -> %;
+		+++: Returns $a-1$.
 		prev: % -> %;
-#if ALDOC
-\alpage{next,prev}
-\altarget{next}
-\altarget{prev}
-\Usage{next~a\\prev~a}
-\Signature{\%}{\%}
-\Params{ {\em a} & \% & an integer\\ }
-\Retval{next(a) and prev(a) return $a+1$ and $a-1$ respectively.}
-#endif
+		+++: For positive $b$, returns (found?, n). If found? is true, $a=n^b$;
+		+++: otherwise,
+		+++:
+		+++: $$
+		+++: n^b < a < (n+1)^b\,.
+		+++: $$
 		nthRoot: (%, %) -> (Boolean, %);
-#if ALDOC
-\alpage{nthRoot}
-\Usage{\name(a, b)}
-\Signature{(\%,\%)}{(\altype{Boolean},\%)}
-\Params{
-{\em a} & \% & an integer\\
-{\em b} & \% & a positive integer\\
-}
-\Retval{Returns (found?, n) such that
-$a = n^b$ if found?~is \true. Otherwise, found?~is \false~and
-$$
-n^b < a < (n+1)^b\,.
-$$
-}
-#endif
+		+++: Returns a random integer.
 		random: () -> %;
+		+++: Returns a random integer with $n$ limbs, where $n$ is a positive size.
 		random: Z -> %;
-#if ALDOC
-\alpage{random}
-\Usage{\name()\\ \name~n}
-\Signatures{
-\name: () $\to$ \%\\
-\name: \altype{MachineInteger} $\to$ \%\\
-}
-\Params{ {\em n} & \altype{MachineInteger} & a positive size\\ }
-\Retval{\name() returns a random integer, while \name(n) returns
-a random integer with $n$ limbs.}
-#endif
+		+++: Shifts $a$ left by $n$ places when $n≥0$, or right by $-n$ places
+		+++: when $n≤0$.
 		shift: (%, Z) -> %;
+		+++: Shifts $a$ left by $n$ places when $n≥0$, or right by $-n$ places
+		+++: when $n≤0$, without copying it. The argument may be modified or lost; retain
+		+++: the result before using it again, as in `x := shift!(x, n)`.
 		shift!:(%, Z) -> %;
-#if ALDOC
-\alpage{shift}
-\altarget{\name!}
-\Usage{\name(a, n)\\ \name!(a, n)}
-\Signature{(\%, \altype{MachineInteger})}{\%}
-\Params{
-{\em a} & \% & an integer\\
-{\em n} & \altype{MachineInteger} & a machine integer\\
-}
-\Retval{Returns $a$ shifted left $n$ times if $n \ge 0$,
-shifted right $-n$ times if $n \le 0$.}
-\Remarks{\name!~does not make a copy of $x$, which is therefore
-modified after the call. It is unsafe to use the variable $x$
-after the call, unless it has been assigned to the result
-of the call, as in {\tt x := \name!(x, n)}.}
-#endif
 		default {
 			commutative?:Boolean	== true;
 			lcm(a:%, b:%):% 	== (a * b) quo gcd(a, b);

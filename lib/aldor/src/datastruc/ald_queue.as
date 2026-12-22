@@ -14,30 +14,13 @@ macro {
 	Z  == MachineInteger;
 }
 
-#if ALDOC
-\thistype{Queue}
-\History{Manuel Bronstein}{17/11/2003}{created}
-\Usage{import from \this~T}
-\Params{{\em T} & Type & the type of the entries\\}
-\Descr{\this~provides queues of entries of type $T$, $1$-indexed and without
-bound checking.}
-\begin{exports}
-\category{\altype{BoundedFiniteLinearStructureType} T}\\
-\category{\altype{DynamicDataStructureType} T}\\
-\alexp{remove!}: & \% $\to$ T & remove an element\\
-\end{exports}
-#endif
 
+-- Historical documentation: Queue: Manuel Bronstein; 17/11/2003; created.
++++: Queues of elements of $T$, $1$-indexed and without bounds checking.
 Queue(T:Type): Join(BoundedFiniteLinearStructureType T,
 			DynamicDataStructureType T) with {
+	+++: Removes and returns the oldest element. The queue must be nonempty.
 	remove!: % -> T;
-#if ALDOC
-\alpage{remove!}
-\Usage{\name~q}
-\Signature{\%}{T}
-\Params{ {\em q} & \% & a nonempty queue\\}
-\Descr{Removes the oldest element of the queue {\em q} and returns it.}
-#endif
 } == add {
 	Rep == Record(frst:List T, lst:List T);
 	import from List T;

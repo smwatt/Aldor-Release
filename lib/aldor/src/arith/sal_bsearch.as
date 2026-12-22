@@ -9,42 +9,17 @@
 
 #include "aldor"
 
-#if ALDOC
-\thistype{BinarySearch}
-\History{Manuel Bronstein}{28/9/98}{moved from sumit to salli and adapted}
-\Usage{import from \this(R, S)}
-\Descr{\this(R, S) provides a general version of binary search.}
-\Params{
-{\em R} & \altype{IntegerType} & The space being searched\\
-{\em S} & \altype{TotallyOrderedType} & The target values being searched for\\
-}
-\begin{exports}
-\alexp{binarySearch}: & (S, R $\to$ S, R, R) $\to$ (\altype{Boolean}, R) &
-binary search\\
-\end{exports}
-#endif
 
+-- Historical documentation: BinarySearch: Manuel Bronstein; 28/9/98; moved from sumit to
+-- salli and adapted.
++++: Binary search over an integer-like index space $R$, with target values in $S$.
 BinarySearch(R:IntegerType, S:TotallyOrderedType): with {
+	+++: Searches for $s$ among $f(a),…,f(b)$, where $f$ is monotonically
+	+++: increasing. Returns (found?, r), with $s=f(r)$ when found? is true. Otherwise:
+	+++: - if $r < a$, then $s < f(a)$ or $b < a$;
+	+++: - if $r ≥ b$, then $s > f(b)$;
+	+++: - if $a ≤ r < b$, then $f(r) < s < f(r+1)$.
 	binarySearch: (S, R -> S, R, R) -> (Boolean, R);
-#if ALDOC
-\alpage{binarySearch}
-\Usage{\name(s, f, a, b)}
-\Signature{(S, R $\to$ S, R, R)}{(\altype{Boolean}, R)}
-\Params{
-{\em s} & S & The value to search for\\
-{\em f} & R $\to$ S & A monotonic increasing function\\
-{\em a} & R & The left end of the interval to search\\
-{\em b} & R & The right end of the interval to search\\
-}
-\Retval{Returns (found?, r) such that
-$s = f(r)$ if found?~is \true. Otherwise, found?~is \false~and:
-\begin{itemize}
-\item ~if $r < a$ then $s < f(a)$ or $b < a$;
-\item ~if $r \ge b$ then $s > f(b)$;
-\item ~if $a \le r < b$, then $f(r) < s < f(r+1)$;
-\end{itemize}
-}
-#endif
 } == add {
 	binarySearch(s:S, f:R -> S, a:R, b:R):(Boolean, R) == {
 		b < a or s < (fa := f a) => (false, prev a);

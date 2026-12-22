@@ -170,11 +170,10 @@ heapMap(HeapMapFn fn, Heap h, int n)
  *
  *****************************************************************************/
 
-
 struct PriQ::Rep {
-        Length          size;
-        Length          argc;
-        PriQPart        *argv;
+        Length    size;
+        Length    argc;
+        PriQPart *argv;
 };
 
 Length

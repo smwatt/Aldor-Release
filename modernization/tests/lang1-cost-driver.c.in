@@ -1,0 +1,74 @@
+/* Client-side observation using the existing AldorStd storage-count hooks.
+ * Initialization is outside both boundaries. No runtime or GC policy changes.
+ * Build once with hooks for allocation checks, once without for quiet timings. */
+#include "probe.c"
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+extern unsigned long storageCounts[32], storageBytes, stoBytesAlloc;
+extern void storageReset(void);
+static volatile unsigned long observable;
+static unsigned long invoke(FiClos f, int arity, unsigned long n) {
+    unsigned long total = 0, i;
+    if (arity == 3)
+        for (i = 0; i < n; ++i)
+            total += (unsigned long)fiCall(FiWord, f, (FiWord)(i & 1023), (FiWord)31, (FiWord)11);
+    else
+        for (i = 0; i < n; ++i)
+            total += (unsigned long)fiCall(FiWord, f, (FiWord)(i & 1023));
+    observable = total;
+    return total;
+}
+static double seconds(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
+}
+int main(int argc, char **argv) {
+    const char *names[] = {"binary", "nary", "tupleControl", "query", "packed"};
+    FiClos calls[5];
+    unsigned long expected3 = 0, expected1 = 0, j;
+    int i, round, timed = argc == 2 && strcmp(argv[1], "--time") == 0;
+    fiInitialiseFpu(); INIT__0_probe(); fiCall0(void, $initializer);
+    calls[0] = $binary; calls[1] = $nary; calls[2] = $tupleControl;
+    calls[3] = $query; calls[4] = $packed;
+    if (!timed) {
+        unsigned long before = stoBytesAlloc, objects = 0;
+        FiWord *calibration;
+        storageReset();
+        calibration = fiArrNew_Word(3);
+        observable = (unsigned long)calibration;
+        for (j = 0; j < 32; ++j) objects += storageCounts[j];
+        if (objects != 1 || storageBytes != 3*sizeof(FiWord) ||
+            stoBytesAlloc-before != 3*sizeof(FiWord)) return 3;
+        printf("CALIB,word-array,1,%lu,%lu,%lu,0\n", objects, storageBytes, stoBytesAlloc-before);
+    }
+    for (j = 0; j < 4096; ++j) { expected1 += j & 1023; expected3 += (j & 1023) + 42; }
+    for (i = 0; i < 5; ++i) {
+        unsigned long before, runtime_bytes, objects = 0, result;
+        invoke(calls[i], i < 3 ? 3 : 1, 100);
+        storageReset(); before = stoBytesAlloc;
+        result = invoke(calls[i], i < 3 ? 3 : 1, 4096);
+        runtime_bytes = stoBytesAlloc - before;
+        for (j = 0; j < 32; ++j) objects += storageCounts[j];
+        if (result != (i < 3 ? expected3 : expected1)) return 1;
+        if (!timed) {
+            printf("ALLOC,%s,4096,%lu,%lu,%lu,%lu\n", names[i], objects, storageBytes, runtime_bytes, result);
+            if ((i == 0 || i >= 3) && (objects || storageBytes || runtime_bytes)) return 2;
+        }
+    }
+    if (timed) {
+        const unsigned long n = 4194304;
+        /* Rotate order across rounds; all inputs are constructed by the timed
+         * caller and each result is consumed. No manual specialization. */
+        for (round = 0; round < 7; ++round)
+            for (i = 0; i < 5; ++i) {
+                int k = (i + round) % 5;
+                double start = seconds(), elapsed;
+                unsigned long result = invoke(calls[k], k < 3 ? 3 : 1, n);
+                elapsed = seconds() - start;
+                printf("TIME,%s,%d,%lu,%.9f,%lu\n", names[k], round, n, elapsed, result);
+            }
+    }
+    return 0;
+}

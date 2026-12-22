@@ -1,0 +1,14 @@
+; Real zero-field environment and a non-Prog Const value need declarations.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam))
+ (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "f" -1 4) (Decl Word "phantom" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv) (DDecl LocalEnv))
+ (DDef
+ (Def (Const 0) (Prog 0 0 NOp 0 8192 0 0 0
+  (DDecl Params) (DDecl Locals) (DFluid) (DEnv 5)
+  (Seq (Set (Glo 1) (CCall SInt (Clos (Env 0) (Const 1)))) (Return (Values)))))
+ (Def (Const 1) (Prog 0 0 SInt 4 0 0 0 0
+  (DDecl Params) (DDecl Locals) (DFluid) (DEnv 5 5)
+  (Seq (Return (SInt 42)))))
+ (Def (Const 2) (Nil))
+ (Def (Glo 0) (Clos (Env 0) (Const 0))) (Def (Glo 1) (SInt 0))))

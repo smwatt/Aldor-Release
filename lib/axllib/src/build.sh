@@ -6,6 +6,11 @@ doBuild() {
     #
     cpCmd axllib.as "$ALDORROOT/include"
 
+    # Early modules import this same library. A rebuild must not see later
+    # members from the preceding archive while constructing their interfaces.
+    createEmptyArchive "$ALDORROOT/lib/libaxllib.al" || return $?
+    createEmptyArchive "$ALDORROOT/lib/libaxllib.$ALDOR_LIBEXT" || return $?
+
 
     #
     # Install library.
@@ -15,7 +20,7 @@ doBuild() {
     aldorOpts="$aldorOpts -M no-ALDOR_W_OverRideLibraryFile"
 
     for b in \
-        lang machine basic axlcat tuple gener ref except boolean segment \
+        lang machine basic machine-new axlcat tuple gener ref except boolean segment \
         sinteger byte hinteger bpower integer pointer char list langx \
         uarray pkarray parray array string sfloat dfloat imod \
         \
@@ -27,6 +32,7 @@ doBuild() {
         case $b in
         lang)    extraOpts="-M no-ALDOR_W_WillObsolete" ;;
         machine) extraOpts="-laxllib" ;;
+        machine-new) extraOpts="-laxllib" ;;
         basic)   extraOpts="-laxllib -Q inline-limit:18" ;;
         axlcat)  extraOpts="-laxllib" ;;
         except)  extraOpts="-Mno-ALDOR_W_GenDomFunNotConst" ;;

@@ -1,0 +1,47 @@
+; Adapted from the supplied Build 38 draft; see foam-legacy-corpus.py.
+(Unit
+ (DFmt
+  (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam))
+  (DDecl Consts (Decl Prog "smoke" -1 4))
+  (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+  (DDecl Multis (Decl Word "hi" -1 4) (Decl Word "lo" -1 4))
+  (DDecl Multis (Decl Word "hi" -1 4) (Decl Word "lo" -1 4) (Decl Word "r" -1 4)))
+ (DDef
+  (Def (Const 0)
+   (Prog 0 140 NOp 0 8192 0 0 0
+    (DDecl Params) (DDecl Locals (Decl Word "hi" -1 4) (Decl Word "lo" -1 4) (Decl Word "rem" -1 4)) (DFluid) (DEnv 4)
+    (Seq
+     (Set (Values (Loc 0) (Loc 1)) (MFmt 5 (BCall WordTimesDouble (Word 6) (Word 7))))
+; check 1: WordTimesDouble hi
+(If (BCall SIntEQ (Cast SInt (Loc 0)) (SInt 0)) 100)
+(BCall Halt (SInt 1)) (Label 100)
+; check 2: WordTimesDouble lo
+(If (BCall SIntEQ (Cast SInt (Loc 1)) (SInt 42)) 101)
+(BCall Halt (SInt 2)) (Label 101)
+(Set (Values (Loc 0) (Loc 1) (Loc 2)) (MFmt 6 (BCall WordDivideDouble (Word 23) (Word 29) (Word 23))))
+; check 3: WordDivideDouble quotient hi
+(If (BCall SIntEQ (Cast SInt (Loc 0)) (SInt 1)) 102)
+(BCall Halt (SInt 3)) (Label 102)
+; check 4: WordDivideDouble quotient lo
+(If (BCall SIntEQ (Cast SInt (Loc 1)) (SInt 1)) 103)
+(BCall Halt (SInt 4)) (Label 103)
+; check 5: WordDivideDouble remainder
+(If (BCall SIntEQ (Cast SInt (Loc 2)) (SInt 6)) 104)
+(BCall Halt (SInt 5)) (Label 104)
+(Set (Values (Loc 0) (Loc 1)) (MFmt 5 (BCall WordPlusStep (Word 19) (Word 23) (Word 1))))
+; check 6: WordPlusStep carry
+(If (BCall SIntEQ (Cast SInt (Loc 0)) (SInt 0)) 105)
+(BCall Halt (SInt 6)) (Label 105)
+; check 7: WordPlusStep value
+(If (BCall SIntEQ (Cast SInt (Loc 1)) (SInt 43)) 106)
+(BCall Halt (SInt 7)) (Label 106)
+(Set (Values (Loc 0) (Loc 1)) (MFmt 5 (BCall WordTimesStep (Word 6) (Word 7) (Word 5) (Word 3))))
+; check 8: WordTimesStep carry
+(If (BCall SIntEQ (Cast SInt (Loc 0)) (SInt 0)) 107)
+(BCall Halt (SInt 8)) (Label 107)
+; check 9: WordTimesStep value
+(If (BCall SIntEQ (Cast SInt (Loc 1)) (SInt 50)) 108)
+(BCall Halt (SInt 9)) (Label 108)
+     (Set (Glo 1) (SInt 42)) (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))
+  (Def (Glo 1) (SInt 0))))

@@ -1,7 +1,7 @@
 ------------------------------   sit_OPequal.as   ------------------------------
 -- Copyright (c) Marco Codutti 1995
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1995-97
 -----------------------------------------------------------------------------
 
@@ -16,20 +16,12 @@ macro {
 	NOTYET(a,b) == p << a << " output for " << b << " not yet implemented.";
 }
 
-#if ALDOC
-\thistype{ExpressionTreeEqual}
-\History{Marco Codutti}{12 June 95}{created}
-\Usage{import from \this}
-\Descr{\this~is the {\em equal} operator for expression trees.}
-\begin{exports}
-\category{\astype{ExpressionTreeOperator}}\\
-\end{exports}
-\begin{remarks}
-The following functions are not yet implemented and produce dummy results :
-{\bf C}, {\bf fortran}.
-\end{remarks}
-#endif
    
+-- Historical documentation: ExpressionTreeEqual: Marco Codutti; 12 June 95; created.
++++: ExpressionTreeEqual is the equal operator for expression trees.
++++:
++++: The following functions are not yet implemented and produce dummy results : C,
++++: fortran.
 ExpressionTreeEqual: ExpressionTreeOperator == add
 {
 	import from String, TREE;

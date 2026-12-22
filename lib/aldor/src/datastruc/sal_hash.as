@@ -4,7 +4,7 @@
 --
 -- Copyright (c) Manuel Bronstein 1999
 -- Copyright (c) INRIA 1999, Version 29-10-98
--- Logiciel Salli ©INRIA 1999, dans sa version du 29/10/1998
+-- Logiciel Salli Â©INRIA 1999, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
@@ -16,67 +16,36 @@ macro {
 	Ch==Character;
 }
 
-#if ALDOC
-\thistype{HashTable}
-\History{Manuel Bronstein}{14/6/99}{created}
-\Usage{import from \this(K, V)\\ import from \this(K, V, h)}
-\Params{
-{\em K} & \altype{PrimitiveType} & the type of the keys\\
-	& \altype{HashType} & \\
-{\em V} & Type & the type of the entries\\
-{\em h} & K $\to$ \altype{MachineInteger} & the hash function to use\\
-}
-\Descr{\this~provides hash tables with keys of type $K$,
-entries of type $V$ and that uses the hash--function $h$.
-If $K$ has \altype{HashType}, then the parameter $h$ is
-optional as the function \alfunc{HashType}{hash} is used
-by default in that case.}
-\begin{exports}
-\category{\altype{TableType}(K, V)}\\
-\alexp{forget}: & (K $\to$ V) $\to$ \% & creation of a table with default\\
-\alexp{remember}: & (K $\to$ V) $\to$ \% & creation of a table with default\\
-\alexp{remove!}: & (K, \%) $\to$ \% & removal of a key\\
-\end{exports}
-#endif
 
 -- TEMPORARY: WORKAROUND FOR BUG1167
 -- HashTable(K:HashType, V:Type):TableType(K, V) == HashTable(K, V, hash$K);
+-- Historical documentation: HashTable: Manuel Bronstein; 14/6/99; created.
++++: Hash tables with keys in $K$ and values in $V$, using the hash operation of
++++: $K$.
 HashTable(K:HashType, V:Type): TableType(K, V) with {
+	+++: Creates an empty table with default function $f$. When a key is absent, apply
+	+++: and find compute its value using $f$; the computed pair is not stored.
 	forget: (K -> V) -> %;
+	+++: Creates an empty table with default function $f$. When a key is absent, apply
+	+++: and find compute its value using $f$ and store the resulting pair, memoizing
+	+++: subsequent lookups.
 	remember: (K -> V) -> %;
 	remove!: (K, %) -> %;
 } == HashTable(K, V, hash$K) add;
 
++++: Hash tables with keys in $K$ and values in $V$, using ${hash}$ to hash the
++++: keys.
 HashTable(K:PrimitiveType, V:Type, hash: K -> Z): TableType(K, V) with {
+	+++: Creates an empty table with default function $f$. When a key is absent, apply
+	+++: and find compute its value using $f$; the computed pair is not stored.
 	forget: (K -> V) -> %;
+	+++: Creates an empty table with default function $f$. When a key is absent, apply
+	+++: and find compute its value using $f$ and store the resulting pair, memoizing
+	+++: subsequent lookups.
 	remember: (K -> V) -> %;
-#if ALDOC
-\alpage{forget,remember}
-\altarget{forget}
-\altarget{remember}
-\Usage{forget~f\\remember~f}
-\Signature{(K $\to$ V)}{\%}
-\Params{{\em f} & K $\to$ V & a default function\\ }
-\Descr{Creates and return an empty table with default function {\em f}.
-That function is used by \alfunc{TableType}{apply} and \alfunc{TableType}{find}
-to compute the value of the entry whenever the key is not already present 
-in the table. In addition, the pair $(k,v)$ is entered into the table
-if {\tt remember} was used to create it. Thus the result of {\tt remember f}
-can be viewed as a version of {\em f} that remembers the values of its
-previous calls.}
-\alseealso{\alfunc{TableType}{table}}
-#endif
+	+++: Removes the key $k$ from table $t$ if present, returning the table after
+	+++: removal.
 	remove!: (K, %) -> %;
-#if ALDOC
-\alpage{remove!}
-\Usage{\name(k, t)}
-\Params{
-{\em k} & K & a key to remove\\
-{\em t} & \% & a hash table\\
-}
-\Retval{Removes the occurence of \emph{k} in \emph{t} if any, and
-returns \emph{t} after the removal.}
-#endif
 } == add {
 	macro KV == KeyEntry(K, V);
 

@@ -1,0 +1,40 @@
+; Pure full-word arithmetic may discard its results, never operand effects.
+(Unit
+ (DFmt
+  (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init)
+                (GDecl SInt "effects" -1 4 0 Foam))
+  (DDecl Consts (Decl Prog "smoke" -1 4)
+               (Decl Prog "valueEffect" -1 4)
+               (Decl Prog "hintEffect" -1 4))
+  (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0)
+   (Prog 0 3 NOp 0 8192 0 0 0 (DDecl Params) (DDecl Locals)
+    (DFluid) (DEnv 4)
+    (Seq
+     (Set (Glo 1) (SInt 0))
+     (BCall Chain64_MulSub
+      (OCall Bits64 (Const 1) (Env 0)) (OCall Bits64 (Const 1) (Env 0))
+      (OCall Bits64 (Const 1) (Env 0)) (OCall Bits64 (Const 1) (Env 0)))
+     (If (BCall SIntEQ (Glo 1) (SInt 4)) 0) (BCall Halt (SInt 117)) (Label 0)
+     (BCall Chain64_MulSubHint
+      (OCall Bits64 (Const 1) (Env 0)) (OCall Bits64 (Const 1) (Env 0))
+      (OCall Bits64 (Const 1) (Env 0)) (OCall Bits64 (Const 1) (Env 0))
+      (OCall Bits2 (Const 2) (Env 0)))
+     (If (BCall SIntEQ (Glo 1) (SInt 9)) 1) (BCall Halt (SInt 117)) (Label 1)
+     (BCall Chain64_MulSubChain
+      (OCall Bits64 (Const 1) (Env 0)) (OCall Bits64 (Const 1) (Env 0))
+      (OCall Bits64 (Const 1) (Env 0)) (OCall Bits64 (Const 1) (Env 0))
+      (Bits32 7 0 0 0) (OCall Bits2 (Const 2) (Env 0)))
+     (If (BCall SIntEQ (Glo 1) (SInt 14)) 2) (BCall Halt (SInt 117)) (Label 2)
+     (Return (Values)))))
+  (Def (Const 1)
+   (Prog 0 0 Bits64 4 1 0 0 0 (DDecl Params) (DDecl Locals)
+    (DFluid) (DEnv 4)
+    (Seq (Set (Glo 1) (BCall SIntPlus (Glo 1) (SInt 1)))
+         (Return (Bits64 3 0 0 0 0 0 0 0)))))
+  (Def (Const 2)
+   (Prog 0 0 Bits2 4 1 0 0 0 (DDecl Params) (DDecl Locals)
+    (DFluid) (DEnv 4)
+    (Seq (Set (Glo 1) (BCall SIntPlus (Glo 1) (SInt 1))) (Return (Bits2 1)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0))) (Def (Glo 1) (SInt 0))))

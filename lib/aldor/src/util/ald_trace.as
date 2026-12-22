@@ -23,96 +23,65 @@
 #include "aldor"
 
 -- NB: Do not add-inherit from this package (dixit PB 8/1995)
-#if ALDOC
-\thistype{Trace}
-\History{Peter Broadbery}{8/1995}{created for axllib}
-\History{Manuel Bronstein}{31/7/2003}{adapted for libaldor and renamed Trace}
-\Usage{import from \this}
-\Descr{\this{} provides support for the {\tt -Wdebug} option of the
-\aldor{} compiler.}
-\begin{exports}
-\alexp{name}: & \albuiltin{Type} $\to$ \altype{String} & Type name\\
-\alexp{shortName}: & \albuiltin{Type} $\to$ \altype{String} & Type name\\
-\alexp{traceActivate}: & \altype{Boolean} $\to$ () & start traces\\
-\alexp{traceStop}: & () $\to$ () & stop traces\\
-\end{exports}
-#endif
 
+-- Historical documentation: Trace: Peter Broadbery; 8/1995; created for axllib.
+-- Historical documentation: Trace: Manuel Bronstein; 31/7/2003; adapted for libaldor and
+-- renamed Trace.
++++: Tracing support for source files compiled with the Aldor -Wdebug option.
 Trace: with {
+	+++: Returns the full expanded name of $T$, including the arguments when
+	+++: $T=F(T_1,…,T_n)$.
 	name: Type -> String;
+	+++: Returns the name of $T$, abbreviating constructor arguments as
+	+++: $F(\ast,…,\ast)$.
 	shortName: Type -> String;
-#if ALDOC
-\alpage{name,shortName}
-\altarget{name}
-\altarget{shortName}
-\Usage{name~T\\ shortName~T}
-\Signature{\albuiltin{Type}}{\altype{String}}
-\Params{ \emph{T} & \albuiltin{Type} & A type\\ }
-\Retval{Returns the name of the type \emph{T}. In case \emph{T}
-is the result of a function call $F(T_1,\dots,T_n)$, then name(T)
-returns the full expanded name of the type, while shortName(T) returns
-$F(\ast,\dots,\ast)$.}
-#endif
+	+++: Enables tracing of functions from source files compiled with -Wdebug. Full type
+	+++: names are printed unless abbr? is true, in which case constructor arguments are
+	+++: omitted.
+	+++:
+	+++: For a file foo.as containing:
+	+++:
+	+++: ~~~aldor
+	+++: #include "aldor"
+	+++: #include "aldorio"
+	+++:
+	+++: local fact(n:Integer):Integer == {
+	+++:     assert(n >= 0);
+	+++:     zero? n or one? n => 1;
+	+++:     n * fact(n-1);
+	+++: }
+	+++:
+	+++: main():() == {
+	+++:     import from Boolean, Integer, Trace;
+	+++:     traceActivate();
+	+++:     stdout << "5! = " << fact 5 << newline;
+	+++:     traceStop();
+	+++:     stdout << "20! = " << fact 20 << newline;
+	+++: }
+	+++:
+	+++: main();
+	+++: ~~~
+	+++:
+	+++: ~~~aldor
+	+++: {Line: 7 Entering: fact
+	+++: {Line: 7 Entering: fact
+	+++: {Line: 7 Entering: fact
+	+++: {Line: 7 Entering: fact
+	+++: {Line: 7 Entering: fact
+	+++: Line: 11 Return: AldorInteger is: 1}
+	+++: Line: 11 Return: AldorInteger is: 2}
+	+++: Line: 11 Return: AldorInteger is: 6}
+	+++: Line: 11 Return: AldorInteger is: 24}
+	+++: Line: 11 Return: AldorInteger is: 120}
+	+++: 5! = 120
+	+++: 20! = 2432902008176640000
+	+++: ~~~
+	+++:
+	+++: Compiling and running with aldor -grun -Wdebug -laldor foo.as produces the shown
+	+++: output. The call fact 20 is not traced because it follows traceStop().
 	traceActivate: (abbr?:Boolean == false) -> ();
+	+++: Stops tracing enabled by traceActivate().
 	traceStop:     () -> ();
-#if ALDOC
-\alpage{traceActivate,traceStop}
-\altarget{traceActivate}
-\altarget{traceStop}
-\Usage{traceActivate()\\ traceActivate(abbr?)\\ traceStop()}
-\Signatures{
-traceActivate: & \altype{Boolean} $\to$ ()\\
-traceStop: & () $\to$ ()\\
-}
-\Params{
-\emph{abbr?} & \altype{Boolean} & A flag to control type names (optional)\\ }
-\Descr{Tracing of functions from source files compiled with the {\tt -Wdebug}
-option is enabled between calls to traceActivate() and traceStop().
-If \emph{abbr?} is missing or \false,
-then full type names are printed, otherwise
-the arguments to types are not printed, see \alexp{name} for details.}
-\begin{asex}
-Suppose that {\tt foo.as} contains the following code:
-\begin{ttyout}
-#include "aldor"
-#include "aldorio"
-
-local fact(n:Integer):Integer == {
-    assert(n >= 0);
-    zero? n or one? n => 1;
-    n * fact(n-1);
-}
-
-main():() == {
-    import from Boolean, Integer, Trace;
-    traceActivate();
-    stdout << "5! = " << fact 5 << newline;
-    traceStop();
-    stdout << "20! = " << fact 20 << newline;
-}
-
-main();
-\end{ttyout}
-Compiling and running it with {\tt aldor -grun -Wdebug -laldor foo.as} yields
-the following output:
-\begin{ttyout}
-{Line: 7 Entering: fact
-{Line: 7 Entering: fact
-{Line: 7 Entering: fact
-{Line: 7 Entering: fact
-{Line: 7 Entering: fact
-Line: 11 Return: AldorInteger is: 1}
-Line: 11 Return: AldorInteger is: 2}
-Line: 11 Return: AldorInteger is: 6}
-Line: 11 Return: AldorInteger is: 24}
-Line: 11 Return: AldorInteger is: 120}
-5! = 120
-20! = 2432902008176640000
-\end{ttyout}
-Note that the call to {\tt fact 20} is not traced because it is done
-after the call to {\tt traceStop()}.
-\end{asex}
-#endif
 } == add {
 	-- from gf_rtime.
 	macro DbgTypes == 'assign,entry,exit,dominit';

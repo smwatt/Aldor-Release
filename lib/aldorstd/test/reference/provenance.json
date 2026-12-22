@@ -1,0 +1,706 @@
+{
+  "source": "accepted L1.13 regression fixtures",
+  "files": [
+    {
+      "source": "libdev/test/access-kernel.as",
+      "target": "distro/lib/aldorstd/test/reference/access-kernel.as",
+      "sha256": "26fe1dd33e4a87b5e41f9673160f9b2896c12fb84a65da0b29c586c869dee1b9"
+    },
+    {
+      "source": "libdev/test/arithmetic-client.as",
+      "target": "distro/lib/aldorstd/test/reference/arithmetic-client.as",
+      "sha256": "9bc4d15f29c767396e216a167e5659797c45cc97f843e1e377986f628ae56ed6"
+    },
+    {
+      "source": "libdev/test/arithmetic-quality.py",
+      "target": "distro/lib/aldorstd/test/reference/arithmetic-quality.py",
+      "sha256": "922e4debb50004ab48fc13903ab623eea7294e22a8e2746d2278c8f2ab7cdf68"
+    },
+    {
+      "source": "libdev/test/bigint-check.py",
+      "target": "distro/lib/aldorstd/test/reference/bigint-check.py",
+      "sha256": "fb1d28b61db8564af2a52b4db90f6986f395e24aa1e20b8f66e1a5d916f19f16"
+    },
+    {
+      "source": "libdev/test/bigint-client.as",
+      "target": "distro/lib/aldorstd/test/reference/bigint-client.as",
+      "sha256": "16af5930f555060a413bfde9d3c02e400279bb03cce8d19e634c52f922d4468a"
+    },
+    {
+      "source": "libdev/test/bigint-controls.as",
+      "target": "distro/lib/aldorstd/test/reference/bigint-controls.as",
+      "sha256": "cb8de709768c1fefc9ec47b7591eb8c5fe4c05f038483fe872d48922b8d3f120"
+    },
+    {
+      "source": "libdev/test/bigint-driver.c",
+      "target": "distro/lib/aldorstd/test/reference/bigint-driver.c",
+      "sha256": "28d93d508036448f9a9bf35ecdbf4c89d5a07cc817312837eb39e9cdaf76ce52"
+    },
+    {
+      "source": "libdev/test/bigint-producer.as",
+      "target": "distro/lib/aldorstd/test/reference/bigint-producer.as",
+      "sha256": "2648ced7ab8da30ac3e848dabe96d2e68b84bc703bbcc8a27ba825ba2c3beb9a"
+    },
+    {
+      "source": "libdev/test/bigint-program.as",
+      "target": "distro/lib/aldorstd/test/reference/bigint-program.as",
+      "sha256": "e21e81ed4b7cb05c478ce8361dc525f8a0cecf5411768a1b154c096542c2e259"
+    },
+    {
+      "source": "libdev/test/bigint-quality.py",
+      "target": "distro/lib/aldorstd/test/reference/bigint-quality.py",
+      "sha256": "9cdf8949fff9b1593d956630a813e00f29084723b6b87f0bbbfb54efabfc2824"
+    },
+    {
+      "source": "libdev/test/bint-bootstrap.py",
+      "target": "distro/lib/aldorstd/test/reference/bint-bootstrap.py",
+      "sha256": "e7e95b90d6a51d4d1a21588cbda988f97b539da4e2355e3aff4377d555e92cf4"
+    },
+    {
+      "source": "libdev/test/bint-final-audit.py",
+      "target": "distro/lib/aldorstd/test/reference/bint-final-audit.py",
+      "sha256": "f60621250b2107853aaef0c8baa52f8715f3567a4eea4d3c00b41cea88803791"
+    },
+    {
+      "source": "libdev/test/bint-foam-client.as",
+      "target": "distro/lib/aldorstd/test/reference/bint-foam-client.as",
+      "sha256": "8ad6602997da7e9c7ed907510ef5caa3756b01eb119fa7ab9f5dbfe21d2db831"
+    },
+    {
+      "source": "libdev/test/bint-hosted.py",
+      "target": "distro/lib/aldorstd/test/reference/bint-hosted.py",
+      "sha256": "5aa6c46d1a12e970f0f040dee0df54e6b5af1c8808bcc1f6b5999c5dcc21dda0"
+    },
+    {
+      "source": "libdev/test/bint-inventory.py",
+      "target": "distro/lib/aldorstd/test/reference/bint-inventory.py",
+      "sha256": "52dbdfb627347493d6c45368161514875870c1e038c01ee93bdd1da163faecb6"
+    },
+    {
+      "source": "libdev/test/bint-new-entry.as",
+      "target": "distro/lib/aldorstd/test/reference/bint-new-entry.as",
+      "sha256": "6b281fb22e8a24b08f357839c073de278f92efab7fdd7e333b7e09a200c2717b"
+    },
+    {
+      "source": "libdev/test/bint-old-entry.as",
+      "target": "distro/lib/aldorstd/test/reference/bint-old-entry.as",
+      "sha256": "e3bebf717055109a394e278933d663c982395b80bd9562f60017b606723af9eb"
+    },
+    {
+      "source": "libdev/test/bint-prototype.py",
+      "target": "distro/lib/aldorstd/test/reference/bint-prototype.py",
+      "sha256": "26787e71725b43981b56f4bc0f98c45a785c00ae5c1a2960e47df6fe9e4be6ba"
+    },
+    {
+      "source": "libdev/test/bint-quality.py",
+      "target": "distro/lib/aldorstd/test/reference/bint-quality.py",
+      "sha256": "42e708ed421144382625a9f64d050924d876a54e614a12341a7ebcadabe73d98"
+    },
+    {
+      "source": "libdev/test/bint-readiness.py",
+      "target": "distro/lib/aldorstd/test/reference/bint-readiness.py",
+      "sha256": "62ca12f22a3e538a3e7f75fccfca970cb176bdf91ce033db2b40c1991bdf8884"
+    },
+    {
+      "source": "libdev/test/bint-semantic-check.py",
+      "target": "distro/lib/aldorstd/test/reference/bint-semantic-check.py",
+      "sha256": "0fccbfa420fbc3ce73467b70ff50a59d8dc7f720ef1da3d4dfa698b3a83f9334"
+    },
+    {
+      "source": "libdev/test/bint-semantics.c",
+      "target": "distro/lib/aldorstd/test/reference/bint-semantics.c",
+      "sha256": "360f0062dcef32ad40a092bca164c9db7c19079e3981af60fcdb3985f28b5f9f"
+    },
+    {
+      "source": "libdev/test/bint-semantics.py",
+      "target": "distro/lib/aldorstd/test/reference/bint-semantics.py",
+      "sha256": "351aa8d6b80f975964694b0bf69d4f60337e2face783e8efe9016189b74765bd"
+    },
+    {
+      "source": "libdev/test/bits-check.c",
+      "target": "distro/lib/aldorstd/test/reference/bits-check.c",
+      "sha256": "ba32ce7527a1cf54571ee659e595e33a6c0fe8e3276b50347733184dac0d1447"
+    },
+    {
+      "source": "libdev/test/bits-check.py",
+      "target": "distro/lib/aldorstd/test/reference/bits-check.py",
+      "sha256": "0895ae50997dac3cd1750b1e41560c59a1ce3a62713dd5d963eb9859626b77ca"
+    },
+    {
+      "source": "libdev/test/bits-client.as",
+      "target": "distro/lib/aldorstd/test/reference/bits-client.as",
+      "sha256": "5c860cdf6d240c2feccf348b459e1b2369d976d8b6b055758b9ae23234b654ef"
+    },
+    {
+      "source": "libdev/test/carrier-test.as",
+      "target": "distro/lib/aldorstd/test/reference/carrier-test.as",
+      "sha256": "e6a9dddeeb5c433852967257b2c6ba660ebb8d06ecdc4e960370b1b67bb5f974"
+    },
+    {
+      "source": "libdev/test/category-producer.as",
+      "target": "distro/lib/aldorstd/test/reference/category-producer.as",
+      "sha256": "66370b465376a291ec10b03899bfaf386c0d362d6ba23618c8096fc54a768bac"
+    },
+    {
+      "source": "libdev/test/category-test.as",
+      "target": "distro/lib/aldorstd/test/reference/category-test.as",
+      "sha256": "3f3a825220ebe143253b01b49629293042aad3013a39bfb90c5179d7317a7230"
+    },
+    {
+      "source": "libdev/test/compiler-referral.py",
+      "target": "distro/lib/aldorstd/test/reference/compiler-referral.py",
+      "sha256": "ad1de986dd74505be4f92ca652d4a827ff22e5d764f3226b7d6da687cbfaea24"
+    },
+    {
+      "source": "libdev/test/digit-check.py",
+      "target": "distro/lib/aldorstd/test/reference/digit-check.py",
+      "sha256": "2c782da4a1f459c29ade3a29be920b3829a7768d62b0565713e5518fcf08e357"
+    },
+    {
+      "source": "libdev/test/digit-code.as",
+      "target": "distro/lib/aldorstd/test/reference/digit-code.as",
+      "sha256": "c7edef8c61f6d1dbb647b83eb4f1ce861cdcec0a913194e653996de6e1782c4f"
+    },
+    {
+      "source": "libdev/test/digit-driver.c",
+      "target": "distro/lib/aldorstd/test/reference/digit-driver.c",
+      "sha256": "763de524124d46dfae29c22749213a3268e50eb29e0bfed9432fc9e2a5bcd51d"
+    },
+    {
+      "source": "libdev/test/digit-primitives.as",
+      "target": "distro/lib/aldorstd/test/reference/digit-primitives.as",
+      "sha256": "f0250838fdb926f076546a461c2e7b6bd7e18b7239aef1f806ba558b28b9ff21"
+    },
+    {
+      "source": "libdev/test/digit-quality.py",
+      "target": "distro/lib/aldorstd/test/reference/digit-quality.py",
+      "sha256": "2fcda8f7f28439081f415c5152bf62b7f7fc3da05548923eef5f75da124bdd3a"
+    },
+    {
+      "source": "libdev/test/division-check.py",
+      "target": "distro/lib/aldorstd/test/reference/division-check.py",
+      "sha256": "da319e59770365e40ea3ff4e0e48df3199f072d34aa2f9887164a353995db99b"
+    },
+    {
+      "source": "libdev/test/division-code.as",
+      "target": "distro/lib/aldorstd/test/reference/division-code.as",
+      "sha256": "f92f3ce26fbcfd5f6d9b1d56dc7dedc628b78e1c5e4a6169fdd64963158e6217"
+    },
+    {
+      "source": "libdev/test/division-driver.c",
+      "target": "distro/lib/aldorstd/test/reference/division-driver.c",
+      "sha256": "c11ca5f5dfbcd37b9c2f4773662002441892024248912cfe182256762462224a"
+    },
+    {
+      "source": "libdev/test/division-errors.as",
+      "target": "distro/lib/aldorstd/test/reference/division-errors.as",
+      "sha256": "ee0cbb8eb5a9aa831384497e9863d7210bb8086419fdf77857c2f0916e5b22e6"
+    },
+    {
+      "source": "libdev/test/field_parameters.py",
+      "target": "distro/lib/aldorstd/test/reference/field_parameters.py",
+      "sha256": "39307a0d2029aa53215dc2f56fe9ee36536179049462368569a4ac411c2b217f"
+    },
+    {
+      "source": "libdev/test/fixed-divisor-check.py",
+      "target": "distro/lib/aldorstd/test/reference/fixed-divisor-check.py",
+      "sha256": "ecd93b0ad0f81a185d100c3fe61dc3214a23c0bda9f5cea7fa627693b3c4ef1e"
+    },
+    {
+      "source": "libdev/test/fixed-divisor-driver.c",
+      "target": "distro/lib/aldorstd/test/reference/fixed-divisor-driver.c",
+      "sha256": "ac95d96a720ad8eee946026666310ad51c9ff1cdeee6992644904118cfd0b9be"
+    },
+    {
+      "source": "libdev/test/float-kernel.as",
+      "target": "distro/lib/aldorstd/test/reference/float-kernel.as",
+      "sha256": "7335eb940d8dff0eadb15ea90efa219ce498b3261667dcf03cd0744c09967c05"
+    },
+    {
+      "source": "libdev/test/float-oracle.py",
+      "target": "distro/lib/aldorstd/test/reference/float-oracle.py",
+      "sha256": "9f6b4e5602931ec7c898cc4f1408e5b0f079c359e4ca22f953d3a8aaf90e0737"
+    },
+    {
+      "source": "libdev/test/float-test.as",
+      "target": "distro/lib/aldorstd/test/reference/float-test.as",
+      "sha256": "c942e36e39453416601e9b5d308653de08c7cff6fa4833fb09d36b773ebb4631"
+    },
+    {
+      "source": "libdev/test/float16-test.as",
+      "target": "distro/lib/aldorstd/test/reference/float16-test.as",
+      "sha256": "7591af38d463c4f59ed4b0a6995aa75a829dbb1c9de2fc0a0b5b966f88214927"
+    },
+    {
+      "source": "libdev/test/immediate-constant.as",
+      "target": "distro/lib/aldorstd/test/reference/immediate-constant.as",
+      "sha256": "3275f38d8f897d4620235df321ee6f75daa2402df7ab4fa1cd4c32d2c3753bd0"
+    },
+    {
+      "source": "libdev/test/immediate-referral.py",
+      "target": "distro/lib/aldorstd/test/reference/immediate-referral.py",
+      "sha256": "15f13f52b71bbfd183c8d5093942466638161413db402c70a9ee7fb50207d3c6"
+    },
+    {
+      "source": "libdev/test/integer-oracle.py",
+      "target": "distro/lib/aldorstd/test/reference/integer-oracle.py",
+      "sha256": "eea6e1e626a6566921f66261a5548a8dd2fff8ab909e7786b5783895bf45cc0f"
+    },
+    {
+      "source": "libdev/test/integer-test.as",
+      "target": "distro/lib/aldorstd/test/reference/integer-test.as",
+      "sha256": "1afd1b88ab4422440b328d46ad9d545f6731de39ba9a11f9047bf7eb40053110"
+    },
+    {
+      "source": "libdev/test/karatsuba-check.py",
+      "target": "distro/lib/aldorstd/test/reference/karatsuba-check.py",
+      "sha256": "63bc7e05778fd0138a6ba59bca477483f0eb27737d0707c9b238beb03cd6166f"
+    },
+    {
+      "source": "libdev/test/karatsuba-code.as",
+      "target": "distro/lib/aldorstd/test/reference/karatsuba-code.as",
+      "sha256": "fd0e4efb879f5eca45a93cc6fd4a73016a7c035d61a1dfc09f76352488a85e11"
+    },
+    {
+      "source": "libdev/test/karatsuba-driver.c",
+      "target": "distro/lib/aldorstd/test/reference/karatsuba-driver.c",
+      "sha256": "5625026bf146b222347300cdcf1e5e41e90fa0a88210f91c0092c6021e0c2b81"
+    },
+    {
+      "source": "libdev/test/l1.12-baseline.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.12-baseline.py",
+      "sha256": "f668237b4051a43a5351b021acbacf5408cdfe3e0724489796f45f6a4647280f"
+    },
+    {
+      "source": "libdev/test/l1.12-boundaries.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.12-boundaries.py",
+      "sha256": "c4b2efa653bd1ac492b3590cbbcc92eb7beb1c64e2ed4f0853a511ba22a20230"
+    },
+    {
+      "source": "libdev/test/l1.12-build.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.12-build.py",
+      "sha256": "70e7ebd9a47721d45ea1f96d34dd3cdab3673b330ac3af0d3f6018e04783fd22"
+    },
+    {
+      "source": "libdev/test/l1.12-carry.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.12-carry.py",
+      "sha256": "718fc844246bf0b33842dc16469a5750ca76a37a6caa9b66529e7a6554f1dc9c"
+    },
+    {
+      "source": "libdev/test/l1.12-final-audit.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.12-final-audit.py",
+      "sha256": "660e8759daa7a5900078001f58f45aeca51c37bc41296b241ff2d27bdf6de22b"
+    },
+    {
+      "source": "libdev/test/l1.12-quality.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.12-quality.py",
+      "sha256": "9a4e8504ee4ec5e99aac952c8108a560d24543975eb73737b48844334737b02b"
+    },
+    {
+      "source": "libdev/test/l1.12-report.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.12-report.py",
+      "sha256": "d98211f35c148721858c569582cc08c5567a03041c37e4e8ae4cac02b3c60c4e"
+    },
+    {
+      "source": "libdev/test/l1.12-reproduce.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.12-reproduce.py",
+      "sha256": "1f3c547b313378bcde80242a257619c67918159f9e55604c2a8605e1144b955a"
+    },
+    {
+      "source": "libdev/test/l1.13-box-layout.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-box-layout.py",
+      "sha256": "8f8ad648bbb24b47d74efd264b4558e9aa677d9d2e215852091c4293242e2e1b"
+    },
+    {
+      "source": "libdev/test/l1.13-build.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-build.py",
+      "sha256": "11e7b700496d3719942f02882f0e70b4b0044766889bd589d186fdc2acfaf09c"
+    },
+    {
+      "source": "libdev/test/l1.13-code.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-code.py",
+      "sha256": "061d0a9a53845b2dd9b7700af749590e82ea1b0c237050be2ef60eb4c2e65a84"
+    },
+    {
+      "source": "libdev/test/l1.13-current.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-current.py",
+      "sha256": "3a850130d4d47f05e684a8e1467e81b96b8dbad610f55b4e38045260c5eeaf2e"
+    },
+    {
+      "source": "libdev/test/l1.13-final-audit.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-final-audit.py",
+      "sha256": "e2bb7774b208cb93239273965352860ad0788a234e27b3011d83b538ade7afa3"
+    },
+    {
+      "source": "libdev/test/l1.13-fused-middle.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-fused-middle.py",
+      "sha256": "cdcfdfd6c2d40b6119a5459d1997b74df2ea2f5b598475acbb9fba0e20ba0901"
+    },
+    {
+      "source": "libdev/test/l1.13-ntt-pairs.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-ntt-pairs.py",
+      "sha256": "f308efb70a99041cdbbd525e68b5cbe2931a159f542ed63cc698b9ab2b8414c4"
+    },
+    {
+      "source": "libdev/test/l1.13-ntt-parameters.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-ntt-parameters.py",
+      "sha256": "71869a10c84d77af6c4603cf829d1ddcf728de0d8b68c2778c3f3e8871274a2d"
+    },
+    {
+      "source": "libdev/test/l1.13-ntt-tables.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-ntt-tables.py",
+      "sha256": "504509cf14124c90c41960206db2922013a54af69e85a0acbad8328f5495b2c7"
+    },
+    {
+      "source": "libdev/test/l1.13-private-gates.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-private-gates.py",
+      "sha256": "8ce057b9419d108945b1ebfb832c0c1e67810a616cc0be64e893dfa23817e1a3"
+    },
+    {
+      "source": "libdev/test/l1.13-record-compiler.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-record-compiler.py",
+      "sha256": "2c0538f3714f0520fa98f9184812ce25327ad22cbf32d6429bcb00f70c5258f3"
+    },
+    {
+      "source": "libdev/test/l1.13-record-controls.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-record-controls.py",
+      "sha256": "ebc455abde315dec1a6b1a7d0304ad4da9807a3d5977acca5b1b4e2c43a6e699"
+    },
+    {
+      "source": "libdev/test/l1.13-report.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-report.py",
+      "sha256": "864cfc9bfd6adbca1b9890b2608c4fbef7d6dbc9a14ee31da099a56e6aa58605"
+    },
+    {
+      "source": "libdev/test/l1.13-shifts.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-shifts.py",
+      "sha256": "4623a61e87a4dc2cdf541f92b40171fe84ef90ad4764c8704adb752442273a29"
+    },
+    {
+      "source": "libdev/test/l1.13-snapshot.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-snapshot.py",
+      "sha256": "e2332648eaeed8c8c79fedda9b94a32675a29f85b48665cacabe8ec8f1815421"
+    },
+    {
+      "source": "libdev/test/l1.13-toom-check.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-toom-check.py",
+      "sha256": "ba79e975e18c9d2afc379cd6c2c84125049f993a8252884b76aa8782457e7d10"
+    },
+    {
+      "source": "libdev/test/l1.13-triple-check.py",
+      "target": "distro/lib/aldorstd/test/reference/l1.13-triple-check.py",
+      "sha256": "ecfdd4c2e0e1267aadecbfe605d3b9c2fbcc49087e3ac9e72812cd4a733ecf72"
+    },
+    {
+      "source": "libdev/test/language-smoke.as",
+      "target": "distro/lib/aldorstd/test/reference/language-smoke.as",
+      "sha256": "50234e49b52bd08143cba08c3b04d7fad6e5cc9d099c51b54550fd0815670a3b"
+    },
+    {
+      "source": "libdev/test/math-check.py",
+      "target": "distro/lib/aldorstd/test/reference/math-check.py",
+      "sha256": "09093180b8131eb9834b0c81d568df47767e95a1a9aabccea9cf7364633ef6ff"
+    },
+    {
+      "source": "libdev/test/math-client.as",
+      "target": "distro/lib/aldorstd/test/reference/math-client.as",
+      "sha256": "97b3f0bdba0805c26d5e39d66ec48eb37b98443ef99e262df6dccbe8a8948db9"
+    },
+    {
+      "source": "libdev/test/math-driver.c",
+      "target": "distro/lib/aldorstd/test/reference/math-driver.c",
+      "sha256": "3ddaece3e7875b83173b05a963e43de8a6db2f43568b6fe5a3f0248d2808cf64"
+    },
+    {
+      "source": "libdev/test/math-program.as",
+      "target": "distro/lib/aldorstd/test/reference/math-program.as",
+      "sha256": "46d6b99da64c6181eaed898222a347b3fc576089b49ff5048365bccb0dd19199"
+    },
+    {
+      "source": "libdev/test/mini-compare.as",
+      "target": "distro/lib/aldorstd/test/reference/mini-compare.as",
+      "sha256": "989c3536e71d1889105a37c34af4508751e3e1df5803166572a13c36fbb56e00"
+    },
+    {
+      "source": "libdev/test/mini-smoke.as",
+      "target": "distro/lib/aldorstd/test/reference/mini-smoke.as",
+      "sha256": "1bec56afda918cec37fac329a73c100688a0d49efbd7906f5e0df62652b1d286"
+    },
+    {
+      "source": "libdev/test/modular-check.py",
+      "target": "distro/lib/aldorstd/test/reference/modular-check.py",
+      "sha256": "d2bfff2745ed635455ebb1e67d6bebd98ee68b7a2066936af3de8fe5ddc4172d"
+    },
+    {
+      "source": "libdev/test/modular-code.as",
+      "target": "distro/lib/aldorstd/test/reference/modular-code.as",
+      "sha256": "738a682c26770629efdf33049a22ac66dfcc0679e980886bc938d2355230db46"
+    },
+    {
+      "source": "libdev/test/ntt-check.py",
+      "target": "distro/lib/aldorstd/test/reference/ntt-check.py",
+      "sha256": "dd51c4115463221bbfe4db7dd1c0afd7aada9b5ba07e25943a353a1d11d36c01"
+    },
+    {
+      "source": "libdev/test/ntt-reference.py",
+      "target": "distro/lib/aldorstd/test/reference/ntt-reference.py",
+      "sha256": "1fb478fd20294fb1952a7345a12c73c4e5e11fc43d4b9d00cd4ce18aa59ed3de"
+    },
+    {
+      "source": "libdev/test/ntt-transform.c",
+      "target": "distro/lib/aldorstd/test/reference/ntt-transform.c",
+      "sha256": "5e716bbe528ebaec7246357f457a912d9549f957282af1c391eea82b63e69132"
+    },
+    {
+      "source": "libdev/test/number-errors.py",
+      "target": "distro/lib/aldorstd/test/reference/number-errors.py",
+      "sha256": "b7ffa6a7e8a0157fdd38581868d11a5ad3a09c8be09ce38a54394cf3da8093a3"
+    },
+    {
+      "source": "libdev/test/number-test.as",
+      "target": "distro/lib/aldorstd/test/reference/number-test.as",
+      "sha256": "f24e696245ea6c9f190de02c4bb9d5d8555141a85a630db133576a9dcf028ff2"
+    },
+    {
+      "source": "libdev/test/packed-cast.as",
+      "target": "distro/lib/aldorstd/test/reference/packed-cast.as",
+      "sha256": "714c1446e2df70b3c64d296e69a9e6f2e4dfcfb112c9dd0eb0c28b572e933840"
+    },
+    {
+      "source": "libdev/test/packed-dom.as",
+      "target": "distro/lib/aldorstd/test/reference/packed-dom.as",
+      "sha256": "4458735e8300ec8afc77c88a68f0ea65767d70ed420995f7a384321bac7bb13e"
+    },
+    {
+      "source": "libdev/test/packed-fcall.as",
+      "target": "distro/lib/aldorstd/test/reference/packed-fcall.as",
+      "sha256": "64207c2cf70313db67618582cbee3dc9042babf2d07d767671bec6ef53f32909"
+    },
+    {
+      "source": "libdev/test/packed-fplit.as",
+      "target": "distro/lib/aldorstd/test/reference/packed-fplit.as",
+      "sha256": "37b7d9caf1b88887a32026c0d9d217e5af9085507998e1e049d59f13f7318a36"
+    },
+    {
+      "source": "libdev/test/packed-lit.as",
+      "target": "distro/lib/aldorstd/test/reference/packed-lit.as",
+      "sha256": "31cebe9acd221f4b009113de5231a7fefdd87031eb16a5f21d7df7502277a2f1"
+    },
+    {
+      "source": "libdev/test/packed-multi.as",
+      "target": "distro/lib/aldorstd/test/reference/packed-multi.as",
+      "sha256": "826286a3ad2a54e8e76521f871e66b228c32e3e12e7f78ccb9a4ec711eeb46fc"
+    },
+    {
+      "source": "libdev/test/packed-nest.as",
+      "target": "distro/lib/aldorstd/test/reference/packed-nest.as",
+      "sha256": "eb8ce714824445a92898288c3d5ac2c559ed2010a2490e63e289fea9a74d6950"
+    },
+    {
+      "source": "libdev/test/packed-prod.as",
+      "target": "distro/lib/aldorstd/test/reference/packed-prod.as",
+      "sha256": "301d33c42989c81eba4064d96061f851b55fa16bffaef99d3d038311285ef804"
+    },
+    {
+      "source": "libdev/test/packed-use.as",
+      "target": "distro/lib/aldorstd/test/reference/packed-use.as",
+      "sha256": "2af37a0d0b965069b56b8fc919446c53660969a33d029c1c20d93d384029d331"
+    },
+    {
+      "source": "libdev/test/radix-check.py",
+      "target": "distro/lib/aldorstd/test/reference/radix-check.py",
+      "sha256": "bb8f554b600a4ab0127d1894a789a389f77d8a0d17ed175aaba2c0412b3765de"
+    },
+    {
+      "source": "libdev/test/radix-code.as",
+      "target": "distro/lib/aldorstd/test/reference/radix-code.as",
+      "sha256": "aac6d01ca3bf642b558fb664db29e2e282a16cb99fdc831d02e62c7d461b7b05"
+    },
+    {
+      "source": "libdev/test/radix-driver.c",
+      "target": "distro/lib/aldorstd/test/reference/radix-driver.c",
+      "sha256": "7befd02aef16cb80e6fd8fec54f2350b7712652ec3b6bccbe5af3e30b4b7507f"
+    },
+    {
+      "source": "libdev/test/radix-public-check.py",
+      "target": "distro/lib/aldorstd/test/reference/radix-public-check.py",
+      "sha256": "24898930095ed2fbb36a1c393bc7d5caabb352edd92d4dde1aabe37473abb1c5"
+    },
+    {
+      "source": "libdev/test/radix-public-code.as",
+      "target": "distro/lib/aldorstd/test/reference/radix-public-code.as",
+      "sha256": "efd0636cc69aff2b0f51cff1798cb290970b92f352452c485f18f006a0e4584b"
+    },
+    {
+      "source": "libdev/test/radix-public-driver.c",
+      "target": "distro/lib/aldorstd/test/reference/radix-public-driver.c",
+      "sha256": "29bd36931483b46c1a876d5dc5c446dafbcdb205096b1a5992484cea5dd964b4"
+    },
+    {
+      "source": "libdev/test/radix-quality.py",
+      "target": "distro/lib/aldorstd/test/reference/radix-quality.py",
+      "sha256": "836b74fbfd4f477dedf792985ff9837815f3cb450c83a3821ab44db3110ee13e"
+    },
+    {
+      "source": "libdev/test/radix-text-check.py",
+      "target": "distro/lib/aldorstd/test/reference/radix-text-check.py",
+      "sha256": "1060bb3097bcd281427b20489a9d108394dc8d04ea637ca99f9bbc4001691fea"
+    },
+    {
+      "source": "libdev/test/radix-text-driver.c",
+      "target": "distro/lib/aldorstd/test/reference/radix-text-driver.c",
+      "sha256": "5917fc8286137a3e80408072ab508aae226d7e1bb041db8ba5b94dd5f9e7b913"
+    },
+    {
+      "source": "libdev/test/radix-text.as",
+      "target": "distro/lib/aldorstd/test/reference/radix-text.as",
+      "sha256": "ab17e157715bafb57feeac9e85a0ac83e754b0e24d3dc765539a44f3f415b05f"
+    },
+    {
+      "source": "libdev/test/reciprocal-model.py",
+      "target": "distro/lib/aldorstd/test/reference/reciprocal-model.py",
+      "sha256": "79e3a595cc24088a10e698de5a207a5ef541f4169f6e2be823fc0c4c787d61ea"
+    },
+    {
+      "source": "libdev/test/replacement-audit.py",
+      "target": "distro/lib/aldorstd/test/reference/replacement-audit.py",
+      "sha256": "c2c5393b094737efc517475d024160300012f5c7ca001360ee09da939cd21592"
+    },
+    {
+      "source": "libdev/test/replacement-build.py",
+      "target": "distro/lib/aldorstd/test/reference/replacement-build.py",
+      "sha256": "e75fe5e17e7f23cdca34c0c81f794cb91716c8c7ab7148999581e8f8cd29b71c"
+    },
+    {
+      "source": "libdev/test/replacement-check.c",
+      "target": "distro/lib/aldorstd/test/reference/replacement-check.c",
+      "sha256": "3a1b59e503b561b2329ad42d9168c5e5189fe8038476e961737e2c49c9498b9d"
+    },
+    {
+      "source": "libdev/test/replacement-check.py",
+      "target": "distro/lib/aldorstd/test/reference/replacement-check.py",
+      "sha256": "667f8f6f6f4144249cec96b5ef2836185301437ab0226f4afea350364c2f70ab"
+    },
+    {
+      "source": "libdev/test/replacement-dispose.as",
+      "target": "distro/lib/aldorstd/test/reference/replacement-dispose.as",
+      "sha256": "1637c20ff65b1f4d5c3cbb3344e227caddfdc6336d0b15b69dcb379035cb7c81"
+    },
+    {
+      "source": "libdev/test/replacement-disposition.py",
+      "target": "distro/lib/aldorstd/test/reference/replacement-disposition.py",
+      "sha256": "98f2694e8357008b518fb689497a6ecd5e6aea110e6bf4f2d7550cc9bb429d1c"
+    },
+    {
+      "source": "libdev/test/replacement-entry.as",
+      "target": "distro/lib/aldorstd/test/reference/replacement-entry.as",
+      "sha256": "9d9ec3985773d6e0d191ba6872ab8f133acfc00081191b4a188b8bef2f5b4a34"
+    },
+    {
+      "source": "libdev/test/replacement-final-audit.py",
+      "target": "distro/lib/aldorstd/test/reference/replacement-final-audit.py",
+      "sha256": "6aca159c0a5cb92bba748a56aae9a17bb9d2bbc3c0338e7ffb28cea26f1fe446"
+    },
+    {
+      "source": "libdev/test/replacement-literal.fm",
+      "target": "distro/lib/aldorstd/test/reference/replacement-literal.fm",
+      "sha256": "5b2d71c3a3cab236156b68201af03c9aa6663cc008420ab3d30cbcbb963da494"
+    },
+    {
+      "source": "libdev/test/replacement-provider-check.c",
+      "target": "distro/lib/aldorstd/test/reference/replacement-provider-check.c",
+      "sha256": "0cf57bf9f03dbff087f98ece05828da46df00d930ddc0b9e8b67fd8abc4e1da3"
+    },
+    {
+      "source": "libdev/test/replacement-provider.c",
+      "target": "distro/lib/aldorstd/test/reference/replacement-provider.c",
+      "sha256": "9d7dd1547e4c1c4e659134604f8e1ca5dc4ff924114c9cc70fe03b51a59995fe"
+    },
+    {
+      "source": "libdev/test/replacement-provider.py",
+      "target": "distro/lib/aldorstd/test/reference/replacement-provider.py",
+      "sha256": "0d6b54257c750242306637766ab48003d2ff34dad64b1d73294eae26b546407b"
+    },
+    {
+      "source": "libdev/test/replacement-readiness.py",
+      "target": "distro/lib/aldorstd/test/reference/replacement-readiness.py",
+      "sha256": "53cfd9773d105c78889cfe3874481988251c1d8fdd32e31a9d5da33ee136a0d4"
+    },
+    {
+      "source": "libdev/test/replacement-report.py",
+      "target": "distro/lib/aldorstd/test/reference/replacement-report.py",
+      "sha256": "4162f6bbd6c06adc973302a207bd8ac4033ab3ac6d6f91a8fd0aba8dae4a167f"
+    },
+    {
+      "source": "libdev/test/scalar-check.py",
+      "target": "distro/lib/aldorstd/test/reference/scalar-check.py",
+      "sha256": "143f72e006ef817374f7b842814ab2474d2d447bc325d23c76d989231b956e0a"
+    },
+    {
+      "source": "libdev/test/scalar-code.as",
+      "target": "distro/lib/aldorstd/test/reference/scalar-code.as",
+      "sha256": "fcda350fddf713f7fd8a849e7772f783bd7dcac51471f4f61073f60bc31e04e2"
+    },
+    {
+      "source": "libdev/test/scalar-driver.c",
+      "target": "distro/lib/aldorstd/test/reference/scalar-driver.c",
+      "sha256": "600646c2187701e66d6d1fe53debae39b24dd7f76cf4346b40d8e1f0dfc89134"
+    },
+    {
+      "source": "libdev/test/scalar-errors.py",
+      "target": "distro/lib/aldorstd/test/reference/scalar-errors.py",
+      "sha256": "5a6b0b95c485ad531b02e3c11e4b156c42fedd92e9ca7c36fc21c15c6022836d"
+    },
+    {
+      "source": "libdev/test/scalar-matrix.py",
+      "target": "distro/lib/aldorstd/test/reference/scalar-matrix.py",
+      "sha256": "e850d85799db69fa7b87a806c52e5a04da57553338f96f3488674bbf4b6fb106"
+    },
+    {
+      "source": "libdev/test/scan-errors.as",
+      "target": "distro/lib/aldorstd/test/reference/scan-errors.as",
+      "sha256": "35580e83ef3af6d77877d3456b17dbd987f4f159f91dbc18bc0a6ec32cc7d782"
+    },
+    {
+      "source": "libdev/test/storage-check.py",
+      "target": "distro/lib/aldorstd/test/reference/storage-check.py",
+      "sha256": "762e0f1dcd36f07af2d95d094175b7494917167f1e30dc5b4f8de41dcdeb2633"
+    },
+    {
+      "source": "libdev/test/storage-code.as",
+      "target": "distro/lib/aldorstd/test/reference/storage-code.as",
+      "sha256": "7a95e9377bff65fc6d27580efbdb0bf1ec30d3305ffd02a545b5108fd12fc210"
+    },
+    {
+      "source": "libdev/test/storage-count.c",
+      "target": "distro/lib/aldorstd/test/reference/storage-count.c",
+      "sha256": "9d9982ae18b6d998e70551340bae28f25325f98435df3f4efad365bf6965caa7"
+    },
+    {
+      "source": "libdev/test/storage-driver.c",
+      "target": "distro/lib/aldorstd/test/reference/storage-driver.c",
+      "sha256": "3bd1d1176e003afd36118b8cff9c3ad6cadeb066a1f050c6c6cff0bef8fb3f46"
+    },
+    {
+      "source": "libdev/test/storage-errors.as",
+      "target": "distro/lib/aldorstd/test/reference/storage-errors.as",
+      "sha256": "0cb874d80f20544ae6ad42a88e5136be6ded8ffb339735531d69b13b00aa8563"
+    },
+    {
+      "source": "libdev/test/storage-test.as",
+      "target": "distro/lib/aldorstd/test/reference/storage-test.as",
+      "sha256": "4888af65bc5e11b5f6fc53f4f070ecfd9708808f7c3399b7c8c77154a0d52ecd"
+    },
+    {
+      "source": "libdev/test/wide-control.as",
+      "target": "distro/lib/aldorstd/test/reference/wide-control.as",
+      "sha256": "89b980144295712f4072da0bfc063c27f5c186d25050dfe313904bbe906e06ae"
+    },
+    {
+      "source": "libdev/test/wide-export.as",
+      "target": "distro/lib/aldorstd/test/reference/wide-export.as",
+      "sha256": "24433df54ab1ca93aaedaf2bf62ac550c9e83a059c436f26d43100cb78a102b9"
+    }
+  ],
+  "arithmeticImplementation": "Generated at test time from ../src; no duplicated arithmetic source"
+}

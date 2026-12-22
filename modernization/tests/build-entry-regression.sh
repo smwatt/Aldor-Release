@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Stephen M. Watt.
 # See legal/LICENSE in the Aldor distribution for licensing terms.
 set -euo pipefail
+unset ALDOR_TEST_OUTPUT_ROOT
 
 # Regression checks for the top-level distro build entry point.  These checks
 # deliberately do not build Aldor; they exercise root validation and cwd
@@ -15,7 +16,11 @@ here=$(cd -P -- "$script_parent" && pwd -P)
 distro=$(cd -P -- "$here/../.." && pwd -P)
 package=$(cd -P -- "$distro/.." && pwd -P)
 work=$(mktemp -d "${TMPDIR:-/tmp}/aldor-build-entry.XXXXXX")
-trap 'rm -rf "$work"' EXIT
+finish() {
+  local status=$?
+  if [ "$status" -eq 0 ]; then rm -rf "$work"; else echo "Build-entry diagnostics: $work" >&2; fi
+}
+trap finish EXIT
 
 fail() {
   echo "FAIL: $*" >&2
@@ -114,13 +119,16 @@ printf '#!/bin/sh\nexit 0\n' > "$fakedistro/modernization/validate.sh"
 printf '#!/bin/sh\nexit 0\n' > "$fakedistro/modernization/make-test-report.sh"
 printf '#!/bin/sh\nexit 0\n' > "$fakedistro/modernization/runtime-smoke.sh"
 printf '#!/bin/sh\nexit 0\n' > "$fakedistro/modernization/classify-results.sh"
+# Identity itself has independent negative controls; these fixtures isolate
+# entry-point selection and log/status orchestration.
+printf 'raise SystemExit(0)\n' > "$fakedistro/modernization/build-identity.py"
 chmod +x "$fakedistro/aldor/build.sh" "$fakedistro/lib/build.sh" \
   "$fakedistro/modernization/validate.sh" "$fakedistro/modernization/make-test-report.sh" \
   "$fakedistro/modernization/runtime-smoke.sh" "$fakedistro/modernization/classify-results.sh"
 : > "$fakeroot/toolbin/testaldor"
 chmod +x "$fakeroot/toolbin/testaldor"
 printf '%s\n' "$(cd -P "$fakedistro" && pwd -P)" > "$fakeroot/.aldor-distro-source"
-if ! env -u ALDOR_BUILD_ROOT ALDORROOT="$work/root-old" \
+if ! env -u ALDOR_BUILD_ROOT -u ALDOR_NO_PACKAGE_ROOT_FALLBACK ALDORROOT="$work/root-old" \
      ALDOR_TOOLCHAIN="$faketc" \
      bash "$fakedistro/build.sh" test >"$work/fallback-root.out" 2>&1; then
   fail "package-local completed root was not selected for test"
@@ -149,6 +157,7 @@ initializeAldorRoot() {
   chmod +x "$ALDORROOT/toolbin/testaldor"
 }
 requireGmp() { return 0; }
+aldor_require_build_profile() { return 0; } # log-only stub; real guard tested separately
 showAldorToolchain() { echo 'stub toolchain'; }
 relativizeFileContents() { :; }
 checkForErrors() { return 0; }
@@ -170,6 +179,7 @@ exit 0
 EOF
   chmod +x "$logdistro/$d/build.sh"
 done
+printf 'raise SystemExit(0)\n' > "$logdistro/modernization/build-identity.py"
 for f in validate.sh make-test-report.sh runtime-smoke.sh classify-results.sh; do
   cat > "$logdistro/modernization/$f" <<'EOF'
 #!/bin/sh
@@ -437,6 +447,128 @@ chmod +x "$work/fake-gmp-bin/uname" "$work/fake-gmp-bin/pkg-config" "$work/fake-
   [ "$(wc -c < "$work/empty.a")" -eq 8 ]
   [ -z "$(ar t "$work/empty.a")" ]
 ) || fail "portable empty-archive initialization failed"
+
+# The producer, logging process and final reporter each own a status. None
+# can turn another's failure into success, or leave a stale completion stamp.
+mkdir -p "$work/failing-logger"
+cat > "$work/failing-logger/tee" <<'EOF'
+#!/bin/sh
+if [ "$1" = -a ]; then shift; cat >> "$1"; else cat > "$1"; fi
+cat "$1"
+exit 9
+EOF
+chmod +x "$work/failing-logger/tee"
+for action in test build; do
+  if PATH="$work/failing-logger:$PATH" ALDOR_BUILD_ROOT="$logroot" \
+       ALDORROOT="$logroot" ALDORTMP="$logroot/tmp" ALDOR_TOOLCHAIN=testtool \
+       bash "$logdistro/build.sh" "$action" > "$work/failed-logger-$action.out" 2>&1; then
+    fail "$action ignored the failing log writer"
+  else
+    [ "$?" -eq 9 ] || fail "$action lost the log writer exit code"
+  fi
+done
+[ ! -e "$logroot/.aldor-distro-source" ] || fail "failed rebuild retained completion stamp"
+# Restore a successful fixture build before testing report/producer failures.
+ALDOR_BUILD_ROOT="$logroot" ALDORROOT="$logroot" ALDORTMP="$logroot/tmp" \
+  ALDOR_TOOLCHAIN=testtool bash "$logdistro/build.sh" build > "$work/restored-build.out" 2>&1
+printf '#!/bin/sh\nexit 7\n' > "$logdistro/modernization/make-test-report.sh"
+if ALDOR_BUILD_ROOT="$logroot" ALDORROOT="$logroot" ALDORTMP="$logroot/tmp" \
+    ALDOR_TOOLCHAIN=testtool bash "$logdistro/build.sh" test > "$work/failed-report.out" 2>&1; then
+  fail "test ignored failing final report"
+else
+  [ "$?" -eq 7 ] || fail "test lost report exit code"
+fi
+# Finalization diagnostics must survive in the archival log, not only stdout.
+# The real four-world failure was seal=2 after all compilation succeeded.
+grep -q 'Test phase report failed (status 7)' "$logroot/test.log" || \
+  fail "report failure phase was absent from test.log"
+cat > "$logdistro/modernization/build-identity.py" <<'EOF'
+import sys
+if sys.argv[1] == "seal":
+    print("injected source drift during compilation", file=sys.stderr)
+    raise SystemExit(2)
+EOF
+if ALDOR_BUILD_ROOT="$logroot" ALDORROOT="$logroot" ALDORTMP="$logroot/tmp" \
+    ALDOR_TOOLCHAIN=testtool bash "$logdistro/build.sh" build > "$work/failed-seal.out" 2>&1; then
+  fail "build accepted failing identity seal"
+else
+  [ "$?" -eq 2 ] || fail "build lost seal exit code"
+fi
+grep -q 'injected source drift during compilation' "$logroot/build.log" || \
+  fail "seal diagnostic was absent from build.log"
+grep -q 'Build phase identity-seal failed (status 2)' "$logroot/build.log" || \
+  fail "seal failure phase was absent from build.log"
+[ ! -e "$logroot/.aldor-distro-source" ] || fail "failed seal retained completion stamp"
+[ ! -e "$logroot/.aldor-build-identity.json" ] || fail "failed seal retained identity"
+printf 'raise SystemExit(0)\n' > "$logdistro/modernization/build-identity.py"
+ALDOR_BUILD_ROOT="$logroot" ALDORROOT="$logroot" ALDORTMP="$logroot/tmp" \
+  ALDOR_TOOLCHAIN=testtool bash "$logdistro/build.sh" build > "$work/restored-seal.out" 2>&1
+printf '#!/bin/sh\necho injected-report-error >&2\nexit 7\n' > "$logdistro/modernization/make-test-report.sh"
+if ALDOR_BUILD_ROOT="$logroot" ALDORROOT="$logroot" ALDORTMP="$logroot/tmp" \
+    ALDOR_TOOLCHAIN=testtool bash "$logdistro/build.sh" test > "$work/failed-report-diagnostic.out" 2>&1; then
+  fail "test accepted failing reporter"
+else
+  [ "$?" -eq 7 ] || fail "test lost reporter diagnostic exit code"
+fi
+grep -q 'injected-report-error' "$logroot/test.log" || fail "report diagnostic absent from test.log"
+printf '#!/bin/sh\nexit 0\n' > "$logdistro/modernization/make-test-report.sh"
+cat > "$logdistro/modernization/build-identity.py" <<'EOF'
+import pathlib, sys
+if sys.argv[1] == "verify":
+    marker = pathlib.Path(sys.argv[2]) / "verify-once"
+    if marker.exists():
+        print("injected product drift after testing", file=sys.stderr)
+        raise SystemExit(2)
+    marker.touch()
+EOF
+if ALDOR_BUILD_ROOT="$logroot" ALDORROOT="$logroot" ALDORTMP="$logroot/tmp" \
+    ALDOR_TOOLCHAIN=testtool bash "$logdistro/build.sh" test > "$work/failed-test-identity.out" 2>&1; then
+  fail "test accepted failed final identity verification"
+else
+  [ "$?" -eq 2 ] || fail "test lost final identity exit code"
+fi
+grep -q 'injected product drift after testing' "$logroot/test.log" || \
+  fail "post-test identity diagnostic absent from test.log"
+grep -q 'Test phase identity-verify failed (status 2)' "$logroot/test.log" || \
+  fail "post-test identity failure phase absent from test.log"
+printf 'raise SystemExit(0)\n' > "$logdistro/modernization/build-identity.py"
+echo 'Finalization diagnostic retention: 3 PASS / 0 FAIL'
+# A real classifier schema/output failure must also fail the driver while
+# preserving its diagnostic and continuing the remaining release gates.
+printf '#!/bin/sh\nexit 0\n' > "$logdistro/modernization/make-test-report.sh"
+cp "$distro/modernization/classify-results.sh" "$logdistro/modernization/"
+mkdir -p "$logroot/testout/lib/axllib"
+for mode in schema writer; do
+  if [ "$mode" = schema ]; then
+    printf 'invalid result schema\n' > "$logroot/testout/lib/axllib/results.tsv"
+    expected_status=2
+  else
+    rm -f "$logroot/testout/lib/axllib/results.tsv" "$logroot/test-classification.tsv"
+    mkdir "$logroot/test-classification.tsv"
+    expected_status=1
+  fi
+  if ALDOR_BUILD_ROOT="$logroot" ALDORROOT="$logroot" ALDORTMP="$logroot/tmp" \
+      ALDOR_TOOLCHAIN=testtool bash "$logdistro/build.sh" test > "$work/failed-classifier-$mode.out" 2>&1; then
+    fail "test ignored real classifier $mode failure"
+  else
+    [ "$?" -eq "$expected_status" ] || fail "test lost classifier $mode exit code"
+  fi
+  grep -q 'Modernization Release Gates' "$work/failed-classifier-$mode.out" || \
+    fail "classifier failure prevented later gates"
+  grep -Eq 'Unrecognized results schema|Is a directory|is a directory' "$work/failed-classifier-$mode.out" || \
+    fail "classifier failure diagnostic was lost"
+done
+rmdir "$logroot/test-classification.tsv"
+printf '#!/bin/sh\nexit 0\n' > "$logdistro/modernization/classify-results.sh"
+printf '#!/bin/sh\nexit 11\n' > "$logdistro/aldor/build.sh"
+if PATH="$work/failing-logger:$PATH" ALDOR_BUILD_ROOT="$logroot" \
+    ALDORROOT="$logroot" ALDORTMP="$logroot/tmp" ALDOR_TOOLCHAIN=testtool \
+    bash "$logdistro/build.sh" build > "$work/failed-producer.out" 2>&1; then
+  fail "failed producer passed with a failing logger"
+else
+  [ "$?" -eq 11 ] || fail "producer failure was overwritten by logger failure"
+fi
+echo 'Driver failure propagation: 7 PASS / 0 FAIL'
 
 # The standalone distro build driver must not depend on an external dirname.
 # Integrated validation prepends Aldor's toolbin, which contains its own

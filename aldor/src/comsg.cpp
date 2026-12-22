@@ -89,6 +89,8 @@ static AbSyn            abMaxPos        = NULL;
 
 static CoMsg            lastCoMsgSeeNote = NULL;
 static FileName         fnameRef         = NULL;
+static bool             probing          = false;
+namespace { struct ProbeFailure {}; }
 
 /* Forward declarations: */
 local  MutString           comsgOpt        (MutString prefix, MutString whole);
@@ -557,7 +559,10 @@ comsgFini(void)
 
                 inFini = true;
 
-                abSetPos(abMaxPos, SrcPos::end());
+                /* Initialization can fail before abNewNothing has supplied
+                 * the diagnostic anchor. Do not fault while reporting that
+                 * original failure. comsgRemark already accepts a null AST. */
+                if (abMaxPos) abSetPos(abMaxPos, SrcPos::end());
 
                 /* Add message summary, if advised. */
                 if (nErrors + nWarnings + nRemarks > 0) {
@@ -595,6 +600,35 @@ comsgErrorCount(void)
         return nErrors;
 }
 
+MutString
+comsgProbe(void (*action)(void *), void *context)
+{
+        Fluid saveMessages(messages, List<CoMsg>{});
+        Fluid saveCount(nmessages, 0), saveErrors(nErrors, 0);
+        Fluid saveWarnings(nWarnings, 0), saveRemarks(nRemarks, 0),
+                saveNotes(nNotes, 0);
+        Fluid saveLast(lastCoMsgSeeNote, static_cast<CoMsg>(nullptr));
+        Fluid saveFile(fnameRef);
+        Fluid saveProbe(probing, true);
+        Fluid saveAnchor(abMaxPos, abNewNothing(SrcPos::none));
+        try {
+                action(context);
+        }
+        catch (const ProbeFailure &) {
+        }
+        MutString error = nullptr;
+        // Messages are stored newest first. Retain the earliest error only;
+        // the caller supplies its own context and warning severity.
+        for (auto ml = messages; ml; ml = cdr(ml))
+                if (car(ml)->tag == COMSG_ERROR ||
+                    car(ml)->tag == COMSG_FATAL) {
+                        strFree(error);
+                        error = strCopy(car(ml)->text);
+                }
+        listFreeDeeply<CoMsg>(messages, comsgFree);
+        abFree(abMaxPos);
+        return error;
+}
 
 /*****************************************************************************
  *
@@ -838,6 +872,7 @@ comsgVError(AbSyn ab, Msg msg, va_list argp)
         nErrors++;
         comsg = comsgVDo(COMSG_ERROR, ab, msg, argp);
 
+        if (nErrors == comsgErrorMax && probing) throw ProbeFailure{};
         if (nErrors == comsgErrorMax)
                 comsgFatal(abMaxPos, ALDOR_F_MsgTooManyErrors);
 
@@ -849,6 +884,7 @@ comsgVFatal(AbSyn ab, Msg msg, va_list argp)
 {
         nErrors++;
         comsgVDo(COMSG_FATAL, ab, msg, argp);
+        if (probing) throw ProbeFailure{};
         comsgFini();
         exitFailure();
 }
@@ -857,6 +893,7 @@ local CoMsg
 comsgVDo(CoMsgTag tag, AbSyn ab, Msg msg, va_list argp)
 {
         CoMsg comsg = NULL;
+        if (probing && !ab) ab = abMaxPos;
 
         if (!comsgIsInit || !ab) {
                 SrcPos spos = ab ? abPos(ab) : SrcPos::none;
@@ -882,7 +919,7 @@ comsgVDo(CoMsgTag tag, AbSyn ab, Msg msg, va_list argp)
                 comsg = comsgNew(tag, ++nmessages, ab, msg, text);
                 messages = listCons<CoMsg>(comsg, messages);
 
-                if (comsgDoPreview || debug) {
+                if (!probing && (comsgDoPreview || debug)) {
                         fprintf(comsgStream, "%s\n", preview);
                         comsgReportOne(comsgStream, comsg);
                         if (comsgDoInspect)
@@ -1150,7 +1187,6 @@ comsgPrintSeeNotes(FILE *fout, List<CoMsg> notes)
         String fmt     = comsgString(ALDOR_P_MsgSeeNote);
         Buffer obuf    = Buffer::create();
         bool first     = true;
-
 
         for (notes = listNReverse<CoMsg>(notes); notes; notes = cdr(notes)) {
                 co = car(notes);

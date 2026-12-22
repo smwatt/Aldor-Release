@@ -14,7 +14,7 @@
 // Copyright (C) 1990-2026 Stephen M. Watt.
 
 /*
- * This uses sprintf to do the actual formatting into stack allocated buffer.
+ * This uses bounded C99 formatting, extending temporary storage when needed.
  */
 
 # include "axlgen0.h"
@@ -98,7 +98,7 @@ vxprintf(XPutFun putfun, const char *fmt, va_list argp)
                         r = va_arg(argp, int);
                         if (r < 0) { r = -r; fb.fmt[fb.len++] = '-'; }
                         fmt++;
-                        fb.len += sprintf(fb.fmt + fb.len, "%d", r);
+                        fb.len += snprintf(fb.fmt + fb.len, sizeof fb.fmt - fb.len, "%d", r);
                 }
                 else if (isdigit(*fmt))
                         for (r = 0; isdigit(c = *fmt); fmt++) {
@@ -115,7 +115,7 @@ vxprintf(XPutFun putfun, const char *fmt, va_list argp)
                         r = va_arg(argp, int);
                         if (r < 0) { r = -r; fb.fmt[fb.len++] = '-'; }
                         fmt++;
-                        fb.len += sprintf(fb.fmt + fb.len, "%d", r);
+                        fb.len += snprintf(fb.fmt + fb.len, sizeof fb.fmt - fb.len, "%d", r);
                 }
                 else if (isdigit(*fmt))
                         for (r = 0; isdigit(c = *fmt); fmt++) {
@@ -163,37 +163,61 @@ vxprintf(XPutFun putfun, const char *fmt, va_list argp)
                 w  = fb.width + fb.prec + 30;       /* over estimate */
                 f = (w < sizeof(arg_buf)) ? fb.fmt : "<too wide to format>";
 
+                va_list original;
+                va_copy(original, argp);
+                int needed = 0;
                 switch (fb.conv) {
                 case '%':
-                        sprintf(arg_buf, "%s", f);
+                        needed = snprintf(arg_buf, sizeof arg_buf, "%s", "%");
                         break;
                 case 'p': 
-                        sprintf(arg_buf, f, va_arg(argp, void *));
+                        needed = snprintf(arg_buf, sizeof arg_buf, f, va_arg(argp, void *));
                         break;
                 case 'c':
                 case 'd': case 'i':
                         if (fb.size == 'l')
-                                sprintf(arg_buf, f, va_arg(argp, long));
+                                needed = snprintf(arg_buf, sizeof arg_buf, f, va_arg(argp, long));
                         else
-                                sprintf(arg_buf, f, va_arg(argp, int));
+                                needed = snprintf(arg_buf, sizeof arg_buf, f, va_arg(argp, int));
                         break;
                 case 'u': case 'o': case 'x': case 'X':
                         if (fb.size == 'l')
-                                sprintf(arg_buf, f, va_arg(argp, unsigned long));
+                                needed = snprintf(arg_buf, sizeof arg_buf, f, va_arg(argp, unsigned long));
                         else
-                                sprintf(arg_buf, f, va_arg(argp, unsigned int));
+                                needed = snprintf(arg_buf, sizeof arg_buf, f, va_arg(argp, unsigned int));
                         break;
                 case 'e': case 'E': case 'f': case 'g': case 'G':
                         if (fb.size == 'L') 
-                                sprintf(arg_buf,f,va_arg(argp, LongDouble));
+                                needed = snprintf(arg_buf, sizeof arg_buf,f,va_arg(argp, LongDouble));
                         else
-                                sprintf(arg_buf,f,va_arg(argp, double));
+                                needed = snprintf(arg_buf, sizeof arg_buf,f,va_arg(argp, double));
                         break;
                 }
+                char *text = arg_buf;
+                if (needed < 0) {
+                        va_end(original);
+                        return -1;
+                }
+                if ((size_t) needed >= sizeof arg_buf) {
+                        text = (char *) malloc((size_t) needed + 1);
+                        if (!text) {
+                                va_end(original);
+                                return -1;
+                        }
+                        int written = vsnprintf(text, (size_t) needed + 1, f,
+                                                original);
+                        if (written != needed) {
+                                free(text);
+                                va_end(original);
+                                return -1;
+                        }
+                }
+                va_end(original);
                 if (putfun)
-                        cc += putfun(arg_buf, -1);
+                        cc += putfun(text, -1);
                 else
-                        cc += strlen(arg_buf);
+                        cc += strlen(text);
+                if (text != arg_buf) free(text);
         }
         return cc;
 }

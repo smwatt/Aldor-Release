@@ -45,6 +45,7 @@ bool    cfoldFoldAll;   /* constant fold everything but floats. */
 
 Foam    cfoldFormats = 0;
 Foam    cfoldProgram = 0;
+static bool cfoldBitsProgram = false;
 
 FoamBox cfoldConstDecls;
 FoamBox cfoldConstDefs;
@@ -102,6 +103,7 @@ cfoldProg(Foam prog)
         assert(foamTag(prog) == FOAM_Prog);
         assert(foamTag(body) == FOAM_Seq);
         cfoldProgram = prog;
+        cfoldBitsProgram = foamNeedsScalarAwarePasses(prog);
         cfoldChanged = false;
         for(i=0; i<foamArgc(body); i++)
                 body->foamSeq.argv[i] = cfoldExpr(body->foamSeq.argv[i]);
@@ -142,6 +144,10 @@ cfoldExpr(Foam expr)
 local Foam
 cfoldBCall(Foam bcall)
 {
+        // Scalar folding remains disabled; only historical algebra is proved here.
+        if (bcall->foamBCall.op < FOAM_BVAL_START ||
+            bcall->foamBCall.op >= FOAM_BVAL_LIMIT)
+                return bcall;
         FoamBValTag     tag = (FoamBValTag) bcall->foamBCall.op;
         int             i, nargs = foamArgc(bcall) - 1; /* -1 for op */
         long            n;
@@ -173,28 +179,28 @@ cfoldBCall(Foam bcall)
                 assert(foamTag(argv[0]) == FOAM_Bool);
                 assert(foamTag(argv[1]) == FOAM_Bool);
                 foam = foamNewBool(argv[0]->foamBool.BoolData &&
-                                  argv[0]->foamBool.BoolData);
+                                  argv[1]->foamBool.BoolData);
                 break;
           case FOAM_BVal_BoolOr:
                 if (!cfoldFoldAll) break;
                 assert(foamTag(argv[0]) == FOAM_Bool);
                 assert(foamTag(argv[1]) == FOAM_Bool);
                 foam = foamNewBool(argv[0]->foamBool.BoolData ||
-                                  argv[0]->foamBool.BoolData);
+                                  argv[1]->foamBool.BoolData);
                 break;
           case FOAM_BVal_BoolEQ:
                 if (!cfoldFoldAll) break;
                 assert(foamTag(argv[0]) == FOAM_Bool);
                 assert(foamTag(argv[1]) == FOAM_Bool);
                 foam = foamNewBool(argv[0]->foamBool.BoolData ==
-                                  argv[0]->foamBool.BoolData);
+                                  argv[1]->foamBool.BoolData);
                 break;
           case FOAM_BVal_BoolNE:
                 if (!cfoldFoldAll) break;
                 assert(foamTag(argv[0]) == FOAM_Bool);
                 assert(foamTag(argv[1]) == FOAM_Bool);
                 foam = foamNewBool(argv[0]->foamBool.BoolData !=
-                                  argv[0]->foamBool.BoolData);
+                                  argv[1]->foamBool.BoolData);
                 break;
 
           case FOAM_BVal_CharSpace:
@@ -365,9 +371,10 @@ cfoldBCall(Foam bcall)
                 assert(foamTag(argv[0]) == FOAM_SFlo);
                 assert(foamTag(argv[1]) == FOAM_SFlo);
                 assert(foamTag(argv[2]) == FOAM_SFlo);
-                foam = foamNewSFlo(argv[0]->foamSFlo.SFloData *
-                                   argv[1]->foamSFlo.SFloData +
-                                   argv[2]->foamSFlo.SFloData);
+                foam = foamNewSFlo(fiSFloTimesPlus(
+                                   argv[0]->foamSFlo.SFloData,
+                                   argv[1]->foamSFlo.SFloData,
+                                   argv[2]->foamSFlo.SFloData));
                 break;
           case FOAM_BVal_SFloDivide:
                 if (!cfoldFoldFloat) break;
@@ -468,9 +475,10 @@ cfoldBCall(Foam bcall)
                 assert(foamTag(argv[0]) == FOAM_DFlo);
                 assert(foamTag(argv[1]) == FOAM_DFlo);
                 assert(foamTag(argv[2]) == FOAM_DFlo);
-                foam = foamNewDFlo(argv[0]->foamDFlo.DFloData *
-                                   argv[1]->foamDFlo.DFloData +
-                                   argv[2]->foamDFlo.DFloData);
+                foam = foamNewDFlo(fiDFloTimesPlus(
+                                   argv[0]->foamDFlo.DFloData,
+                                   argv[1]->foamDFlo.DFloData,
+                                   argv[2]->foamDFlo.DFloData));
                 break;
           case FOAM_BVal_DFloDivide:
                 if (!cfoldFoldFloat) break;
@@ -623,19 +631,25 @@ cfoldBCall(Foam bcall)
                                    argv[2]->foamSInt.SIntData);
                 break;
           case FOAM_BVal_AldorHash32Combine:
-                if (!cfoldFoldAll) break;
-                assert(foamTag(argv[0]) == FOAM_SInt);
-                assert(foamTag(argv[1]) == FOAM_SInt);
-                foam = foamNewSInt(fiAldorHash32Combine(
-                                   (FiSInt) argv[0]->foamSInt.SIntData,
-                                   (FiSInt) argv[1]->foamSInt.SIntData));
-                break;
+                  if (!cfoldFoldAll)
+                          break;
+                  assert(foamTag(argv[0]) == FOAM_SInt);
+                  assert(foamTag(argv[1]) == FOAM_SInt);
+                  foam = foamNewSInt(fiAldorHash32Combine(
+                          (FiSInt) argv[0]->foamSInt.SIntData,
+                          (FiSInt) argv[1]->foamSInt.SIntData));
+                  break;
           case FOAM_BVal_SIntMod:
                 if (!cfoldFoldAll) break;
                 assert(foamTag(argv[0]) == FOAM_SInt);
                 assert(foamTag(argv[1]) == FOAM_SInt);
-                foam = foamNewSInt(argv[0]->foamSInt.SIntData %
-                                   argv[1]->foamSInt.SIntData);
+                /* Do not choose contracts for zero divisors or MIN/-1. */
+                if (argv[1]->foamSInt.SIntData == 0 ||
+                    (argv[0]->foamSInt.SIntData == fiSIntMin() &&
+                     argv[1]->foamSInt.SIntData == -1)) break;
+                foam = foamNewSInt(fiSIntMod(
+                                   argv[0]->foamSInt.SIntData,
+                                   argv[1]->foamSInt.SIntData));
                 break;
           case FOAM_BVal_SIntQuo:
                 if (!cfoldFoldAll) break;
@@ -1094,7 +1108,7 @@ local bool
 cfoldIsConst(Foam foam)
 {
         int     tag = foamTag(foam);
-        if (tag >= FOAM_DATA_START && tag < FOAM_DATA_LIMIT) return true;
+        if (foamIsScalarLiteralTag(tag)) return true;
         switch (tag) {
           case FOAM_Arr: /* Fall through */
           case FOAM_Rec:
@@ -1165,6 +1179,7 @@ cfoldArrToString(Foam arr)
 local Foam
 cfoldCast(Foam expr)
 {
+        if (cfoldBitsProgram) return expr;
         Foam arg;
         int  type;
 
@@ -1224,6 +1239,7 @@ cfoldMoveProgConsts(Foam prog)
 
         assert(foamTag(prog->foamProg.body) == FOAM_Seq);
         cfoldProgram = prog;
+        cfoldBitsProgram = foamNeedsScalarAwarePasses(prog);
         for(i=0; i<foamArgc(prog->foamProg.body); i++)
                 if (foamTag(body[i]) == FOAM_Def)
                         cfoldConstDef(body[i]);

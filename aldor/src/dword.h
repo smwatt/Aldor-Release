@@ -18,7 +18,7 @@
 #include "cport.h"
 
 ALDOR_C_BEGIN
- 
+
 extern void     xxTestGtDouble(int *, ULong, ULong, ULong, ULong);
 extern void     xxPlusStep    (ULong *, ULong *, ULong, ULong, ULong);
 extern void     xxTimesStep   (ULong *, ULong *, ULong, ULong, ULong, ULong);

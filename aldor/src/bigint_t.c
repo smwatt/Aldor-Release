@@ -19,6 +19,7 @@ void testBigint(void) { }
 #else
 
 # include "axlgen.h"
+# include <limits.h>
 
 #define testBI_Limit (sizeof(testBI)/sizeof(testBI[0]))
 #define ReallyBig   303030
@@ -104,7 +105,45 @@ testBigint(void)
         int     i, j, k;
         BInt    a, b, c, d, t0, t1, t2;
         String s;
-        MutString      out;
+        MutString out;
+
+        /* Quiet boundary regression: libc decimal formatting/parsing gives
+         * an independent construction path for the signed native extrema. */
+        {
+                const long boundaries[] = {LONG_MIN, LONG_MIN + 1, -1, 0,
+                                           1,        LONG_MAX};
+                unsigned   boundary;
+                for (boundary = 0;
+                     boundary < sizeof(boundaries) / sizeof(boundaries[0]);
+                     ++boundary) {
+                        char decimal[3 * sizeof(long) + 3];
+                        long value = boundaries[boundary];
+                        BInt parsed, stored, copied, constructed;
+                        int  bit;
+                        snprintf(decimal, sizeof decimal, "%ld", value);
+                        parsed = bintFrString(decimal);
+                        stored = xintStoreI(value);
+                        copied = xintCopyInI(bintAllocPlaces(1), value);
+                        constructed = bintNew(value);
+                        /* Stored APIs deliberately do not normalize immediates. */
+                        if (!bintEQ(parsed, xintImmedIfCan(stored)) ||
+                            !bintEQ(parsed, xintImmedIfCan(copied)) ||
+                            !bintEQ(parsed, constructed) ||
+                            intLength(value) != bintLength(parsed))
+                                bug("native boundary big-integer conversion: %ld",
+                                    value);
+                        for (bit = 0; bit < (int) (sizeof(long) * CHAR_BIT);
+                             ++bit)
+                                if (intBit(value, bit) != bintBit(parsed, bit))
+                                        bug("native boundary magnitude bit");
+                        bintFree(parsed);
+                        bintFree(stored);
+                        bintFree(copied);
+                        bintFree(constructed);
+                }
+                if (uintBit(1, -1) || uintBit(1, sizeof(long) * CHAR_BIT))
+                        bug("native magnitude bit bounds");
+        }
 
         testBI_Start("bintAlloc bintAllocPlaces bintFree");
         for (i = 0; i < 65; i++) {

@@ -35,15 +35,13 @@ Category: with == add;
 -- Type:Category == add;
 Type:with == add;
 
-+++ Map(A, R) creates a mapping type with arguments of type A and return
-+++ type of type R.  Mappings of this type accept arguments and return
++++ Mappings of this type accept arguments and return
 +++ results in a uniform data format.
 +++
 +++ Author: Aldor.org
 ((A: Tuple Type) -> (R: Tuple Type)): with == add;
 
-+++ PackedMap(A, R) creates a mapping type with arguments of type A and return
-+++ type of type R.  Mappings of this type accept arguments and return
++++ Mappings of this type accept arguments and return
 +++ results in type-specific data formats.
 +++
 +++ Author: Aldor.org

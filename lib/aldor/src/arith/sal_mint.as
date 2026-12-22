@@ -4,66 +4,31 @@
 --
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli �INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{MachineInteger}
-\History{Manuel Bronstein}{28/9/98}{created}
-\Usage{import from \this}
-\Descr{\this~implements the full-word signed machine integers.}
-\begin{exports}
-\category{\altype{CopyableType}}\\
-\category{\altype{IntegerType}}\\
-\alexp{bytes}: & \% & machine word-size\\
-\alexp{max}: & \% & largest machine integer\\
-\alexp{min}: & \% & smallest machine integer\\
-\alalias{\this}{modX}{mod\_+}: & (\%, \%, \%) $\to$ \% & modular addition\\
-\alalias{\this}{modX}{mod\_-}: & (\%, \%, \%) $\to$ \% & modular substraction\\
-\alalias{\this}{modX}{mod\_*}:& (\%, \%, \%) $\to$ \% & modular multiplication\\
-\alalias{\this}{modX}{mod\_/}: & (\%, \%, \%) $\to$ \% & modular division\\
-\alalias{\this}{modX}{mod\_$\land$}:
-& (\%, \%, \%) $\to$ \% & modular exponentiation\\
-\alexp{modInverse}: & (\%, \%) $\to$ \% & modular inverse\\
-\end{exports}
 
-\alpage{bytes,max,min}
-\altarget{bytes}
-\altarget{max}
-\altarget{min}
-\Usage{bytes\\max\\min}
-\alconstant{\%}
-\Retval{bytes, max and min return respectively the
-size in bytes of a machine integer, the largest and the smallest
-machine integers.}
-#endif
-
+-- Historical documentation: MachineInteger: Manuel Bronstein; 28/9/98; created.
++++: Full-word signed machine integers.
++++: The constants bytes, max and min give the word size in bytes and the largest and
++++: smallest machine integers.
 extend MachineInteger: Join(CopyableType, IntegerType) with {
+	+++: Returns $(a+b)\pmod n$, requiring $0≤ a,b<n$.
 	mod_+: (%, %, %) -> %;
+	+++: Returns $(a-b)\pmod n$, requiring $0≤ a,b<n$.
 	mod_-: (%, %, %) -> %;
+	+++: Returns $(a b)\pmod n$, requiring $0≤ a,b<n$.
 	mod_*: (%, %, %) -> %;
+	+++: Returns $(a/b)\pmod n$, requiring $0≤ a,b<n$.
 	mod_/: (%, %, %) -> %;
+	+++: Returns $a^b\pmod n$, requiring $0≤ a,b<n$.
 	mod_^: (%, %, %) -> %;
+	+++: Returns the inverse of $a$ modulo $n$, requiring $0\le a<n$.
 	modInverse: (%, %) -> %;
-#if ALDOC
-\alpage{modX,modInverse}
-\altarget{modX}
-\altarget{modInverse}
-\Usage{mod\_X(a, b, n)\\ modInverse(a, n)}
-\Params{{\em a, b, n} & \% & machine integers\\ }
-\Signatures{
-mod\_X: & (\%, \%, \%) $\to$ \%\\
-modInverse: & (\%, \%) $\to$ \%\\
-}
-\Retval{mod\_X(a, b, n) returns $(a X b) \pmod n$ where $X$ is one
-of $+,-,\ast,/,\land$, while modInverse(a, b) returns the inverse
-of $a$ modulo $n$.}
-\Remarks{Those operations require that $0 \le a, b < n$.}
-#endif
 	export from IntegerSegment %;
 } == add {
 

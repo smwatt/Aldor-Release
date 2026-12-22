@@ -6,8 +6,10 @@
 #pile
 
 Ag ==> (S: BasicType) -> LinearAggregate S
+-- Map domains are invariant; List accepts Type, Array accepts BasicType.
+GenericAg ==> (S: Type) -> LinearAggregate S;
 
-Swap(X:Ag, Y:Ag, S:BasicType): with
+Swap(X:Ag, Y:GenericAg, S:BasicType): with
     swap: (X Y S) -> Y X S
   == add
     swap(x:X Y S):Y X S ==

@@ -1,7 +1,7 @@
 ---------------------------- sit_oge.as ------------------------------------
 -- Copyright (c) Thom Mulders 1996
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1996
 -----------------------------------------------------------------------------
 
@@ -13,22 +13,11 @@ macro {
 	Sn == Permutation n;
 }
 
-#if ALDOC
-\thistype{OrdinaryGaussElimination}
-\History{Thom Mulders}{8 July 96}{created}
-\Usage{import from \this(F,M)}
-\Params{
-{\em F} & \astype{Field} & A coefficient field\\
-{\em M} & \astype{MatrixCategory} F & A matrix type over F\\
-}
-\begin{exports}
-\category{\astype{LinearEliminationCategory}(R,M)}\\
-\end{exports}
-\Descr{
-This domain implements ordinary Gaussian elimination on matrices.
-}
-#endif
 
+-- Historical documentation: OrdinaryGaussElimination: Thom Mulders; 8 July 96; created.
++++: This domain implements ordinary Gaussian elimination on matrices.
++++:
++++: $F$ denotes a coefficient field. $M$ denotes a matrix type over F.
 OrdinaryGaussElimination(F:Field, M:MatrixCategory F):
 	LinearEliminationCategory(F, M) == add {
 

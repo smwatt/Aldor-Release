@@ -25,164 +25,71 @@ macro FLOAT == Float;
 macro FLOAT == DoubleFloat;
 #endif
 
-#if ALDOC
-\thistype{Token}
-\History{Manuel Bronstein}{21/11/95}{created}
-\Usage{import from \this}
-\Descr{\this~is a type whose elements are parser tokens.}
-\begin{exports}
-\category{\altype{OutputType}}\\
-\category{\altype{PrimitiveType}}\\
-\alexp{float}:
-& (\altype{List} \altype{Character}, \altype{List} \altype{Character}) $\to$ \% & Create a float token\\
-\alexp{integer}:
-& \altype{List} \altype{Character} $\to$ \% & Create an integer token\\
-\alexp{leaf}: &	\% $\to$ \altype{ExpressionTreeLeaf} & Conversion to a leaf\\
-\alexp{leaf?}: & \% $\to$ \altype{Boolean} & Test for a leaf\\
-\alexp{name}:
-& \altype{List} \altype{Character} $\to$ \% & Create a constant name token\\
-\alexp{operator}:
-& \% $\to$ \altype{ExpressionTreeOperator} & Conversion to an operator\\
-\alexp{operator?}: & \% $\to$ \altype{Boolean} & Test for an operator\\
-\alexp{prefix}:
-& \altype{List} \altype{Character} $\to$ \% & Create a prefix function token\\
-\alexp{special}:
-& \% $\to$ \altype{MachineInteger} & Conversion to a special token\\
-\alexp{special?}: & \% $\to$ \altype{Boolean} & Test for a special token\\
-\alexp{string}: & \altype{List} \altype{Character} $\to$ \% & Create a string\\
-\alexp{token}: & \altype{Character} $\to$ \altype{Partial} \% &
-Create a single character token\\
-\end{exports}
-#endif
 
+-- Historical documentation: Token: Manuel Bronstein; 21/11/95; created.
++++: Token is a type whose elements are parser tokens.
 Token: Join(OutputType, PrimitiveType) with {
+	+++: float($[d_0,…,d_n], [e_0,…,e_m]$) returns the float
+	+++: $d_n d_{n-1} … d_0 . e_m e_{m-1} … e_0$ as a token.
+	+++:
+	+++: See integer.
+	+++:
+	+++: $[d_0,…,d_n]$ denote a list of digits. $[e_0,…,e_m]$ denote a list of
+	+++: digits.
 	float:	(List CHAR, List CHAR) -> %;
-#if ALDOC
-\alpage{float}
-\Usage{\name($l_1,l_2$)}
-\Signature{(\altype{List} \altype{Character}, \altype{List} \altype{Character})}{\%}
-\Params{
-$[d_0,\dots,d_n]$ & \altype{List} \altype{Character} & A list of digits\\
-$[e_0,\dots,e_m]$ & \altype{List} \altype{Character} & A list of digits\\
-}
-\Retval{\name($[d_0,\dots,d_n], [e_0,\dots,e_m]$) returns the float
-$d_n d_{n-1} \dots d_0 . e_m e_{m-1} \dots e_0$ as a token.}
-\alseealso{\alexp{integer}}
-#endif
+	+++: integer($[d_0,…,d_n]$) returns the integer
+	+++: $d_0 + 10 d_1 + … + 10^n d_n$ as a token.
+	+++:
+	+++: See float.
+	+++:
+	+++: $[d_0,…,d_n]$ denote a list of digits.
 	integer:	List CHAR -> %;
-#if ALDOC
-\alpage{integer}
-\Usage{\name~l}
-\Signature{\altype{List} \altype{Character}}{\%}
-\Params{
-$[d_0,\dots,d_n]$ & \altype{List} \altype{Character} & A list of digits\\ }
-\Retval{\name($[d_0,\dots,d_n]$) returns the integer
-$d_0 + 10 d_1 + \dots + 10^n d_n$ as a token.}
-\alseealso{\alexp{float}}
-#endif
+	+++: Returns the stored leaf; the argument must contain a leaf.
+	+++:
+	+++: See operator, special.
 	leaf:		% -> Leaf;
+	+++: Tests whether the argument contains a leaf.
 	leaf?:		% -> Boolean;
-#if ALDOC
-\alpage{leaf}
-\altarget{\name?}
-\Usage{ \name~t\\ \name?~t }
-\Signatures{
-\name: & \% $\to$ \altype{ExpressionTreeLeaf}\\
-\name?: & \% $\to$ \altype{Boolean}\\
-}
-\Params{ {\em t} & \% & A token\\ }
-\Retval{
-\name~a returns $a$ as a leaf is $a$ is a leaf.
-\name?~a returns \true~if a is a leaf, \false~otherwise.
-}
-\alseealso{\alexp{operator}, \alexp{special}}
-#endif
+	+++: name($[c_0,…,c_n]$) returns the name $c_n c_{n-1} … c_0$ as a token
+	+++: representing a constant symbol.
+	+++:
+	+++: See prefix, string.
+	+++:
+	+++: $[c_0,…,c_n]$ denote a list of characters.
 	name:		List CHAR -> %;
-#if ALDOC
-\alpage{name}
-\Usage{\name~l}
-\Signature{\altype{List} \altype{Character}}{\%}
-\Params{
-$[c_0,\dots,c_n]$ & \altype{List} \altype{Character} & A list of characters\\ }
-\Retval{\name($[c_0,\dots,c_n]$) returns the name $c_n c_{n-1} \dots c_0$
-as a token representing a constant symbol.}
-\alseealso{\alexp{prefix}, \alexp{string}}
-#endif
+	+++: Returns the stored operator; the argument must contain a operator.
+	+++:
+	+++: See leaf, special.
 	operator:	% -> OP;
+	+++: Tests whether the argument contains a operator.
 	operator?:	% -> Boolean;
-#if ALDOC
-\alpage{operator}
-\altarget{\name?}
-\Usage{ \name~t\\ \name?~t }
-\Signatures{
-\name: & \% $\to$ \altype{ExpressionTreeOperator}\\
-\name?: & \% $\to$ \altype{Boolean}\\
-}
-\Params{ {\em t} & \% & A token\\ }
-\Retval{
-\name~a returns $a$ as an operator is $a$ is an operator.
-\name?~a returns \true~if a is an operator, \false~otherwise.
-}
-\alseealso{\alexp{leaf}, \alexp{special}}
-#endif
+	+++: prefix($[c_0,\dots,c_n]$) returns the name $``c_n c_{n-1} \dots c_0''$ as a
+	+++: token representing a prefix function.
+	+++:
+	+++: See name.
+	+++:
+	+++: $[c_0,\dots,c_n]$ denote a list of characters.
 	prefix:		List CHAR -> %;
-#if ALDOC
-\alpage{prefix}
-\Usage{\name~l}
-\Signature{\altype{List} \altype{Character}}{\%}
-\Params{
-$[c_0,\dots,c_n]$ & \altype{List} \altype{Character} & A list of characters\\ }
-\Retval{\name($[c_0,\dots,c_n]$) returns the name $``c_n c_{n-1} \dots c_0''$
-as a token representing a prefix function.}
-\alseealso{\alexp{name}}
-#endif
+	+++: Returns the stored special token; the argument must contain a special token.
+	+++:
+	+++: See leaf, special.
 	special:	% -> TOKEN;
+	+++: Tests whether the argument contains a special token.
 	special?:	% -> Boolean;
-#if ALDOC
-\alpage{special}
-\altarget{\name?}
-\Usage{ \name~t\\ \name?~t }
-\Signatures{
-\name: & \% $\to$ \altype{MachineInteger}\\
-\name?: & \% $\to$ \altype{Boolean}\\
-}
-\Params{ {\em t} & \% & A token\\ }
-\Retval{
-\name~a returns $a$ as a special token is $a$ is a special token.
-\name?~a returns \true~if a is a special token, \false~otherwise.
-}
-\alseealso{\alexp{leaf}, \alexp{special}}
-#endif
+	+++: string($[c_0,\dots,c_n]$) returns the string $``c_n c_{n-1} \dots c_0''$ as a
+	+++: token representing a constant.
+	+++:
+	+++: See name, prefix.
+	+++:
+	+++: $[c_0,\dots,c_n]$ denote a list of characters.
 	string:		List CHAR -> %;
-#if ALDOC
-\alpage{string}
-\Usage{\name~l}
-\Signature{\altype{List} \altype{Character}}{\%}
-\Params{
-$[c_0,\dots,c_n]$ & \altype{List} \altype{Character} & A list of characters\\ }
-\Retval{\name($[c_0,\dots,c_n]$) returns the string $``c_n c_{n-1} \dots c_0''$
-as a token representing a constant.}
-\alseealso{\alexp{name}, \alexp{prefix}}
-#endif
+	+++: Creates a token representing the operator.
 	token:		OP -> %;
+	+++: Creates a special token from its code.
 	token:		MachineInteger -> %;
+	+++: Returns the token corresponding to the single character, or failed if there is
+	+++: none.
 	token:		CHAR -> Partial %;
-#if ALDOC
-\alpage{token}
-\Usage{\name~a}
-\Signatures{
-\name: & \altype{Character} $\to$ \altype{Partial} \%\\
-\name: & \altype{ExpressionTreeOperator} $\to$ \altype{Partial} \%\\
-\name: & \altype{MachineInteger} $\to$ \altype{Partial} \%\\
-}
-\Params{
-{\em a} & \altype{Character} & A single character token\\
-        & \altype{ExpressionTreeOperator} & An operator\\
-        & \altype{MachineInteger} & A code of a special token\\
-}
-\Retval{Returns the token corresponding to the single character $a$,
-\failed if there is none.}
-#endif
 } == add {
 	Rep == Union(uleaf: Leaf, uop: OP, utok: TOKEN);
 

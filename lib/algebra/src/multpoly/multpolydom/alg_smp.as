@@ -19,14 +19,14 @@ macro {
 	UP == SparseUnivariatePolynomial;
 }
 
-+++ `SparseMultivariatePolynomial(R,V)' provides a basic domain for 
-+++ multivariate polynomials with coefficients in `R' and variables 
-+++ in `V'. The representation is sparse and recursive by using the
-+++ `SparseUnivariatePolynomial' constructor.
-+++ Author: Marc Moreno Maza
-+++ Date Created: 02/1996
-+++ Date Last Update: 12/07/2001
+-- Author: Marc Moreno Maza
+-- Date Created: 02/1996
+-- Date Last Update: 12/07/2001
 
+-- Historical documentation: SparseMultivariatePolynomial: Marc Moreno Maza; 08/07/01;
+-- created.
++++: Multivariate polynomials over $R$ with variables in $V$, using a sparse
++++: recursive representation based on SparseUnivariatePolynomial.
 SparseMultivariatePolynomial(_
   R :Ring, _
   V : VariableType):  RecursiveMultivariatePolynomialCategory0(R,V) with {
@@ -211,7 +211,7 @@ SparseMultivariatePolynomial(_
       ---------------------------------------------------
 
        nonZeroCoefficients(p:%): Generator(R)  == generate {
-            local toSee : List(%) := [p];
+            local toSee : List(%) := [p]$List(%);
             local ip: %;
             local u: U;
             local v: V;
@@ -494,29 +494,3 @@ SparseMultivariatePolynomial(_
          }
       }
 }
-
-
-#if ALDOC
-\thistype{SparseMultivariatePolynomial}
-\History{Marc Moreno Maza}{08/07/01}{created}
-\Usage{import from \this~(R,V)}
-\Params{
-{\em R} & \altype{Ring} & The coefficient ring\\
-{\em V} & \altype{VariableType} & The variables\\
-}
-\Descr{\this~(R,V) provides a basic domain for 
-multivariate polynomials with coefficients in {\em R} and variables 
-in {\em V}. The representation is sparse and recursive by means of {\em SUP}.
-}
-\begin{exports}
-\category{\altype{RecursiveMultivariatePolynomialCategory0}(R,V)} \\
-\alexp{univariate}: & \% $\to$ SUP(\%)  
-         & Convert to univariate w.r.t. the greatest variable  \\
-\alexp{multivariate}: & (SUP(\%), V) $\to$ \%  
-         & Convert to multivariate with given variable  \\
-\end{exports}
-\begin{aswhere}
-SUP &==& \altype{SparseUnivariatePolynomial}\\
-\end{aswhere}
-#endif
-

@@ -38,7 +38,18 @@
 
 static FILE     *fin, *fout;
 static char     * msg;
-static int      msgLen;
+// Scratch values own their allocations; repeated formatting never truncates.
+struct BloopScratch {
+        MutString data = nullptr;
+        ~BloopScratch() { if (data) strFree(data); }
+};
+template <typename... Args>
+local void bloopFormat(MutString &destination, String fmt, Args... args)
+{
+        MutString replacement = strPrintf(fmt, args...);
+        if (destination) strFree(destination);
+        destination = replacement;
+}
 
 struct breakMsg {
         CoMsg   comsg;          /* Message associated with the error. */
@@ -173,7 +184,7 @@ bloopHandleCmds()
         MutString          cmd;
 
         if (bloopInterface) {
-                sprintf(msg, "%d", bloopMsgc);
+                bloopFormat(msg, "%d", bloopMsgc);
                 bloopSendString("nummsgs", msg);
         }
         for (;;) {
@@ -181,7 +192,7 @@ bloopHandleCmds()
                 /*
                  * Test for commands alphabetically.
                  */
-                sprintf(msg, "%s", "");
+                bloopFormat(msg, "%s", "");
                 if (strEqual("", cmd)) {
                         bloopSendMsg(ALDOR_M_BreakMsgHelpAvail);
                 }
@@ -259,7 +270,7 @@ bloopHandleCmds()
                 else {
                         bloopSendMsg(ALDOR_M_BreakHelp);
                         if (!bloopInterface) {
-                                sprintf(msg, comsgString(ALDOR_M_BreakNoCmd), cmd);
+                                bloopFormat(msg, comsgString(ALDOR_M_BreakNoCmd), cmd);
                                 bloopSendString("msg", msg);
                         }
                 }
@@ -269,11 +280,7 @@ bloopHandleCmds()
 
 local void msgExtend(String str) {
         char *oldMsg = msg;
-        msgLen       = strlen(oldMsg) + strlen(str) + 1;
-        msg          = (char *) stoAlloc(OB_Other, msgLen);
-
-        sprintf(msg, "%s%s", oldMsg, str);
-        stoFree(oldMsg);
+        bloopFormat(msg, "%s%s", oldMsg, str);
 }
 
 local void
@@ -281,8 +288,6 @@ bloopInit(int msgc, CoMsg *comsgv)
 {
         int      i, j, ix;
 
-        // msgLen is the allocated size, >=  strlen(msg) + 1
-        msgLen = 1;
         msg    = (char *) stoAlloc(OB_Other, 1);
         msg[0] = 0;
 
@@ -496,14 +501,14 @@ bloopGetCommand(void)
         else
                 prompt(fin, fout, "(ready \"\")\n");
 
-        IgnoreResult(fgets(cmd, sizeof(cmd), fin));
+        if (!fgets(cmd, sizeof(cmd), fin)) return strCopy("quit");
 
-        /* Trim white space from both ends. */
-        s = cmd + strlen(cmd) - 1;
-        while (s >= cmd && isspace(*s)) s--;
-        if (s >= cmd && isspace(*s)) *s = 0;
+        /* Trim without forming a pointer before an empty command buffer. */
+        s = cmd + strlen(cmd);
+        while (s > cmd && isspace((unsigned char)s[-1])) --s;
+        *s = 0;
         s = strCopy(cmd);
-        while (*s && isspace(*s)) s++;
+        while (*s && isspace((unsigned char)*s)) s++;
 
         return s;
 }
@@ -522,7 +527,7 @@ bloopComsg(void)
         fileName = file.unparseStatic();
         lmin     = (spos).line();
         cmin     = (spos).character();
-        sprintf(msg, "(getcomsg %d %d %c%s%c %d %d %c%s%c)\n",
+        bloopFormat(msg, "(getcomsg %d %d %c%s%c %d %d %c%s%c)\n",
 #if EDIT_1_0_n1_07
                 bloopCurrIx+1, (int)listLength<CoMsg>(notes),
                 SESCAPE, fileName, SESCAPE,
@@ -694,7 +699,7 @@ bloopPosWhere(void)
 #endif
         if (!bloopAbCurr) {
                 lmin = cmin = lmax = cmax = -1;
-                sprintf(msg, "(pos \"%d\" \"%d\" \"%d\" \"%d\")\n",
+                bloopFormat(msg, "(pos \"%d\" \"%d\" \"%d\" \"%d\")\n",
                         -1, -1, -1, -1);
         }
         else {
@@ -709,7 +714,7 @@ bloopPosWhere(void)
                 cmax = (pmax).character();
                 if (lmax < lmin) lmax = lmin;
                 if (cmax < cmin) cmax = cmin;
-                sprintf(msg, "(pos \"%d\" \"%d\" \"%d\" \"%d\")\n",
+                bloopFormat(msg, "(pos \"%d\" \"%d\" \"%d\" \"%d\")\n",
 #if EDIT_1_0_n1_07
                         (int) lmin, (int) cmin, (int) lmax, (int) cmax);
 #else
@@ -758,14 +763,14 @@ bloopWhere(void)
                 fileName = 0;
 
         if (fileName)
-                sprintf(msg, "(where \"%s\" %d %d %d %d)\n",
+                bloopFormat(msg, "(where \"%s\" %d %d %d %d)\n",
 #if EDIT_1_0_n1_07
                         fileName, (int) lmin, (int) cmin, (int) lmax, (int) cmax);
 #else
                         fileName, lmin, cmin, lmax, cmax);
 #endif
         else
-                sprintf(msg, "(where \"%s\" %d %d %d %d)\n",
+                bloopFormat(msg, "(where \"%s\" %d %d %d %d)\n",
                         "no name", -1, -1, -1, -1);
         if (bloopInterface) {
                 fprintf(fout, "%s", msg);
@@ -800,7 +805,7 @@ bloopShow(void)
 
         if (bloopInterface) {
                 if (bloopIsNice) {
-                        sprintf(msg, "%s", abPretty(bloopAbCurr));
+                        bloopFormat(msg, "%s", abPretty(bloopAbCurr));
                         bloopSendString("msg", msg);
                 }
                 else {
@@ -850,14 +855,15 @@ bloopMsg(void)
 local void
 bloopSeman(void)
 {
-        char    str[MAX_STR];
+        BloopScratch scratch;
+        MutString &str = scratch.data;
 
         if (!bloopAbCurr) {
                 bloopSendMsg(ALDOR_M_BreakMsgNoNode);
                 return;
         }
         if (abComment(bloopAbCurr)) {
-                sprintf(str, "Documentation: ++%s\n",
+                bloopFormat(str, "Documentation: ++%s\n",
                         abComment(bloopAbCurr).string());
                 if (bloopInterface)
                         msgExtend(str);
@@ -865,7 +871,7 @@ bloopSeman(void)
                         bloopSendString("msg", str);
         }
         if (abSyme(bloopAbCurr)) {
-                sprintf(str, "Symbol meaning: %s\n",
+                bloopFormat(str, "Symbol meaning: %s\n",
                         symePretty(abSyme(bloopAbCurr)));
                 if (bloopInterface)
                         msgExtend(str);
@@ -873,7 +879,7 @@ bloopSeman(void)
                         bloopSendString("msg", str);
         }
         if (abTForm(bloopAbCurr)) {
-                sprintf(str, "Type form: %s\n",
+                bloopFormat(str, "Type form: %s\n",
                         tfPretty(abTForm(bloopAbCurr)));
                 if (bloopInterface)
                         msgExtend(str);
@@ -881,7 +887,7 @@ bloopSeman(void)
                         bloopSendString("msg", str);
         }
         if (abImplicit(bloopAbCurr)) {
-                sprintf(str, "Implicit operator: %s\n",
+                bloopFormat(str, "Implicit operator: %s\n",
                         abPretty(abImplicit(bloopAbCurr)));
                 if (bloopInterface)
                         msgExtend(str);
@@ -889,7 +895,7 @@ bloopSeman(void)
                         bloopSendString("msg", str);
         }
         if (abTContext(bloopAbCurr)) {
-                sprintf(msg, "Embedding map: %ld\n",
+                bloopFormat(str, "Embedding map: %ld\n",
                         abTContext(bloopAbCurr));
                 if (bloopInterface)
                         msgExtend(str);
@@ -927,7 +933,7 @@ bloopUse(void)
                 break;
         }
         if (s) {
-                sprintf(msg, comsgString(ALDOR_M_BreakMsgUsedContext), s);
+                bloopFormat(msg, comsgString(ALDOR_M_BreakMsgUsedContext), s);
                 bloopSendString("msg", msg);
         }
 }
@@ -951,12 +957,13 @@ bloopMeans(void)
 
                 ml = stabGetMeanings(bloopStab, NULL, bloopAbCurr->abId.sym);
                 for (i = 1; ml; ml = cdr(ml), i++) {
-                        char    str[MAX_MSG];
+                        BloopScratch scratch;
+        MutString &str = scratch.data;
                         if (i == 1)
-                                sprintf(msg, "%d: %s\n", i,
+                                bloopFormat(msg, "%d: %s\n", i,
                                         symePretty(car(ml)));
                         else {
-                                sprintf(str, "%d: %s\n", i,
+                                bloopFormat(str, "%d: %s\n", i,
                                         symePretty(car(ml)));
                                 msgExtend(str);
                         }
@@ -977,15 +984,16 @@ bloopMeans(void)
                         bloopSendMsg(ALDOR_M_BreakMsgNoTypeInfo);
                         break;
                 case AB_State_Error: {
-                        char            str[MAX_MSG];
+                        BloopScratch scratch;
+        MutString &str = scratch.data;
                         if (bloopInterface) {
-                                sprintf(msg, comsgString(ALDOR_M_BreakMsgNTypes), NULL);
-                                sprintf(str, "\n");
+                                bloopFormat(msg, comsgString(ALDOR_M_BreakMsgNTypes), 0);
+                                bloopFormat(str, "\n");
                                 msgExtend(str);
                                 bloopSendString("msg", msg);
                         }
                         else
-                                fprintf(fout, comsgString(ALDOR_M_BreakMsgNTypes), NULL);
+                                fprintf(fout, comsgString(ALDOR_M_BreakMsgNTypes), 0);
 
                         break;
                 }
@@ -993,27 +1001,28 @@ bloopMeans(void)
                         TPoss           tp;
                         TPossIterator   ti;
                         int             i, n;
-                        char            str[MAX_MSG];
+                        BloopScratch scratch;
+        MutString &str = scratch.data;
 
                         tp = abTPoss(bloopAbCurr);
                         n  = tpossCount(tp);
 
                         if (bloopInterface) {
-                                sprintf(msg, comsgString(ALDOR_M_BreakMsgNTypes), n);
-                                sprintf(str, "\n");
+                                bloopFormat(msg, comsgString(ALDOR_M_BreakMsgNTypes), n);
+                                bloopFormat(str, "\n");
                                 msgExtend(str);
                         }
                         else
                                 fprintf(fout, comsgString(ALDOR_M_BreakMsgNTypes), n);
                         for (tpossITER(ti,tp),i=1; tpossMORE(ti); tpossSTEP(ti),i++) {
                                 if (bloopInterface) {
-                                        sprintf(str, "%d: ", i);
+                                        bloopFormat(str, "%d: ", i);
                                         msgExtend(str);
                                         if (bloopIsNice)
-                                                sprintf(str, "%s\n",
+                                                bloopFormat(str, "%s\n",
                                                         tfPretty(tpossELT(ti)));
                                         else
-                                                sprintf(str, "%s\n",
+                                                bloopFormat(str, "%s\n",
                                                         tfPretty(tpossELT(ti)));
                                         msgExtend(str);
                                 }
@@ -1030,7 +1039,7 @@ bloopMeans(void)
                   }
                 case AB_State_HasUnique:
                         if (bloopInterface) {
-                                sprintf(msg, "%s", comsgString(ALDOR_M_BreakMsg1Type));
+                                bloopFormat(msg, "%s", comsgString(ALDOR_M_BreakMsg1Type));
                                 if (bloopIsNice)
                                         msgExtend(tfPretty(abTUnique(bloopAbCurr)));
                                 else
@@ -1190,7 +1199,8 @@ bloopNext(void)
 local void
 bloopStabPretty(void)
 {
-        char            str[MAX_STR];
+        BloopScratch scratch;
+        MutString &str = scratch.data;
         int             ts, minlev = 0;
         int             c, count = 0;
         StabLevel       slev;
@@ -1201,7 +1211,7 @@ bloopStabPretty(void)
                         break;
                 fprintf(fout, "\n");
                 count += 1;
-                sprintf(str, "Symbol Table Level %ld , %s, (serial %ld), ",
+                bloopFormat(str, "Symbol Table Level %ld , %s, (serial %ld), ",
                         slev->lexicalLevel,
                         slev->tformsUsed.table ? "LARGE" :
                         "SMALL", slev->serialNo);
@@ -1218,7 +1228,7 @@ bloopStabPretty(void)
 
                                 for (c = 0; symes && c < MAX_STR;
                                      symes = cdr(symes)) {
-                                        sprintf(str, "%s", symePretty(car(symes)));
+                                        bloopFormat(str, "%s", symePretty(car(symes)));
                                         c += strlen(str);
                                         fprintf(fout, "%s", str);
                                         if (cdr(symes))
@@ -1236,7 +1246,7 @@ bloopStabPretty(void)
 
                         fprintf(fout, "Type forms registered but not used: \n");
                         for (c = 0, tfl = slev->tformsUnused; tfl && c < MAX_STR; tfl = cdr(tfl)) {
-                                sprintf(str, "%s\n",
+                                bloopFormat(str, "%s\n",
                                         tfPretty(car(tfl)));
                                 c += strlen(str);
                                 fprintf(fout, "%s", str);
@@ -1245,12 +1255,12 @@ bloopStabPretty(void)
                         count += c + 1;
                 }
 
-                sprintf(str, "All type forms used: \n");
+                bloopFormat(str, "All type forms used: \n");
                 fprintf(fout, "%s", str);
                 count += strlen(str);
 
                 if (!slev->tformsUsed.list) {
-                        sprintf(str, "NONE");
+                        bloopFormat(str, "NONE");
                         fprintf(fout, "%s", str);
                         count += strlen(str);
                 }
@@ -1272,7 +1282,7 @@ bloopStabPretty(void)
                         fprintf(fout, "Labels in this scope: ");
                         c = 0;
                         while (asl && c < MAX_STR) {
-                                sprintf(str, "%s", abPretty(car(asl)));
+                                bloopFormat(str, "%s", abPretty(car(asl)));
                                 c += strlen(str);
                                 fprintf(fout, "%s", str);
                                 asl = cdr(asl);
@@ -1284,12 +1294,12 @@ bloopStabPretty(void)
 
                 if (slev->boundSymes) {
                         List<Syme> sl =  slev->boundSymes;
-                        sprintf(str, "Bound symbol meanings: \n");
+                        bloopFormat(str, "Bound symbol meanings: \n");
                         fprintf(fout, "%s", str);
                         count += strlen(str);
                         c = 0;
                         while (sl && c < MAX_STR) {
-                                sprintf(str, "%s", symePretty(car(sl)));
+                                bloopFormat(str, "%s", symePretty(car(sl)));
                                 c += strlen(str);
                                 fprintf(fout, "%s", str);
                                 sl = cdr(sl);

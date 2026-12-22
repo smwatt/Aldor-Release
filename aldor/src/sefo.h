@@ -44,6 +44,8 @@ extern int              tformListPrintDb        (TFormList);
  * sstEqual
  */
 extern bool             sefoEqual               (Sefo,  Sefo);
+extern bool             sefoEqualCondition      (Sefo,  Sefo);
+extern bool             sefoHasOperationParameters(Sefo);
 extern bool             symeEqual               (Syme,  Syme);
 extern bool             tformEqual              (TForm, TForm);
 extern bool             sefoListEqual           (SefoList,  SefoList);
@@ -89,6 +91,7 @@ extern void             tformListFreeVars       (TFormList);
  * symeListSubst
  */
 extern SymeList         symeListSubstSelf       (Stab, TForm, SymeList);
+extern AbSub            absFrSymes              (Stab, SymeList, Sefo);
 extern SymeList         symeListSubstCat        (Stab, SymeList, TForm,
                                                  SymeList);
 extern SymeList         symeListSubstSigma      (AbSub, SymeList);

@@ -1,0 +1,12 @@
+;; Execute actual generated Scheme with the production runtime, in both modes.
+(use-modules (system base compile))
+(define arguments (cdr (command-line)))
+(load (list-ref arguments 0))
+(define source (list-ref arguments 1))
+(if (string=? (list-ref arguments 2) "compiled")
+    (load-compiled (compile-file source #:env (current-module) #:output-file (string-append source ".go")))
+    (load source))
+(if (not (null? (call-with-values (lambda () (|CCall| |G-smoke|)) list)))
+    (error "initializer must return zero values"))
+(if (not (= |G-answer| 42)) (error "incorrect generated result" |G-answer|))
+(display "S5 PASS\n")

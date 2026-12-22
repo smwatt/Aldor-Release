@@ -1,0 +1,30 @@
+; A closure selects its environment before evaluating its program expression.
+(Unit (DFmt
+(DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam) (GDecl Env "selectedEnvironment" -1 4 0 Foam))
+(DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "capture" -1 4) (Decl Prog "changeEnvironment" -1 4) (Decl Prog "changeArgument" -1 4))
+(DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+(DDecl LocalEnv (Decl SInt "captured" -1 4)))
+(DDef
+(Def (Const 0) (Prog 0 6 NOp 4 8192 0 0 0 (DDecl Params)
+ (DDecl Locals (Decl Env "left" -1 4) (Decl Env "right" -1 4) (Decl Clos "closure" -1 4)) (DFluid) (DEnv 4)
+ (Seq (Set (Loc 0) (PushEnv 5 (Env 0))) (Set (EElt 5 (Loc 0) 0 0) (SInt 19))
+ (Set (Loc 1) (PushEnv 5 (Env 0))) (Set (EElt 5 (Loc 1) 0 0) (SInt 42))
+ ; Program evaluation changes the source environment; select the old value first.
+ (Set (Glo 2) (Loc 0))
+ (Set (Loc 2) (Clos (Glo 2) (OCall Prog (Const 2) (Env 0) (Loc 1))))
+ (If (BCall SIntEQ (CCall SInt (Loc 2)) (SInt 19)) 0) (BCall Halt (SInt 561)) (Label 0)
+ (If (BCall SIntEQ (EElt 5 (Glo 2) 0 0) (SInt 42)) 1) (BCall Halt (SInt 562)) (Label 1)
+ ; Argument staging inside the program expression must not precede environment capture.
+ (Set (Glo 2) (Loc 0))
+ (Set (Loc 2) (Clos (Glo 2) (OCall Prog (Const 2) (Env 0) (OCall Env (Const 3) (Env 0) (Loc 1)))))
+ (If (BCall SIntEQ (CCall SInt (Loc 2)) (SInt 19)) 2) (BCall Halt (SInt 563)) (Label 2)
+ (If (BCall SIntEQ (EElt 5 (Glo 2) 0 0) (SInt 42)) 3) (BCall Halt (SInt 564)) (Label 3)
+ ; A computed Env operand has the same logical value contract as a reference.
+ (Set (Loc 2) (Clos (OCall Env (Const 3) (Env 0) (Loc 0)) (Const 1)))
+ (If (BCall SIntEQ (CCall SInt (Loc 2)) (SInt 19)) 4) (BCall Halt (SInt 565)) (Label 4)
+ (If (BCall SIntEQ (EElt 5 (Glo 2) 0 0) (SInt 19)) 5) (BCall Halt (SInt 566)) (Label 5)
+ (Set (Glo 1) (SInt 42)) (Return (Values)))))
+(Def (Const 1) (Prog 0 0 SInt 4 0 0 0 0 (DDecl Params) (DDecl Locals) (DFluid) (DEnv 4 5) (Seq (Return (Lex 1 0)))))
+(Def (Const 2) (Prog 0 0 Prog 4 0 0 0 0 (DDecl Params (Decl Env "replacement" -1 4)) (DDecl Locals) (DFluid) (DEnv 4) (Seq (Set (Glo 2) (Par 0)) (Return (Const 1)))))
+(Def (Const 3) (Prog 0 0 Env 4 0 0 0 0 (DDecl Params (Decl Env "replacement" -1 4)) (DDecl Locals) (DFluid) (DEnv 4) (Seq (Set (Glo 2) (Par 0)) (Return (Par 0)))))
+(Def (Glo 0) (Clos (Env 0) (Const 0))) (Def (Glo 1) (SInt 0)) (Def (Glo 2) (Cast Env (Nil)))))

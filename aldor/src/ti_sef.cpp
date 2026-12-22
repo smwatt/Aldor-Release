@@ -243,6 +243,14 @@ tisef(Stab stab, Sefo sefo)
         abTUnique(sefo) = tfUnknown;
 
         switch (abTag(sefo)) {
+        case AB_Splice:
+                tisef(stab, abArgv(sefo)[0]);
+                abTUnique(sefo) = abTUnique(abArgv(sefo)[0]);
+                break;
+        case AB_Paren:
+                tisef(stab, sefo->abParen.expr);
+                abTUnique(sefo) = abTUnique(sefo->abParen.expr);
+                break;
         case AB_Id:             tisefId         (stab, sefo); break;
         case AB_IdSy:           tisefIdSy       (stab, sefo); break;
         case AB_Blank:          tisefBlank      (stab, sefo); break;
@@ -616,7 +624,7 @@ local void
 tisefComma(Stab stab, Sefo sefo)
 {
         tisef0Generic(stab, sefo);
-        abTUnique(sefo) = tfMultiFrTUnique(sefo);
+        abTUnique(sefo) = tfSpliceMulti(sefo, tfMultiFrTUnique(sefo));
 }
 
 /****************************************************************************

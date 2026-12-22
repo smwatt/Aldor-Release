@@ -493,10 +493,34 @@ cpDefIsCopy(Foam foam)
 local bool
 cpIsImmediate(Foam foam)
 {
-        bool    result = false;
+        bool    result         = false;
+        bool    protectedValue = false;
 
-        while (foamTag(foam) == FOAM_Cast)
-                foam = foam->foamCast.expr;
+        /* A protected literal is still immutable. Keep the wrapper in the
+         * copied expression, but recognize the literal before peephole cleanup
+         * so a final propagation pass can resolve constant control flow.
+         * References and computations below NonAssoc remain non-immediate. */
+        while (foamTag(foam) == FOAM_Cast || foamTag(foam) == FOAM_NonAssoc) {
+                protectedValue |= foamTag(foam) == FOAM_NonAssoc;
+                foam = foamTag(foam) == FOAM_Cast
+                     ? foam->foamCast.expr : foam->foamNonAssoc.expr;
+        }
+        if (protectedValue && !foamIsScalarLiteralTag(foamTag(foam)) &&
+            foamTag(foam) != FOAM_BInt && foamTag(foam) != FOAM_Nil)
+                return false;
+
+        // B41.3: expose immutable fixed-width literals to the opt-in folder.
+        // Word literals produced by typed folding are equally immutable.
+        // Copying the literal proves no Word width, numerical conversion,
+        // Box/reference or allocation equivalence.
+        if ((optIsNewConstantFolderWanted() || optIsNewPeepholeWanted()) &&
+            (foamIsFixedBitType(foamTag(foam)) || foamTag(foam) == FOAM_Word))
+                return true;
+
+        /* Immediates may be duplicated at each use. This also applies to
+         * scalar operations nested in otherwise immediate RawRepSize or
+         * RRFmt expressions; their evaluation is conservatively observable. */
+        if (foamHasNewBuiltins(foam)) return false;
 
         if (foamTag(foam) == FOAM_BInt) {
                 result = bintIsZero(foam->foamBInt.BIntData) ||
@@ -518,7 +542,7 @@ cpIsImmediate(Foam foam)
                  * at runtime, they are constant and relatively
                  * cheap to compute.
                  */
-                FoamBValTag     tag = (FoamBValTag) foam->foamBCall.op;
+                AInt           tag = foam->foamBCall.op;
 
                 switch (tag) {
                    case FOAM_BVal_RawRepSize:   result = true;break;

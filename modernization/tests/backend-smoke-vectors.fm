@@ -1,0 +1,17 @@
+(Unit
+ (DFmt
+  (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam))
+  (DDecl Consts (Decl Prog "smoke" -1 4))
+  (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv) )
+ (DDef
+  (Def (Const 0)
+   (Prog 0 1 NOp 0 8192 0 0 0 (DDecl Params) (DDecl Locals (Decl Arr "vector" -1 5))
+    (DFluid) (DEnv 4)
+    (Seq (Set (Loc 0) (ANew SInt (SInt 3)))
+       (Set (AElt SInt (SInt 0) (Loc 0)) (SInt 19))
+       (Set (AElt SInt (SInt 2) (Loc 0)) (SInt 23))
+       (Set (Glo 1) (BCall SIntPlus (AElt SInt (SInt 0) (Loc 0)) (AElt SInt (SInt 2) (Loc 0))))
+     (If (BCall SIntEQ (Glo 1) (SInt 42)) 0)
+     (BCall Halt (SInt 104)) (Label 0) (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))
+  (Def (Glo 1) (SInt 0))))

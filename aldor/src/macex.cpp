@@ -488,7 +488,9 @@ macId(AbSyn ab)
                 }
                 else {
                         mac = abCopy(mac);
-                        abNormal(mac, false);
+                        // Normalization can replace the root (e.g. TypeOf's
+                        // transient syntax node). The old root may be freed.
+                        mac = abNormal(mac, false);
                         if (comsgOkMacText())
                                 abMarkAsMacroExpanded(mac);
                         else
@@ -521,7 +523,7 @@ local AbSyn
 macApply(AbSyn ab)
 {
         int     i, n;
-        AbSyn   ab0 = ab, maclam, params, args;
+        AbSyn   ab0 = ab, maclam, params, args, groupedOp;
 
         /* Normal macro expansion. */
 
@@ -531,7 +533,8 @@ macApply(AbSyn ab)
 
         /* Return if not application of parameterized macro. */
 
-        maclam = ab->abApply.op;
+        groupedOp=ab->abApply.op;
+        maclam = abSkipParens(groupedOp);
         if (!maclam || ! abHasTag(maclam, AB_MLambda))
                 return ab;
 
@@ -577,6 +580,15 @@ macApply(AbSyn ab)
 
                 for (i = 0; i < n; i++) popMacDef();
 
+                // Macro substitution must not discard an explicit boundary
+                // merely because the grouped callee expands to syntax.
+                if (groupedOp != maclam) {
+                        AbSyn last = groupedOp;
+                        while (last->abParen.expr != maclam)
+                                last = last->abParen.expr;
+                        last->abParen.expr = ab;
+                        ab = groupedOp;
+                }
                 abFreeNode(ab0);
                 abFreeNode(maclam);
                 abFree    (params);

@@ -14,6 +14,7 @@
 // Copyright (C) 1990-2026 Stephen M. Watt.
 
 #include "axlphase.h"
+#include "foamop.h"
 
 bool    scoDebug                = false;
 bool    scoStabDebug            = false;
@@ -183,6 +184,7 @@ static DefnPos          scoCondList;
 static int              scoDefCounter;
 static int              scoExtendCounter;
 static int              scoExtendFrontier;
+static Stab             scoOuterUsesBoundary;
 
 /******************************************************************************
  *
@@ -513,8 +515,9 @@ scoSetUndoState(void)
 }
 
 void
-scopeBind(Stab stab, AbSyn absyn)
+scopeBind(Stab stab, AbSyn absyn, bool propagateOuterUses)
 {
+        Fluid savedBoundary(scoOuterUsesBoundary, propagateOuterUses ? stabFile() : stab);
         scoStab         = stab;
         scoIsInType     = false;
         scoIsInAdd      = false;
@@ -953,7 +956,7 @@ local void
 scobindLambda(AbSyn absyn)
 {
         TForm   tf;
-        AbSyn   ret = absyn->abLambda.rtype;
+        AbSyn   ret = abSkipParens(absyn->abLambda.rtype);
         bool    save = scoIsInAdd;
 
         scobindParam(absyn->abLambda.param);
@@ -1033,7 +1036,7 @@ scobindWith(AbSyn absyn)
         TForm   tfbase, tf;
         Syme    syme;
 
-        if (abIsNotNothing(base)) {
+        if (abIsNotNothing(base) && !abIsTheId(base, ssymDataType)) {
                 tfbase = tfSyntaxFrAbSyn(scoStab, base);
                 stabCategoricallyImportTForm(scoStab, tfbase);
         }
@@ -1161,6 +1164,8 @@ scobindMatchWiths(AbSyn abType, AbSyn abLamb, DeclContext context)
 local bool
 scobindMatchParams(AbSyn aparam, AbSyn lparam)
 {
+        aparam = abSkipParens(aparam);
+        lparam = abSkipParens(lparam);
         AbSyn   *parv   = abArgvAs(AB_Comma, lparam);
         Length  parc    = abArgcAs(AB_Comma, lparam);
         AbSyn   *argv   = abArgvAs(AB_Comma, aparam);
@@ -1187,6 +1192,8 @@ scobindMatchParams(AbSyn aparam, AbSyn lparam)
 local bool
 scobindMatchParam(AbSyn arg, AbSyn par)
 {
+        arg = abSkipParens(arg);
+        par = abSkipParens(par);
         AbSynTag aTag = abTag(arg);
         AbSynTag pTag = abTag(par);
 #if EDIT_1_0_n2_07
@@ -1250,6 +1257,8 @@ scobindMatchParam(AbSyn arg, AbSyn par)
 local bool
 scobindMatchParam(AbSyn arg, AbSyn par)
 {
+        arg = abSkipParens(arg);
+        par = abSkipParens(par);
         AbSyn tmp;
 
         assert(abTag(arg) == AB_Define || abTag(arg) == AB_Declare || abTag(arg) == AB_Id);
@@ -1471,7 +1480,7 @@ scobindApplySelf(AbSyn ab)
         tf = stabMakeUsedTForm(scoStab, ab);
 
         /* We don't want this self visible. */
-        tf0 = abIsApplyOf(ab, ssymJoin) ? tf : tfType;
+        tf0 = abIsTheId(abSkipParens(abApplyOp(ab)),ssymJoin) ? tf : tfType;
         syme = symeNewLexVar(ssymSelf, tf0, car(scoStab));
         self = listCons<Syme>(syme, listNil<Syme>);
         tfSetSelf(tf, self);
@@ -1484,7 +1493,7 @@ scobindApplyNeedsSelf(AbSyn ab)
         Symbol  sym;
 
         assert(abIsApply(ab));
-        op = abApplyOp(ab);
+        op = abSkipParens(abApplyOp(ab));
         sym = abIsId(op) ? abIdSym(op) : NULL;
 
         return  sym == ssymJoin                 ||
@@ -1509,6 +1518,7 @@ scobindApplyNeedsScope(AbSyn ab)
 local bool
 scobindApplyArgNeedsScope(AbSyn ab)
 {
+        ab=abSkipParens(ab);
         AbSyn   *argv   = abArgvAs(AB_Comma, ab);
         Length  i, argc = abArgcAs(AB_Comma, ab);
 
@@ -1538,7 +1548,7 @@ scobindApplyScope(AbSyn absyn)
         Length  i, argc = abArgc(absyn);
 
         for (i = 0; i < argc; i += 1) {
-                AbSyn   arg = argv[i];
+                AbSyn   arg = abSkipParens(argv[i]);
                 if (abIsAnyMap(absyn) && i == 1)
                         scobindApplyParam(arg);
                 else if (abHasTag(arg, AB_Comma))
@@ -1563,11 +1573,12 @@ scobindApplyScope(AbSyn absyn)
 local void
 scobindApplyParam(AbSyn params)
 {
+        params=abSkipParens(params);
         AbSyn   *argv   = abArgvAs(AB_Comma, params);
         Length  i, argc = abArgcAs(AB_Comma, params);
 
         for (i = 0; i < argc; i += 1) {
-                AbSyn   arg = argv[i];
+                AbSyn   arg = abSkipParens(argv[i]);
                 if (abHasTag(arg, AB_Declare) || abHasTag(arg, AB_Define))
                         scobindParam(arg);
                 else
@@ -1578,6 +1589,7 @@ scobindApplyParam(AbSyn params)
 local void
 scobindApplyComma(AbSyn ab)
 {
+        ab=abSkipParens(ab);
         AbSyn   *argv   = abArgvAs(AB_Comma, ab);
         Length  i, argc = abArgcAs(AB_Comma, ab);
 
@@ -1714,7 +1726,17 @@ scobindBuiltinId(AbSyn id, AbSyn type)
 
         bv = foamBValIdTag(sym);
 
-        if (bv == FOAM_BVAL_LIMIT
+        /* Recognition is independent of backend eligibility. The selected
+         * executable backend validates support before emitting code. */
+        if (bv == FOAM_BVAL_LIMIT) {
+                FoamOp selector{};
+                if (foamBuiltinForTarget(sym.string(), selector)) bv=selector;
+        }
+
+        if (bv!=FOAM_BVAL_LIMIT && abIsAnyMap(type))
+                bv=foamBuiltinArity(FoamOp(bv),abArgcAs(AB_Comma,abMapArg(type)));
+
+        if (bv == FOAM_BVAL_LIMIT && !foamModernStructuralBuiltin(sym.string())
             && sym != ssymArrNew
             && sym != ssymArrElt
             && sym != ssymArrSet
@@ -1913,6 +1935,7 @@ local AbSyn
 scobindGuessType(AbSyn val)
 {
         AbSyn   type, id, arg, ret;
+        val=abSkipParens(val);
 
         switch (abTag(val)) {
         case AB_PretendTo:
@@ -2174,8 +2197,7 @@ scobindExtend(AbSyn absyn)
                 else {
                         scobindExtendDeclare(argv[i], NULL);
                         if (abExtendFrontier(argv[i]) < 0)
-                                abSetExtendFrontier(argv[i],
-                                                    scoExtendFrontier);
+                                abSetExtendFrontier(argv[i], scoExtendFrontier);
                 }
         }
 }
@@ -3132,7 +3154,7 @@ idInfoNew(Stab stab, AbSyn id)
         idInfo->serialNo        = car(stab)->serialNo;
         idInfo->intStepNo       = intStepNo;
         idInfo->sym             = sym;
-        idInfo->declInfoList    = listNil<DeclInfo>; /* NULL; */
+        idInfo->declInfoList = listNil<DeclInfo>; /* NULL; */
         idInfo->defaultType     = NULL;
         idInfo->exampleId       = id;
         idInfo->usePreDef       = listNil<AbSyn>;
@@ -3511,7 +3533,7 @@ scobindDefMeaning(Stab stab, SymeTag kind, Symbol sym, TForm tf, AInt data)
                 syme = stabDefExport(stab, sym, tf, Doc::fromPacked(data));
                 break;
         case SYME_Builtin:
-                syme = stabDefBuiltin(stab, sym, tf, (FoamBValTag) data);
+                syme = stabDefBuiltin(stab, sym, tf, data);
                 break;
         case SYME_Foreign:
                 syme = stabDefForeign(stab, sym, tf, (ForeignOrigin) data);
@@ -3579,12 +3601,12 @@ scobindReconcileId(Stab stab, AbSynTag context, Symbol sym, IdInfo idInfo)
                  * bound in that level, if appropriate.
                  */
                 abuse = idInfo->uses[SCO_Id_InType];
-                if (abuse && stab != stabFile()) {
+                if (abuse && stab != scoOuterUsesBoundary) {
                         idInfo = getIdInfoInAnyScope(cdr(stab), abuse);
                         idInfo->uses[SCO_Id_InType] = abuse;
                 }
                 abuse = idInfo->uses[SCO_Id_Used];
-                if (abuse && stab != stabFile()) {
+                if (abuse && stab != scoOuterUsesBoundary) {
                         idInfo = getIdInfoInAnyScope(cdr(stab), abuse);
                         idInfo->uses[SCO_Id_Used] = abuse;
                 }
@@ -4147,7 +4169,8 @@ scoUndoExtendExtendees(StabLevel stabLev)
                  * aborted extension.  Detach it before retiring the new layer.
                  */
                 if (isNewSyme(extension)) {
-                        for (old = symeExtendee(extension); old; old = cdr(old)) {
+                        for (old = symeExtendee(extension); old;
+                             old = cdr(old)) {
                                 Syme extendee = car(old);
                                 if (!isNewSyme(extendee) &&
                                     symeExtension(extendee) == extension)

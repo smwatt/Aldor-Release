@@ -17,6 +17,7 @@
 # include "of_jflow.h"
 # include "opttools.h"
 # include "loops.h"
+# include "foamscalarsem.h"
 
 bool      jflowCatDebug   = false;
 bool      jflowDfDebug    = false;
@@ -742,7 +743,8 @@ local void jflowSetKillAllBut(JFInfo, Bitv, int, int);
 local void
 jflowFillDFGenKill(FlowGraph flog, BBlock bb)
 {
-        int             n, i, vval;
+        int             n, i;
+        AInt            vval;
         JFInfo          jfinfo;
         BitvClass       class_ = bbBitvClass(bb);
 
@@ -774,21 +776,21 @@ jflowFillDFGenKill(FlowGraph flog, BBlock bb)
                 if (!jvIsControl(jfinfo, n) || vi == jfinfo->same)
                         continue;
 
-                /* Determine the value. */
-                switch (foamTag(vi)) {
-                case FOAM_SInt:
-                        vval = vi->foamSInt.SIntData;
-                        break;
-                case FOAM_Bool:
-                        vval = vi->foamBool.BoolData;
-                        break;
-                default:
+                // The bounded dataflow index is not a host-width cast. Bool
+                // admits only canonical logical literals; Bits retain their
+                // exact unsigned value and must fit the existing successor set.
+                bool logical;
+                unsigned index;
+                if (aldor::scalar::conditionValue(vi, logical))
+                        vval = logical ? 1 : 0;
+                else if (aldor::scalar::selectIndex(vi, jvMaxVal(jfinfo,n) + 1,
+                                                    index, optScalarTarget()))
+                        vval = index;
+                else
                         vval = -1;
-                        break;
-                }
 
                 /* If we found the value, generate it and kill all else. */
-                if (vval != -1) {
+                if (vval >= 0 && vval <= jvMaxVal(jfinfo,n)) {
                         bitvSet(class_, dfFwdGen(bb), jvOrgIx(jfinfo,n) + vval);
                         /* Set kill bits for other values. */
                         for (i = 0; i < bbExitC(bb); i++)
@@ -856,7 +858,7 @@ jflowHowIsBitvDominating(JFInfo jfinfo, Bitv bv, BBlock dd)
 
         n   = bitvUnique1IndexInRange(jfinfo->bitvClass, bv, ix0, ixN);
 
-        if (n == -1) return -1;
+        if (n == -1 || n-ix0 >= bbExitC(dd)) return -1;
         return n - ix0;
 }
 
@@ -1486,11 +1488,10 @@ jflowPropagateInductionVars(FlowGraph flog)
 local bool
 jflowIsNegatedLocal(Foam val)
 {
-        FoamBValTag     tag;
-
         if (foamTag(val) != FOAM_BCall) return false;
-        tag = (FoamBValTag)(val->foamBCall.op);
-        return (tag == FOAM_BVal_BoolNot);
+        // BCall carries the complete unified selector space, not only the
+        // legacy enum. Compare its integer selector without narrowing it.
+        return val->foamBCall.op == FOAM_BVal_BoolNot;
 }
 
 

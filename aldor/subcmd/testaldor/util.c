@@ -10,6 +10,7 @@
 
 #include <stdio.h>
 #include <ctype.h>
+#include <string.h>
 
 MutString		strAlloc		_OF((Length));
 
@@ -29,6 +30,30 @@ MutString		strAlloc		_OF((Length));
 #if defined(OS_WINDOWS)
 #include "tx_windows.c0"
 #endif
+
+Int
+osFileSame(MutString a, MutString b)
+{
+        if (strcmp(a, b) == 0) return 1;
+#if defined(OS_WINDOWS)
+        HANDLE ha = CreateFileA(a, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+        HANDLE hb = CreateFileA(b, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+        BY_HANDLE_FILE_INFORMATION ia, ib;
+        int same = ha != INVALID_HANDLE_VALUE && hb != INVALID_HANDLE_VALUE &&
+                GetFileInformationByHandle(ha, &ia) && GetFileInformationByHandle(hb, &ib) &&
+                ia.dwVolumeSerialNumber == ib.dwVolumeSerialNumber &&
+                ia.nFileIndexHigh == ib.nFileIndexHigh && ia.nFileIndexLow == ib.nFileIndexLow;
+        if (ha != INVALID_HANDLE_VALUE) CloseHandle(ha);
+        if (hb != INVALID_HANDLE_VALUE) CloseHandle(hb);
+        return same;
+#else
+        struct stat sa, sb;
+        return stat(a, &sa) == 0 && stat(b, &sb) == 0 &&
+                sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
+#endif
+}
 
 
 #if !defined(OS_Has_Run)
@@ -180,18 +205,19 @@ osFileCopy(MutString src, MutString dest)
 	FILE *	fout;
 	Int	c;
 
-	fin = fopen(src, "r");
+	fin = fopen(src, "rb");
 	if (!fin) return -1;
 
-	fout = fopen(dest, "w");
+	fout = fopen(dest, "wb");
 	if (!fout) { fclose(fin); return -1; }
 
 	while ((c = fgetc(fin)) != EOF)
-		fputc(c, fout);
+		if (fputc(c, fout) == EOF) break;
 
-	fclose(fout);
-	fclose(fin);
-	return 0;
+        int failed = ferror(fin) || ferror(fout);
+        if (fclose(fout) != 0) failed = 1;
+        if (fclose(fin) != 0) failed = 1;
+        return failed ? -1 : 0;
 }
 
 #endif	/* ! OS_Has_FileCopy */
@@ -222,10 +248,10 @@ osFileEqual(MutString src, MutString dest)
 		if (c2 == OS_PATH_SEP[0]) c2 = '/';
 	}
 
-	fclose(f1);
-	fclose(f2);
-
-	return c1 == c2;
+        int equal = c1 == c2 && !ferror(f1) && !ferror(f2);
+        if (fclose(f1) != 0) equal = 0;
+        if (fclose(f2) != 0) equal = 0;
+        return equal;
 }
 
 #endif	/* ! OS_Has_FileEqual */
@@ -361,9 +387,7 @@ vstrPrintfCC(MutString fmt, va_list argp)
 {
 	int	    cc;
 
-    FILE *fout = fopen("/dev/null",  "w");
-    cc = vfprintf(fout, fmt, argp);
-    fclose(fout);
+    cc = vsnprintf(NULL, 0, fmt, argp);
 
     return cc;
 }
@@ -376,13 +400,22 @@ strPrintf(MutString fmt, ...)
 	va_list	argp;
 
     va_start(argp, fmt);
-    cc = vstrPrintfCC(fmt, argp) + 1;
+    Int measured = vstrPrintfCC(fmt, argp);
     va_end(argp);
+    if (measured < 0) {
+        fputs("Cannot measure test-driver message\n", stderr);
+        exitFailure();
+    }
+    cc = (Length)measured + 1;
 
 	s = strAlloc(cc);
 	va_start(argp, fmt);
-	vsprintf(s, fmt, argp);
+	Int written = vsnprintf(s, cc, fmt, argp);
 	va_end(argp);
+    if (written != measured) {
+        fputs("Test-driver message length changed\n", stderr);
+        exitFailure();
+    }
 
 	return s;
 }

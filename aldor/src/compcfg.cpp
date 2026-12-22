@@ -44,6 +44,7 @@ static char *compCfgDefaultRoot = "/usr/local/lib/aldor";
 String     compCfgFileName;
 String     compCfgSysName = CONFIGSYS;
 List<ConfigItem>  compCfgItems;
+static List<ConfigItem> compCfgTargetItems;
 
 void
 compCfgSetConfigFile(String file)
@@ -77,7 +78,25 @@ compCfgInit(String root)
                 comsgFatal(NULL, ALDOR_F_NoConfig);
 
         /* Read the information */
-        compCfgItems = compCfgLoad(file, compCfgSysName);
+        auto selected = compCfgLoad(file, compCfgSysName);
+        // Keep separate list links: adding target facts must not change ABI,
+        // compiler or linker options selected by -Nsys.
+        compCfgTargetItems = listCopy<ConfigItem>(selected);
+        auto defaults = cfgRead(file, "default");
+        compCfgItems = listNConcat<ConfigItem>(selected, defaults);
+        MutString target = cfgLookupString("foam-target", compCfgItems);
+        if (target) {
+                String name = strEqual(target, "native") ? CONFIGSYS : target;
+                if (!strEqual(name, compCfgSysName)) {
+                        rewind(file);
+                        compCfgTargetItems = listNConcat<ConfigItem>(
+                                compCfgTargetItems, compCfgLoad(file, name));
+                }
+                strFree(target);
+        }
+        // Explicit profile facts precede target facts, then global defaults.
+        compCfgTargetItems = listNConcat<ConfigItem>(
+                compCfgTargetItems, listCopy<ConfigItem>(defaults));
         /* Tidy up */
         fclose(file);
 }
@@ -113,9 +132,8 @@ compCfgSetPath(String root)
 {
         char *path;
 
-        path = (MutString) stoAlloc(OB_Other,
-                                 strlen(compCfgDefaultPath) + 2 * strlen(root) + 1);
-        sprintf(path, compCfgDefaultPath, osPathSeparator(), root, osPathSeparator(), root);
+        path = strPrintf(compCfgDefaultPath, osPathSeparator(), root,
+                         osPathSeparator(), root);
 
         cfgSetConfPath(path);
         strFree(path);
@@ -175,10 +193,6 @@ compCfgLoad(FILE *file, String sysName)
         }
 
 
-        /* Now add the default options */
-        all = listNConcat<ConfigItem>(all, cfgRead(file, "default"));
-
-
         /* Return the entire list */
         return all;
 }
@@ -194,4 +208,16 @@ MutString
 compCfgLookupString(String str)
 {
         return cfgLookupString(str, compCfgItems);
+}
+
+MutString
+compCfgLookupTargetString(String str)
+{
+        return cfgLookupString(str, compCfgTargetItems);
+}
+
+bool
+compCfgLookupTargetBoolean(String str)
+{
+        return cfgLookupBoolean(str, compCfgTargetItems);
 }

@@ -5,7 +5,7 @@
 --
 -- Copyright (c) Manuel Bronstein 2000
 -- Copyright (c) INRIA 2000, Version 29-10-98
--- Logiciel Salli �INRIA 2000, dans sa version du 29/10/1998
+-- Logiciel Salli ©INRIA 2000, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
@@ -15,180 +15,77 @@ macro {
 	Z  == MachineInteger;
 }
 
-#if ALDOC
-\thistype{Stream}
-\History{Manuel Bronstein}{28/3/2000}{created}
-\History{Manuel Bronstein}{30/1/2003}{added interlacing}
-\Usage{import from \this~T}
-\Params{{\em T} & Type & the type of the stream entries\\}
-\Descr{\this~provides streams of entries of type $T$,
-$0$-indexed and with bound checking.}
-\begin{exports}
-\category{\altype{LinearStructureType} T}\\
-\alalias{\this}{size}{\#}: & \% $\to$ Z & number of computed elements\\
-\alexp{constant}:
-& \% $\to$ (Z, \altype{Partial} T) & check for an eventually constant stream\\
-\alexp{generator} : & \% $\to$ \altype{Generator} T & iteration over a stream\\
-\alexp{interlacing}: & \altype{List} \% $\to$ \% & interlacing\\
-\alexp{map!}: & (T $\to$ T) $\to$ \% $\to$ \% & lift a mapping\\
-\alexp{orbit}: & (T, T $\to$ T) $\to$ \% & creation of a stream\\
-\alexp{stream}: & T $\to$ \% & creation of a stream\\
-& (() $\to$ T) $\to$ \% & \\
-& ((Z, T) $\to$ T) $\to$ \% \\
-& (Z, Z $\to$ T) $\to$ \% & \\
-& (Z, Z $\to$ T, Z, T) $\to$ \% & \\
-& (\altype{Generator} T, T) $\to$ \% \\
-& (\altype{Generator} T, Z, T) $\to$ \% \\
-\end{exports}
-\begin{alwhere}
-Z &==& \altype{MachineInteger}\\
-\end{alwhere}
-\begin{exports}[if $T$ has \altype{OutputType} then]
-\category{\altype{OutputType}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: Stream: Manuel Bronstein; 28/3/2000; created.
+-- Historical documentation: Stream: Manuel Bronstein; 30/1/2003; added interlacing.
++++: Streams of entries of type $T$, $0$-indexed with bounds checking.
 Stream(T:Type): LinearStructureType T with {
 	if T has OutputType then OutputType;
+	+++: Returns the number of entries already computed.
 	#: % -> Z;
-#if ALDOC
-\alpage{size}
-\Usage{\#~s}
-\Signatures{ \#: & \% $\to$ \altype{MachineInteger}\\ }
-\Params{ {\em s} & \% & a stream\\ }
-\Retval{Returns the number of elements of $s$ that have been computed.}
-#endif
+	+++: Returns $(-1, \failed)$ if the stream is not known to be eventually constant;
+	+++: otherwise returns $(n≥0,[t])$ with $s.k=s.n=t$ for $k≥ n$.
 	constant: % -> (Z, Partial T);
-#if ALDOC
-\alpage{constant}
-\Usage{\name~s}
-\Signature{\%}{(\altype{MachineInteger}, \altype{Partial} T)}
-\Params{ {\em s} & \% & a stream\\ }
-\Retval{Returns $(-1, \failed)$ if $s$ is not known to be eventually constant,
-otherwise returns $(n \ge 0, [t])$ such that $s.k = s.n = t$ for $k \ge n$.}
-#endif
+	+++: Iterates over the entries indefinitely. Supply a termination condition inside the
+	+++: loop or alongside the generator to ensure termination. This example prints the
+	+++: nonnegative integer squares smaller than $1000$.
+	+++:
+	+++: ~~~aldor
+	+++: 	import from MachineInteger, Stream MachineInteger;
+	+++: 	s := stream(0, (n:MachineInteger):MachineInteger +-> n^2);
+	+++: 	for x in s while x < 1000 repeat { stdout << x << newline; }
+	+++: ~~~
 	generator: % -> Generator T;
-#if ALDOC
-\alpage{generator}
-\Usage{ for x in s repeat \{ \dots \}\\ for x in \name~s repeat \{ \dots \} }
-\Signature{\%}{\altype{Generator} T}
-\Params{ {\em s} & \% & a stream\\ }
-\Descr{This function allows the elements of a stream to be iterated.}
-\Remarks{Since those generators are infinite, you should have
-a termination condition either inside the loop or in parallel with
-the generator in order to guarantee termination.}
-\begin{asex}
-The following code creates the stream of all the squares for $n \ge 0$ and
-prints those of them that are smaller than $1000$:
-\begin{ttyout}
-	import from MachineInteger, Stream MachineInteger;
-	s := stream(0, (n:MachineInteger):MachineInteger +-> n^2);
-	for x in s while x < 1000 repeat { stdout << x << newline; }
-\end{ttyout}
-\end{asex}
-#endif
+	+++: Interlaces streams $s_i=t_{i1},t_{i2},\dots$ to produce
+	+++: $t_{11},t_{21},\dots,t_{n1},t_{12},t_{22},\dots,t_{n2},\dots$.
 	interlacing: List % -> %;
-#if ALDOC
-\alpage{interlacing}
-\Usage{\name~[$s_1,\dots,s_n$]}
-\Signature{\altype{List} \%}{\%}
-\Params{ $s_i$ & \% & streams\\ }
-\Descr{Given $s_i = t_{i1},t_{i2},\dots$, returns the stream
-$t_{11},t_{21},\dots,t_{n1},t_{12},t_{22},\dots,t_{n2},\dots$.}
-#endif
+	+++: Lifts $f$ to the mapping that replaces stream entries by `[f(x) for x in s]`. The
+	+++: stream is modified in place without copying.
 	map!: (T -> T) -> % -> %;
-#if ALDOC
-\alpage{map!}
-\Usage{\name~f\\ \name(f)(s)}
-\Signature{(T $\to$ T) $\to$ \%}{\%}
-\Params{
-{\em f} & T $\to$ T & a map\\
-{\em s} & \% & a stream\\
-}
-\Retval{\name(f)(s) returns the stream {\tt [f(x) for x in s]}, while
-\name(f) returns the mapping $s \to$ {\tt [f(x) for x in s]}. In both cases,
-the stream s is modified in place and no copy is made.}
-#endif
+	+++: Creates the stream $[t,f(t),f^2(t),…]$.
 	orbit: (T, T -> T) -> %;
-#if ALDOC
-\alpage{orbit}
-\Usage{\name(t, f)}
-\Signature{(T, T $\to$ T)}{\%}
-\Params{
-{\em t} & T & an element of T\\
-{\em f} & T $\to$ T & a function\\
-}
-\Retval{Returns the stream $[t, f(t), f^2(t), \dots]$.}
-\alseealso{\alexp{stream}}
-#endif
+	+++: Creates the constant stream $[t,t,t,…]$. Constant streams store their
+	+++: eventual value only once, regardless of how many entries are requested.
 	stream: T -> %;
+	+++: Creates a stream by successive calls to $f()$. This need not be constant: calls
+	+++: may modify their environment. Constant or eventually constant streams do not repeatedly store
+	+++: their constant value and are therefore preferable. For example,
+	+++: `stream(0)` stores only one value no matter how many values
+	+++: are requested, while `stream(():MachineInteger +-> 0)` stores
+	+++: $n$ times $0$ when its $\sth{n}$ element is requested.
 	stream: (() -> T) -> %;
+	+++: Creates $[g(n),g(n+1),g(n+2),…]$. The function $g$ must be defined for
+	+++: every index $k≥ n$, even if particular entries will later be set explicitly.
 	stream: (Z, Z -> T) -> %;
+	+++: Creates a stream $s$ with $s_k=h(k,s)$ for every $k\ge0$. The callback can
+	+++: use the already computed prefix of $s$ and must be defined for all nonnegative
+	+++: indices, even if entries will later be set explicitly.
+	+++:
+	+++: This example computes the first ten Fibonacci entries and prints the last of them.
+	+++:
+	+++: ~~~aldor
+	+++: 	import from MachineInteger, AldorInteger, Stream AldorInteger;
+	+++: 	fib(n:MachineInteger, f:Stream AldorInteger):AldorInteger == {
+	+++: 		n = 0 or n = 1 => 1;
+	+++: 		f(n-1) + f(n-2);
+	+++: 	}
+	+++: 	sfib := stream fib;
+	+++: 	a := sfib.9;	-- computes sfib.0 to sfib.9
+	+++: 	stdout << a << newline;
+	+++: ~~~
 	stream: ((Z, %) -> T) -> %;
+	+++: Creates $[g(n),g(n+1),…,g(m-1),t,t,t,…]$. The function $g$ must be
+	+++: defined for every $n≤ k<m$, even if particular entries will later be set
+	+++: explicitly. Eventually constant streams do not store the repeated tail value again.
 	stream: (Z, Z -> T, Z, T) -> %;
+	+++: Creates the stream of entries produced by gen, followed by an infinite constant
+	+++: tail of $t$ if the generator terminates. The repeated tail value is stored only
+	+++: once.
 	stream: (Generator T, T) -> %;
+	+++: Creates the stream of at most the first $m$ entries produced by gen, followed by
+	+++: an infinite constant tail of $t$. The count $m$ must be nonnegative. The
+	+++: repeated tail value is stored only once.
 	stream: (Generator T, Z, T) -> %;
-#if ALDOC
-\alpage{stream}
-\Usage{\name~t\\ \name~f\\ \name~h\\ \name(n, g)\\ \name(n, g, m, t)\\
-\name(gen, t)\\ \name(gen, m, t)}
-\Signatures{
-\name: & T $\to$ \% \\
-\name: & (() $\to$ T) $\to$ \% \\
-\name: & ((\altype{MachineInteger}, \%) $\to$ T) $\to$ \% \\
-\name: & (\altype{MachineInteger}, \altype{MachineInteger} $\to$ T) $\to$ \% \\
-\name: & (\altype{MachineInteger}, \altype{MachineInteger} $\to$ T,
-\altype{MachineInteger}, T) $\to$ \% \\
-\name: & (\altype{Generator} T, T) $\to$ \% \\
-\name: & (\altype{Generator} T, \altype{MachineInteger}, T) $\to$ \% \\
-}
-\Params{
-{\em n, m} & \altype{MachineInteger} & machine integers\\
-{\em t} & T & an element\\
-{\em f} & () $\to$ T & a function\\
-{\em g} & \altype{MachineInteger} $\to$ T & a function\\
-{\em h} & (\altype{MachineInteger}, \%) $\to$ T & a function\\
-{\em gen} & \altype{Generator} T & a generator\\
-}
-\Descr{\name(t) returns the constant stream $[t,t,t,\dots]$,
-while \name(f) returns the stream obtained by successive calls to $f()$,
-\name(n, g) returns the stream $[g(n),g(n+1),g(n+2),\dots]$,
-\name(n, g, m, t) returns the eventually constant stream
-$[g(n),g(n+1),g(n+2),\dots,g(m-1),t,t,t,\dots]$
-and \name(h) returns the stream $[s_0,s_1,s_2,\dots]$ where
-$s_k = h(k, s_0, \dots s_{i-k})$ for any $k \ge 0$.
-When using generators, \name(gen, t) returns the stream
-$[x \mbox{ for } x \mbox{ in } gen]$ followed by $[t,t,t,\dots]$
-if $gen$ is finite, while \name(gen, m, t) returns the first
-$m$ elements of the stream $[x \mbox{ for } x \mbox{ in } gen]$ followed
-by $[t,t,t,\dots]$.}
-\alseealso{\alexp{orbit}}
-\Remarks{The function $g$ must be defined for all $n\le k$ (resp.~$n\le k < m$)
-and $h$ must be defined for all $n \ge 0$, even if you intend to use
-\alfunc{LinearStructureType}{set!} to set specific values of the
-stream later. Note that
-\name(f) does not necessarily returns a constant stream since
-each call to $f()$ can side--effect its environment.
-Constant or eventually constant streams do not repeatedly store
-their constant value and are therefore preferable. For example,
-${\tt stream(0)}$ stores only one value no matter how many values
-are requested, while ${\tt stream(():MachineInteger +-> 0)}$ stores
-$n$ times $0$ when its $\sth{n}$ element is requested.}
-\begin{asex}
-The following code creates the stream of the Fibonnaci numbers and prints
-the first 10 of them:
-\begin{ttyout}
-	import from MachineInteger, AldorInteger, Stream AldorInteger;
-	fib(n:MachineInteger, f:Stream AldorInteger):AldorInteger == {
-		n = 0 or n = 1 => 1;
-		f(n-1) + f(n-2);
-	}
-	sfib := stream fib;
-	a := sfib.9;	-- computes sfib.0 to sfib.9
-	stdout << a << newline;
-\end{ttyout}
-\end{asex}
-#endif
 } == add {
 	-- ncnst = value is constant for index >= ncnst >= 0
         --         value is not constant if ncnst < 0

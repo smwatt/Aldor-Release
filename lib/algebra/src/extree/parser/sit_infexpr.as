@@ -4,7 +4,7 @@
 --
 -- Copyright (c) Niklaus Mannhart 1995
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1995-97
 --
 -- parser parses an expression (or assignments) and creates an expression tree.
@@ -36,34 +36,16 @@ macro {
 	TREE	== ExpressionTree;
 }
 
-#if ALDOC
-\thistype{InfixExpressionParser}
-\History{Niklaus Mannhart}{25/03/96}{created}
-\Usage{import from \this}
-\Descr{\this~implements infix expression parsers.}
-\begin{exports}
-\category{\altype{ParserReader}}\\
-\alexp{precedences!}:
-& (\%, \altype{MachineInteger}, \altype{MachineInteger}) $\to$ \% &
-Set operator precedences\\
-\end{exports}
-#endif
  
+-- Historical documentation: InfixExpressionParser: Niklaus Mannhart; 25/03/96; created.
++++: InfixExpressionParser implements infix expression parsers.
 InfixExpressionParser: ParserReader with {
+	+++: Sets the precedence of op to n and returns the new parser. op must be one of
+	+++: PARSER__PLUS, PARSER__MINUS, PARSER__TIMES, PARSER__DIVIDE or PARSER__POWER.
+	+++:
+	+++: $p$ denotes a parser. ${op}$ denotes an operator code. $n$ denotes its new
+	+++: precedence.
 	precedences!: (%, SI, SI) -> %;
-#if ALDOC
-\alpage{precedences!}
-\Usage{\name(p, op, n)}
-\Signature{(\%, \altype{MachineInteger}, \altype{MachineInteger})}{\%}
-\Params{
-{\em p} & \% & A parser\\
-{\em op} & \altype{MachineInteger} & An operator code\\
-{\em n} & \altype{MachineInteger} & Its new precedence\\
-}
-\Descr{Sets the precedence of op to n and returns the new parser. op must
-be one of PARSER\_\_PLUS, PARSER\_\_MINUS, PARSER\_\_TIMES, PARSER\_\_DIVIDE or
-PARSER\_\_POWER.}
-#endif
 } == add {
 	macro {
 		-- TOKEN     == MachineInteger;
@@ -230,7 +212,7 @@ PARSER\_\_POWER.}
 		nextToken! r;
 		expr: Partial TREE := expression (r);
 		failed? expr => failed;
-		arg:ExprList := [retract expr];
+		arg:ExprList := cons(retract expr, empty);
 		while (special? ctoken) and (comma? ctoken) 
 	      	      and (~failed? expr) repeat {
 			nextToken! r;
@@ -257,7 +239,7 @@ PARSER\_\_POWER.}
 		}
 		expr: Partial TREE := expression (r);
 		failed? expr => failed;
-		arg:ExprList := [retract expr];
+		arg:ExprList := cons(retract expr, empty);
 		while (special? ctoken) and (comma? ctoken) 
 			and (~failed? expr) repeat {
 				nextToken! r;
@@ -370,11 +352,11 @@ PARSER\_\_POWER.}
 		leaf? ctoken => { 
 			lookahead! r;
 			if prec >= Prec(r, lookahead) then {
-				expr := op [extree leaf ctoken];
+				expr := op(cons(extree leaf ctoken, empty));
 				nextToken! r;
 			} else {
 				pexpr := Term r;
-				expr := op [retract pexpr];
+				expr := op(cons(retract pexpr, empty));
 			}
 			[expr];
 		}
@@ -382,7 +364,7 @@ PARSER\_\_POWER.}
 			pexpr := Prefix r;
 			if ~failed? pexpr then failed;
 			else {
-				expr := op [retract pexpr];
+				expr := op(cons(retract pexpr, empty));
 				nextToken! r;
 				[expr];
 			}
@@ -395,7 +377,7 @@ PARSER\_\_POWER.}
 				failed;
 			}
 			else {
-				expr := op [retract pexpr];
+				expr := op(cons(retract pexpr, empty));
 				nextToken! r;
 				[expr];
 			}

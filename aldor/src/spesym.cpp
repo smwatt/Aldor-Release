@@ -35,6 +35,7 @@ Symbol  ssymArr,
  */
 Symbol  ssymBoolean,
         ssymCategory,
+        ssymDataType,
         ssymCross,
         ssymDelayed,
         ssymEnum,
@@ -171,6 +172,7 @@ ssymInit(void)
          */
         ssymBoolean      = Symbol::intern("Boolean");
         ssymCategory     = Symbol::intern("Category");
+        ssymDataType     = Symbol::intern("DataType");
         ssymCross        = Symbol::intern("Cross");
         ssymDelayed      = Symbol::intern("Delayed");
         ssymEnum         = Symbol::intern("Enumeration");

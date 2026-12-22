@@ -4,41 +4,17 @@
 --
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli Â©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{Pointer}
-\History{Manuel Bronstein}{28/9/98}{created}
-\Usage{import from \this}
-\Descr{\this~implements machine pointers.}
-\begin{exports}
-\category{\astype{HashType}}\\
-\category{\astype{InputType}}\\
-\category{\astype{OutputType}}\\
-\category{\astype{SerializableType}}\\
-{\tt coerce}: & \% $\to$ \astype{MachineInteger} & conversion to an integer\\
-{\tt coerce}: & \astype{MachineInteger} $\to$ \% & conversion from an integer\\
-\asexp{nil}: & \% & the nil pointer\\
-\asexp{nil?}: & \% $\to$ \astype{Boolean} & test for the nil pointer\\
-\end{exports}
 
-\aspage{nil}
-\astarget{\name?}
-\Usage{\name\\ \name?~p}
-\Signatures{
-\name: & \% \\
-\name?: & \% $\to$ \astype{Boolean}\\
-}
-\Params{ {\em p} & \% & a pointer\\ }
-\Retval{\name~returns the nil pointer, while \name?(p) returns \true~if
-p is the nil pointer, \false otherwise.}
-#endif
-
+-- Historical documentation: Pointer: Manuel Bronstein; 28/9/98; created.
++++: Machine pointers.
++++: The nil constant is the null pointer.
 extend Pointer:Join(HashType, InputType, OutputType, SerializableType) == add {
 	import from Z;
 	<< (p:BinaryReader):%			== (<< p)@Z :: %;

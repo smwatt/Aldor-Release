@@ -1,10 +1,10 @@
 \section{User Guide}
 
 This guide introduces the common types and categories provided by \libalgebra,
-and presupposes some familiarity with programming in \aldor and \libaldor.
-If you are unfamiliar with \aldor or \libaldor, we suggest that you first go
+and presupposes some familiarity with programming in \aldorlang and \libaldor.
+If you are unfamiliar with \aldorlang or \libaldor, we suggest that you first go
 through the tutorial in {\tt aldorlib/tutorial/}, which
-will familiarize you both with \aldor and \libaldor.
+will familiarize you both with \aldorlang and \libaldor.
 
 \libalgebra{} provides over 180 categories and domains, and over 400 different
 exported functions, which can look daunting at first. Remember however
@@ -433,7 +433,7 @@ are compatible with {\tt mpz\_t} and {\tt mpf\_t} respectively.
 \altarget{sec:gmp}
 As in \libaldor, the type {\tt Integer} is actually a macro,
 which defaults to \altype{AldorInteger}, the software integers provided
-by the \aldor{} runtime. For efficiency or other reasons, you may prefer
+by the \aldorlang{} runtime. For efficiency or other reasons, you may prefer
 to use the GMP library, which is supported by \libalgebra.
 The easiest way
 to use GMP is to compile all your source files with the option {\tt -dGMP}
@@ -444,7 +444,7 @@ and then to use the options
 when linking your final executable. All you need is GMP 3.0 or later
 installed in a file called {\tt libgmp.a} to produce executables.
 Using GMP generally produces more efficient programs,
-but programs calling GMP cannot be interpreted by the \aldor{}
+but programs calling GMP cannot be interpreted by the \aldorlang{}
 compiler, nor can they run inside its interactive loop.
 
 Using the {\tt -dGMP} option allows you to compile the same sources
@@ -457,7 +457,7 @@ exports and uses internally several of the in--place or higher--level
 operations of GMP, which are not available with \altype{AldorInteger}.
 In addition, variables of type \altype{GMPInteger} are compatible
 with the C type {\tt mpz\_t} from GMP, so you can directly call
-C programs that use GMP from your \aldor{} code.
+C programs that use GMP from your \aldorlang{} code.
 
 \subsection{Exceptions}
 In addition to the exceptions thrown by \libaldor, \libalgebra throws a

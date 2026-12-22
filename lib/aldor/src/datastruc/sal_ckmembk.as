@@ -5,28 +5,17 @@
 --
 -- Copyright (c) Manuel Bronstein 2000
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli Â©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
 
 macro Z  == MachineInteger;
 
-#if ALDOC
-\thistype{CheckingMemoryBlock}
-\History{Manuel Bronstein}{24/5/2000}{created}
-\Usage{import from \this}
-\Descr{\this~provides packed arrays of bytes,
-$0$-indexed and with bound checking.}
-\begin{exports}
-\category{\altype{ArrayType}(\altype{Byte}, \altype{PrimitiveMemoryBlock})}\\
-\end{exports}
-\Remarks{The functions \alfunc{LinearStructureType}{apply}
-and \alfunc{LinearStructureType}{set!}
-throw the exception \altype{ArrayException} when attempting to access
-a memory block out of its bounds.}
-#endif
 
+-- Historical documentation: CheckingMemoryBlock: Manuel Bronstein; 24/5/2000; created.
++++: Packed byte arrays, $0$-indexed with bounds checking. Out-of-range apply and set!
++++: operations raise ArrayException.
 CheckingMemoryBlock: ArrayType(Byte, PrimitiveMemoryBlock) == MemoryBlock add {
 	apply(x:%, n:Z):Byte == {
 		import from PrimitiveMemoryBlock;

@@ -1,0 +1,14 @@
+; D083 unused label slots and nonconsecutive definitions are permitted.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init))
+ (DDecl Consts (Decl Prog "smoke" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0) (Prog 0 7 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq
+    (If (BCall SIntEQ (SInt 1) (SInt 1)) 0) (BCall Halt (SInt 311)) (Label 0)
+    (If (BCall SIntEQ (SInt 2) (SInt 2)) 3) (BCall Halt (SInt 312)) (Label 3)
+    (If (BCall SIntEQ (SInt 3) (SInt 3)) 6) (BCall Halt (SInt 313)) (Label 6)
+    (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))))

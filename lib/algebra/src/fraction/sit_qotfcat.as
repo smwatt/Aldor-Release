@@ -15,17 +15,9 @@ macro {
 	POL == UnivariatePolynomialAlgebra0;
 }
 
-#if ALDOC
-\thistype{FractionFieldCategory}
-\History{Laurent Bernardin}{1/12/94}{created}
-\Usage{\this~R: Category}
-\Params{ {\em R} & \altype{IntegralDomain} & an integral domain\\ }
-\Descr{\this~R is the category of the fraction fields of R.}
-\begin{exports}
-\category{\altype{FractionFieldCategory0} R}\\
-\end{exports}
-#endif
 
+-- Historical documentation: FractionFieldCategory: Laurent Bernardin; 1/12/94; created.
++++: FractionFieldCategory R is the category of the fraction fields of R.
 define FractionFieldCategory(R:IntegralDomain): Category ==
 	FractionFieldCategory0 R with {
 	default {

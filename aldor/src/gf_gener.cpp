@@ -75,7 +75,7 @@ genYield(AbSyn absyn)
 {
         /* set the place variable */
         gen0AddStmt(foamNewSet(yieldPlaceVar,
-                               foamNewSInt(++gen0State->yieldCount)), absyn);
+                               gen0Index(++gen0State->yieldCount)), absyn);
         gen0AddStmt(foamNewSet(foamCopy(gen0State->yieldValueVar),
                                genFoamVal(absyn->abYield.value)), absyn);
         gen0AddStmt(foamNewGoto(gen0State->yieldPlace), absyn);
@@ -157,7 +157,7 @@ gen0GenerBodyFun(AbSyn iter, TForm tf)
 
         if (flag) gen0ResetImportPlace(topLines);
 
-        stmt = foamNewSet(yieldPlaceVar, foamNewSInt(int0));
+        stmt = foamNewSet(yieldPlaceVar, gen0Index(0));
         gen0AddStmt(stmt, iter);
 
         foamFree(gen0GenVars);
@@ -251,7 +251,7 @@ gen0MakeGenerVars(TForm retType)
         AInt    fmt;
 
         done  = gen0Temp(FOAM_Bool);
-        place = gen0Temp(FOAM_SInt);
+        place = gen0Temp(gen0IndexType());
         /* multi-valued gens not supported yet */
         type = gen0Type(retType, &fmt);
         assert(!tfIsMulti(retType));

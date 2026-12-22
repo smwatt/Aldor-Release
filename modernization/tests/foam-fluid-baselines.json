@@ -1,0 +1,12 @@
+{
+  "1": {
+    "root": "build.keep/aldor-1.5.1-macos-arm64-clang.LoBox",
+    "git_head": "ad401d8620987b9dcc7d7d920850e030395c5f04",
+    "compiler_sha256": "cc0d103b42278503f4fa621a1ff628caf8aad4f3eb55496de1109a702557f559"
+  },
+  "2": {
+    "root": "build.keep/aldor-1.5.1-macos-arm64-clang.NanBox",
+    "git_head": "a9610ff8ab2d36f41ffc65576d2fd3cce8619610",
+    "compiler_sha256": "b8f0b0ddbf42dd02c1989f14780f08116047e547c7fb62f3e11a52b4f6e9527e"
+  }
+}

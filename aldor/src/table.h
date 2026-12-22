@@ -214,15 +214,18 @@ public:
 
         void free() { tblFree(rep_); }
 
+        // Select the nullptr-literal case by type. GCC's UBSan instrumentation
+        // need not preserve a function-template address comparison as a constant
+        // expression. The ordinary guard also retains typed-null callbacks.
         template <auto FreeKey = nullptr, auto FreeValue = nullptr>
         void freeDeeply()
         {
                 TblFreeKeyFun fk = nullptr;
                 TblFreeEltFun fv = nullptr;
-                if constexpr (FreeKey != nullptr)
-                        fk = &table_detail::freeBridge<K, FreeKey>;
-                if constexpr (FreeValue != nullptr)
-                        fv = &table_detail::freeBridge<V, FreeValue>;
+                if constexpr (!std::is_null_pointer_v<decltype(FreeKey)>)
+                        if (FreeKey != nullptr) fk = &table_detail::freeBridge<K, FreeKey>;
+                if constexpr (!std::is_null_pointer_v<decltype(FreeValue)>)
+                        if (FreeValue != nullptr) fv = &table_detail::freeBridge<V, FreeValue>;
                 tblFreeDeeply(rep_, fk, fv);
         }
 
@@ -247,10 +250,10 @@ public:
         {
                 TblPrKeyFun pk = nullptr;
                 TblPrEltFun pv = nullptr;
-                if constexpr (PrintKey != nullptr)
-                        pk = &table_detail::printBridge<K, PrintKey>;
-                if constexpr (PrintValue != nullptr)
-                        pv = &table_detail::printBridge<V, PrintValue>;
+                if constexpr (!std::is_null_pointer_v<decltype(PrintKey)>)
+                        if (PrintKey != nullptr) pk = &table_detail::printBridge<K, PrintKey>;
+                if constexpr (!std::is_null_pointer_v<decltype(PrintValue)>)
+                        if (PrintValue != nullptr) pv = &table_detail::printBridge<V, PrintValue>;
                 return tblPrint(fout, rep_, pk, pv);
         }
 
@@ -259,10 +262,10 @@ public:
         {
                 TblPrKeyFun pk = nullptr;
                 TblPrEltFun pv = nullptr;
-                if constexpr (PrintKey != nullptr)
-                        pk = &table_detail::printBridge<K, PrintKey>;
-                if constexpr (PrintValue != nullptr)
-                        pv = &table_detail::printBridge<V, PrintValue>;
+                if constexpr (!std::is_null_pointer_v<decltype(PrintKey)>)
+                        if (PrintKey != nullptr) pk = &table_detail::printBridge<K, PrintKey>;
+                if constexpr (!std::is_null_pointer_v<decltype(PrintValue)>)
+                        if (PrintValue != nullptr) pv = &table_detail::printBridge<V, PrintValue>;
                 return tblColumnPrint(fout, rep_, pk, pv);
         }
 

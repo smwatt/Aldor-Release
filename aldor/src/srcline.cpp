@@ -16,12 +16,12 @@
 # include "axlobs.h"
 
 struct SrcLine::Rep {
-        SrcPos          spos;
-        unsigned short  indentation;
-        unsigned int    isSysCmd:       1;
-        unsigned int    sysCmdHandled:  1;
-        unsigned int    isEndifLine:    1;
-        MutString       text;
+        SrcPos         spos;
+        unsigned short indentation;
+        unsigned int   isSysCmd : 1;
+        unsigned int   sysCmdHandled : 1;
+        unsigned int   isEndifLine : 1;
+        MutString      text;
 };
 
 const SrcLine SrcLine::nil{nullptr};

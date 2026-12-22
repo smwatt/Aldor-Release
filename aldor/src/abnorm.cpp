@@ -47,7 +47,7 @@
  *        [Import x y] to [Import [With 0 x] y] -- if x isn't [With ...]
  *        [Inline x y] to [Inline [With 0 x] y] -- if x isn't [With ...]
  *
- * 10. Replace abParen nodes by their contents: (E) becomes E.
+ * 10. Preserve expression parentheses; consume only grammatical delimiters.
  *
  * 11. Change  [Macro [Lambda ...]]   to [MLambda ...]
  *     Change  [Macro [Define ...]]   to [MDefine ...]
@@ -281,10 +281,55 @@ abnorm(AbSyn ab)
  * Normalize all sub-parts of the expression.
  */
 
+// A declaration/parameter delimiter is syntax, not an expression grouping.
+local AbSyn
+abnSyntaxParens(AbSyn ab)
+{
+        while (abHasTag(ab, AB_Paren)) {
+                AbSyn old = ab;
+                ab = ab->abParen.expr;
+                abFreeNode(old);
+        }
+        return ab;
+}
+
 local AbSyn
 abn0Parts(AbSyn ab)
 {
         int     i;
+
+        switch (abTag(ab)) {
+        case AB_Define:
+                ab->abDefine.lhs = abnSyntaxParens(ab->abDefine.lhs);
+                break;
+        case AB_Assign:
+                ab->abAssign.lhs = abnSyntaxParens(ab->abAssign.lhs);
+                break;
+        case AB_Declare:
+                ab->abDeclare.id = abnSyntaxParens(ab->abDeclare.id);
+                break;
+        case AB_Lambda:
+        case AB_PLambda:
+                ab->abLambda.param = abnSyntaxParens(ab->abLambda.param);
+                break;
+        case AB_MLambda:
+                ab->abMLambda.param = abnSyntaxParens(ab->abMLambda.param);
+                break;
+        case AB_MDefine:
+                ab->abMDefine.lhs = abnSyntaxParens(ab->abMDefine.lhs);
+                break;
+        case AB_For:
+                ab->abFor.lhs = abnSyntaxParens(ab->abFor.lhs);
+                break;
+        case AB_Local:
+        case AB_Free:
+        case AB_Fluid:
+                for (i = 0; i < abArgc(ab); ++i)
+                        abArgv(ab)[i] = abnSyntaxParens(abArgv(ab)[i]);
+                break;
+        default:
+                break;
+        }
 
         if (!abIsLeaf(ab))
                 for (i = 0; i < abArgc(ab); i++)
@@ -295,6 +340,13 @@ abn0Parts(AbSyn ab)
                         AbSyn abi = abArgv(ab)[i];
                         if (abTag(abi) == AB_Exit)
                                 abArgv(ab)[i] = abNewSequence1(abPos(abi),abi);
+                        // Grouping the prefix itself does not hide it from
+                        // the enclosing argument or result list.
+                        if ((abTag(ab) == AB_Comma ||
+                             (abIsApply(ab) && i > 0)) &&
+                            abHasTag(abi, AB_Paren) &&
+                            abHasTag(abSkipParens(abi), AB_Splice))
+                                abArgv(ab)[i] = abnSyntaxParens(abi);
                 }
 
         return ab;
@@ -326,6 +378,34 @@ abnApply(AbSyn ab)
         AbSyn   arg, newAb;
         int     i, argc = abApplyArgc(ab);
 
+        // TypeOf is a syntactic intrinsic. Its operand is bound and inferred,
+        // but the selected domain expression replaces it before generation.
+        if (abIsTypeOfSyntax(ab)) {
+                AbSyn result =
+                        abNew(AB_TypeOf, abPos(ab), 1, abApplyArg(ab, 0));
+                abSetEnd(result, abEnd(ab));
+                abFreeNode(ab);
+                return result;
+        }
+
+        // Argument and result list delimiters are grammar, not value grouping.
+        if (abIsAnyMap(ab) && argc == 2)
+                for (i = 0; i < 2; i++)
+                        if (abHasTag(abSkipParens(abApplyArg(ab, i)),
+                                     AB_Comma) ||
+                            (i == 0 &&
+                             (abHasTag(abSkipParens(abApplyArg(ab, i)),
+                                       AB_Declare) ||
+                              abHasTag(abSkipParens(abApplyArg(ab, i)),
+                                       AB_Define))))
+                                abSetApplyArg(
+                                        ab, i,
+                                        abnSyntaxParens(abApplyArg(ab, i)));
+
+        // Operator definitions and prefix applications are formed without the
+        // juxtaposition parser hook. Their comma/unit list is grammar too.
+        if (argc == 1 && abHasTag(abSkipParens(abApplyArg(ab, int0)), AB_Comma))
+                abApplyArg(ab, int0) = abnSyntaxParens(abApplyArg(ab, int0));
         if (argc == 1 && abTag(abApplyArg(ab, int0)) == AB_Comma) {
                 arg   = abApplyArg(ab, int0);
                 argc  = abArgc(arg);
@@ -339,6 +419,22 @@ abnApply(AbSyn ab)
                 abFreeNode(arg);
                 abFreeNode(ab);
                 ab = newAb;
+        }
+
+        // A list containing & supplies a single multiple result to the
+        // ordinary application machinery, just as g(f(x)) does. Retain
+        // each producer as one syntax node even if it has many results.
+        for (i = 0; i < argc; ++i) {
+                if (!abHasTag(abApplyArg(ab, i), AB_Splice))
+                        continue;
+                AbSyn args = abNewEmpty(AB_Comma, argc);
+                abSetPos(args, abPos(abApplyArg(ab, 0)));
+                for (int j = 0; j < argc; ++j)
+                        abArgv(args)[j] = abApplyArg(ab, j);
+                newAb = abNewApply1(abPos(ab), abApplyOp(ab), args);
+                abSetEnd(newAb, abEnd(ab));
+                abFreeNode(ab);
+                return newAb;
         }
 
         if (abIsApplyOf(ab, ssymEnum))
@@ -577,6 +673,7 @@ abnIsDomValued(AbSyn ab)
 
 
         /* Does the absyn look like an add body? */
+        ab=abSkipParens(ab);
         switch (abTag(ab)) {
         case AB_Add:
                 return true;
@@ -649,8 +746,9 @@ abn0DefineTarget(AbSyn lhs)
 {
         if (abHasTag(lhs, AB_Declare))
                 lhs = lhs->abDeclare.id;
-        while (abHasTag(lhs, AB_Apply))
-                lhs = lhs->abApply.op;
+        while (abHasTag(abSkipParens(lhs), AB_Apply))
+                lhs = abSkipParens(lhs)->abApply.op;
+        lhs = abSkipParens(lhs);
 
         return abHasTag(lhs, AB_Id) ? abCopy(lhs) : abNewNothing(abPos(lhs));
 }
@@ -759,6 +857,13 @@ abnImport(AbSyn ab)
         AbSyn   what = ab->abImport.what, origin = ab->abImport.origin;
 
         assert(origin != 0);
+        AbSyn originView = abSkipParens(origin);
+        if (abIsTheId(originView, ssymBuiltin) ||
+            abIsTheId(originView, ssymForeign) ||
+            abIsApplyOf(originView, ssymForeign)) {
+                origin = abnSyntaxParens(origin);
+                ab->abImport.origin = origin;
+        }
 
         if (!abHasTag(what, AB_With) && !abHasTag(what, AB_Nothing)) {
                 what = abNewWith(abPos(what),
@@ -811,7 +916,6 @@ abnImport(AbSyn ab)
                 else
                         origin = abNewNothing(abPos(origin));
 
-
                 /*
                  * `Foreign C ""' is not a headerless C import.  The
                  * headerless form is `Foreign C'.  An explicitly empty
@@ -822,8 +926,9 @@ abnImport(AbSyn ab)
                         AbSyn carg = abApplyArg(origin, int0);
                         if (abHasTag(carg, AB_LitString) &&
                             strEqual(carg->abLitString.str, ""))
-                                comsgError(carg, ALDOR_E_ExplicitMsg,
-                                           "Empty header name in `Foreign C' import; use `Foreign C' for a headerless import.");
+                                comsgError(
+                                        carg, ALDOR_E_ExplicitMsg,
+                                        "Empty header name in `Foreign C' import; use `Foreign C' for a headerless import.");
                 }
 
                 /* Foreign(Foreign) and Foreign() are discouraged. */
@@ -1125,6 +1230,7 @@ abnLambda(AbSyn ab)
         AbSyn   ortype, olhs;
         bool    packed = false;
 
+        lhs = abnSyntaxParens(lhs);
         if (abHasTag(lhs, AB_Declare)) {
                 assert(abHasTag(rtype, AB_Nothing));
 
@@ -1151,9 +1257,14 @@ abnLambda(AbSyn ab)
         while (abHasTag(lhs, AB_Apply))
                 abn0LambdaBehead(&lhs, &rhs, &rtype, packed);
 
+        lhs = abnSyntaxParens(lhs);
         if (! abHasTag(lhs, AB_Comma))
                 lhs = abNewComma1(abPos(lhs), lhs);
+        for(int i=0;i<abArgc(lhs);++i)
+                abArgv(lhs)[i]=abnSyntaxParens(abArgv(lhs)[i]);
 
+        if (abHasTag(abSkipParens(rtype), AB_Comma))
+                rtype = abnSyntaxParens(rtype);
         ab->abLambda.param = lhs;
         ab->abLambda.rtype = rtype;
         ab->abLambda.body = rhs;
@@ -1177,8 +1288,11 @@ abn0LambdaBehead(AbSyn *plhs, AbSyn *prhs, AbSyn *prtype, bool packed)
 
         assert(abHasTag(lhs, AB_Apply));
 
-        args = abNewApplyDeclaredArg(lhs);
-        *plhs = lhs->abApply.op;
+        args = abnSyntaxParens(abNewApplyDeclaredArg(lhs));
+        if (abHasTag(args, AB_Comma))
+                for (int i = 0; i < abArgc(args); ++i)
+                        abArgv(args)[i] = abnSyntaxParens(abArgv(args)[i]);
+        *plhs = abnSyntaxParens(lhs->abApply.op);
         if (packed)
                 *prhs = abNewPLambda(abPos(args), args, rtype, rhs);
         else
@@ -1530,6 +1644,7 @@ abnMLambda(AbSyn ab)
         AbSyn   lhs = ab->abMLambda.param, rhs = ab->abMLambda.body;
         AbSyn   olhs, rtype;
 
+        lhs = abnSyntaxParens(lhs);
         if (abHasTag(lhs, AB_Declare)) {
                 comsgError(lhs, ALDOR_E_NormMacDecl);
                 olhs  = lhs;
@@ -1542,9 +1657,12 @@ abnMLambda(AbSyn ab)
         while (abHasTag(lhs, AB_Apply))
                 abn0MLambdaBehead(&lhs, &rhs);
 
+        lhs = abnSyntaxParens(lhs);
         if (! abHasTag(lhs, AB_Comma))
                 lhs = abNewComma1(abPos(lhs), lhs);
 
+        for(int i=0;i<abArgc(lhs);++i)
+                abArgv(lhs)[i]=abnSyntaxParens(abArgv(lhs)[i]);
         ab->abMLambda.param = lhs;
         ab->abMLambda.body = rhs;
 
@@ -1581,16 +1699,14 @@ abn0MLambdaBehead(AbSyn *plhs, AbSyn *prhs)
 /*
  * abnParen takes
  *   [Paren E]
- * to
- *   E
+ * to the same grouped expression, after normalizing E.
  */
 
 local AbSyn
 abnParen(AbSyn ab)
 {
-        AbSyn   expr = ab->abParen.expr;
-        abFreeNode(ab);
-        return expr;
+        // Its child has already been normalized. Keep the explicit boundary.
+        return ab;
 }
 
 
@@ -1609,10 +1725,11 @@ abnQualify(AbSyn ab)
 {
         AbSyn   what = ab->abQualify.what, origin = ab->abQualify.origin;
 
-        if (! abHasTag(what, AB_Apply))
+        AbSyn application = abSkipParens(what);
+        if (! abHasTag(application, AB_Apply))
                 return ab;
 
-        what->abApply.op = abNewQualify(abPos(ab), what->abApply.op, origin);
+        application->abApply.op = abNewQualify(abPos(ab), application->abApply.op, origin);
         abFreeNode(ab);
         return what;
 }
@@ -1636,12 +1753,14 @@ abnWhereDefaultType(AbSyn context, Symbol sym)
 {
         int i;
 
-        if (!context) return 0;
+        if (!context)
+                return 0;
 
         if (abHasTag(context, AB_Sequence)) {
                 for (i = 0; i < abArgc(context); i++) {
                         AbSyn t = abnWhereDefaultType(abArgv(context)[i], sym);
-                        if (t) return t;
+                        if (t)
+                                return t;
                 }
                 return 0;
         }
@@ -1683,7 +1802,8 @@ abnWhereFillDefaults(AbSyn ab, AbSyn context)
 {
         int i;
 
-        if (!ab || abIsLeaf(ab)) return;
+        if (!ab || abIsLeaf(ab))
+                return;
 
         if (abHasTag(ab, AB_Declare)) {
                 AbSyn id = ab->abDeclare.id;
@@ -1778,6 +1898,10 @@ abnWith(AbSyn ab)
 
         /* Get the flattened components of `base with within' */
         base   = abn0WithFlatten(ab->abWith.base);
+        within = abSkipParens(ab->abWith.within);
+        if (abHasTag(within, AB_Declare) || abHasTag(within, AB_Sequence) ||
+            abHasTag(within, AB_Comma))
+                ab->abWith.within = abnSyntaxParens(ab->abWith.within);
         within = abn0WithFlatten(ab->abWith.within);
 
 
@@ -1846,7 +1970,7 @@ abnWith(AbSyn ab)
          * category-valued if all components of their branches
          * are category-valued.
          */
-        if (abnAfterMacex)
+        if (abnAfterMacex && !abIsTheId(base, ssymDataType))
         {
                 AInt            i;
                 List<AbSyn>       copied = listNil<AbSyn>;
@@ -1981,6 +2105,8 @@ abn0WithFlatten(AbSyn ab)
         bool mustFlatten = false;
         AbSyn newSeq;
 
+        if (abHasTag(abSkipParens(ab), AB_With))
+                ab = abnSyntaxParens(ab);
         if (abTag(ab) != AB_Sequence) return ab;
 
         abnormDEBUG({
@@ -1991,6 +2117,8 @@ abn0WithFlatten(AbSyn ab)
 
         for (i = 0; i < abArgc(ab); i++) {
                 AbSyn arg = abArgv(ab)[i];
+                if (abHasTag(abSkipParens(arg), AB_With))
+                        abArgv(ab)[i] = arg = abnSyntaxParens(arg);
                 if (abHasTag(arg, AB_Sequence)) {
                         abArgv(ab)[i] = abn0WithFlatten(arg);
                         mustFlatten = true;

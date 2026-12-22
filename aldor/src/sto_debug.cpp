@@ -235,9 +235,10 @@ sdbTrackObject(Head *ob) {
 
 void
 sdbUntrackObject(Head *ob) {
-    int serNo = ob->serialNo;
-    if (serNo >= SDB_TRACK_LIMIT) return;
-    sdbObjects[serNo] = 0;
+        int serNo = ob->serialNo;
+        if (serNo >= SDB_TRACK_LIMIT)
+                return;
+        sdbObjects[serNo] = 0;
 }
 
 

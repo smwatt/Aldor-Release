@@ -4,7 +4,7 @@
 --
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli Â©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
@@ -14,18 +14,9 @@ macro {
 	Z  == MachineInteger;
 }
 
-#if ALDOC
-\thistype{CheckingList}
-\History{Manuel Bronstein}{10/7/2001}{created}
-\Usage{import from \this~T}
-\Params{{\em T} & Type & the type of the list entries\\}
-\Descr{\this~provides lists of entries of type $T$, $1$-indexed and with
-bound checking.}
-\begin{exports}
-\category{\altype{ListType} T}\\
-\end{exports}
-#endif
 
+-- Historical documentation: CheckingList: Manuel Bronstein; 10/7/2001; created.
++++: Lists of $T$, $1$-indexed with bounds checking.
 CheckingList(T:Type): ListType T == List T add {
 	Rep == List T;
 	import from Rep;

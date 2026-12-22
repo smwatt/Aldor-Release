@@ -14,11 +14,14 @@ struct Fmt6 {
         FiClos X2_self;
 };
 struct Fmt7 {
-        FiWord X0_String;
-        FiClos X1_string;
-        FiClos X2_data;
-        FiWord X3_dom;
-        FiBool X4;
+        FiWord X0_Machine;
+        FiWord X1_String;
+        FiClos X2_string;
+        FiClos X3_data;
+        FiWord X4_dom;
+        FiWord X5_dom;
+        FiBool X6;
+        FiBool X7;
 };
 static FiProg C0_forn1;
 static void CF0_forn1(FiEnv e1);
@@ -32,23 +35,30 @@ static FiProg C4_lazyGetter2;
 static void CF4_lazyGetter2(FiEnv e1);
 static FiProg C5_string_MINUS_init;
 static FiWord CF5_string_MINUS_init(FiEnv e1, FiSInt P0_idx);
+static FiProg C6_machine_MINUS_init;
+static FiWord CF6_machine_MINUS_init(FiEnv e1, FiSInt P0_idx);
 extern FiClos G_336DY_forn1;
 static FiClos *pG_NQYQM_noOperation;
 extern FiClos G_SWVYW_forn1__puts__847847226;
 static FiClos *pG_XIPRL_runtime;
 static FiWord *pG_OI71W_string__String__90554;
 static FiClos *pG_KK8CX_rtLazyDomFrInit;
+static FiClos *pG_QMH1R_domainWithLayout;
 static FiClos *pG_QRAZA_rtDelayedGetExport;
 static FiClos *pG_ZZZKG_stdGetWordRetWord0;
+static FiWord *pG_JEPOD_machine__Machine__241;
+static FiClos *pG_1X2RM_domainGetExport_BANG_;
 static FiClos *pG_OGNYK_string;
+static FiClos *pG_JNB1W_machine;
 
 
 
 static void
 CF0_forn1(FiEnv e1)
 {
-        FiWord T1;
-        FiClos T0;
+        FiWord T2, T5;
+        struct _FiClos  T4;
+        FiClos T0, T1, T3;
         PFmt7 l0;
         FiEnv e0;
         l0 = fi0New(struct Fmt7 , CENSUS_EnvLevel);
@@ -57,19 +67,34 @@ CF0_forn1(FiEnv e1)
         G_336DY_forn1 = (FiClos) (*pG_NQYQM_noOperation);
         G_SWVYW_forn1__puts__847847226 = fiClosMake(e0, C1_puts);
         T0 = fiClosMake(e0, C5_string_MINUS_init);
-        l0->X4 = 0L;
-        l0->X0_String = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T0, 
-        	0L);
-        l0->X3_dom = l0->X0_String;
-        T1 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X3_dom, 
+        T1 = fiClosMake(e0, C6_machine_MINUS_init);
+        l0->X6 = 0L;
+        l0->X7 = 0L;
+        T2 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T0, 0L);
+        l0->X1_String = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T2, 
+        	((FiWord)UINT64_C(1288)));
+        l0->X4_dom = l0->X1_String;
+        T2 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X4_dom, 
         	585283853L, -1916843600L);
-        l0->X1_string = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
-        	T1);
-        l0->X2_data = CF2_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
-        	pG_QRAZA_rtDelayedGetExport), l0->X3_dom, 814227774L, 
+        l0->X2_string = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
+        	T2);
+        T2 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T1, 0L);
+        l0->X0_Machine = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T2, 
+        	((FiWord)UINT64_C(1288)));
+        l0->X5_dom = l0->X0_Machine;
+        T2 = fiCall(FiWord, (*pG_1X2RM_domainGetExport_BANG_), l0->
+        	X5_dom, 312950368L, 547382598L);
+        fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T2, 
+        	((FiWord)UINT64_C(1097)));
+        l0->X3_data = CF2_lazyFnGetter(e0, (FiWord) fiCall(FiWord, (*
+        	pG_QRAZA_rtDelayedGetExport), l0->X4_dom, 814227774L, 
         	-1640661988L));
-        T1 = fiCall(FiWord, l0->X1_string, (FiWord) "Hello world!");
-        puts((FiPtr) fiCall(FiPtr, l0->X2_data, T1));
+        T3 = l0->X3_data;
+        T4 = *T3;
+        T3 = &T4;
+        T2 = fiCall(FiWord, l0->X2_string, (FiWord) "Hello world!");
+        T5 = T2;
+        puts((FiPtr) fiCall(FiPtr, T3, T5));
         return ;
 }
 
@@ -177,8 +202,8 @@ CF5_string_MINUS_init(FiEnv e1, FiSInt P0_idx)
 {
         PFmt7 l1;
         l1 = (PFmt7) fiEnvLevel(e1);
-        if (l1->X4) goto L0;
-        l1->X4 = 1L;
+        if (l1->X6) goto L0;
+        l1->X6 = 1L;
         fiCall0(void, (*pG_OGNYK_string));
 L0:	return (FiWord) (*pG_OI71W_string__String__90554);
 }
@@ -190,11 +215,31 @@ static struct _FiProg  tmp5_string_MINUS_init = {
         0L
 };
 
+
+static FiWord
+CF6_machine_MINUS_init(FiEnv e1, FiSInt P0_idx)
+{
+        PFmt7 l1;
+        l1 = (PFmt7) fiEnvLevel(e1);
+        if (l1->X7) goto L0;
+        l1->X7 = 1L;
+        fiCall0(void, (*pG_JNB1W_machine));
+L0:	return (FiWord) (*pG_JEPOD_machine__Machine__241);
+}
+
+static struct _FiProg  tmp6_machine_MINUS_init = {
+        (FiFun) CF6_machine_MINUS_init,
+        0L,
+        0L,
+        0L
+};
+
 extern int
 INIT__0_forn1(void)
 {
         
         extern int INIT__0_rtexns(void);
+        extern int INIT__0_machine(void);
         extern int INIT__0_string(void);
         extern int INIT__0_runtime(void);
         static int initialized = 0;
@@ -207,6 +252,7 @@ INIT__0_forn1(void)
         C3_lazyGetter = &tmp3_lazyGetter;
         C4_lazyGetter2 = &tmp4_lazyGetter2;
         C5_string_MINUS_init = &tmp5_string_MINUS_init;
+        C6_machine_MINUS_init = &tmp6_machine_MINUS_init;
         C0_forn1 = &tmp0_forn1;
         fiExportGlobal("G_336DY_forn1", G_336DY_forn1);
         fiExportGlobal("G_SWVYW_forn1__puts__847847226", 
@@ -216,18 +262,27 @@ INIT__0_forn1(void)
         fiImportGlobal("G_OI71W_string__String__905549", 
         	pG_OI71W_string__String__90554);
         fiImportGlobal("G_KK8CX_rtLazyDomFrInit", pG_KK8CX_rtLazyDomFrInit);
+        fiImportGlobal("G_QMH1R_domainWithLayout_BANG_", 
+        	pG_QMH1R_domainWithLayout);
         fiImportGlobal("G_QRAZA_rtDelayedGetExport", 
         	pG_QRAZA_rtDelayedGetExport);
         fiImportGlobal("G_ZZZKG_stdGetWordRetWord0", 
         	pG_ZZZKG_stdGetWordRetWord0);
+        fiImportGlobal("G_JEPOD_machine__Machine__2411", 
+        	pG_JEPOD_machine__Machine__241);
+        fiImportGlobal("G_1X2RM_domainGetExport_BANG_", 
+        	pG_1X2RM_domainGetExport_BANG_);
         fiImportGlobal("G_OGNYK_string", pG_OGNYK_string);
+        fiImportGlobal("G_JNB1W_machine", pG_JNB1W_machine);
         if (fiFileInitializer) {
                 fiFileInitializer("rtexns");
+                fiFileInitializer("machine");
                 fiFileInitializer("string");
                 fiFileInitializer("runtime");
         }
         else {
                 INIT__0_rtexns();
+                INIT__0_machine();
                 INIT__0_string();
                 INIT__0_runtime();
         }

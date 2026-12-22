@@ -1,7 +1,7 @@
 --------------------------- sit_gcdint.as -------------------------------------
 -- Copyright (c) Manuel Bronstein 1995
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Institute of Scientific Computation, ETH Zurich, 1995-97
 -----------------------------------------------------------------------------
 

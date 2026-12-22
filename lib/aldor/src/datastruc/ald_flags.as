@@ -9,39 +9,17 @@
 
 #include "aldor"
 
-#if ALDOC
-\thistype{Flags}
-\History{Manuel Bronstein}{12/6/98}{created as Bits in libsumit}
-\History{Manuel Bronstein}{28/4/2004}{added PrimitiveArrayType(Boolean) view}
-\Usage{import from \this}
-\Descr{\this~is a type whose elements are 1-indexed contiguous blocks
-of boolean flags. The functionality is similar to using arrays of
-\altype{Boolean}, but the implementation is more compact, each flag
-using only one machine bit.}
-\begin{exports}
-\category{\altype{PrimitiveArrayType} \altype{Boolean}}\\
-\alexp{dimension}: & (\%, Z) $\to$ Z & number of flags that are set\\
-\end{exports}
-\begin{alwhere}
-Z &==& \altype{MachineInteger}\\
-\end{alwhere}
-#endif
 
 macro Z == MachineInteger;
 
+-- Historical documentation: Flags: Manuel Bronstein; 12/6/98; created as Bits in libsumit.
+-- Historical documentation: Flags: Manuel Bronstein; 28/4/2004; added
+-- PrimitiveArrayType(Boolean) view.
++++: Contiguous, $1$-indexed blocks of Boolean flags, using one machine bit per flag
++++: rather than one Boolean array element.
 Flags: PrimitiveArrayType(Boolean) with {
+	+++: Counts the flags set at indices $1$ through $n$ inclusive.
 	dimension: (%, Z) -> Z;
-#if ALDOC
-\alpage{dimension}
-\Signature{(\%, \altype{MachineInteger})}{\altype{MachineInteger}}
-\Usage{\name(b, n)}
-\Params{
-\emph{b} & \% & A block  of flags\\
-{\em n} & \altype{MachineInteger} & An index\\
-}
-\Retval{Returns the number of flags that are set whose index is
-between 1 and $n$.}
-#endif
 } == add {
 	Rep == PrimitiveMemoryBlock;
 	import from Rep;

@@ -2,7 +2,7 @@
                        ....^....^
 [L19 C5] #3 (Error) Have determined 1 possible types for the expression.
 	Meaning 1: ?, Type
-  The context requires an expression of type Tuple(Type).
+  The context requires an expression of type Tuple(DataType).
 [L19 C5] #4 (Error) Argument 1 of `->' did not match any possible parameter type.
     The rejected type is ?, Type.
     Expected type Tuple(Type).

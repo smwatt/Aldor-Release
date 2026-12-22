@@ -2,7 +2,7 @@
 
 if [ -z "$ALDORTMP" ] ; then export ALDORTMP=/tmp ; fi
 
-export TestOut="$ALDORROOT/testout/lib/axllib"
+export TestOut="${ALDOR_AXLLIB_TESTOUT:-${ALDOR_TEST_OUTPUT_ROOT:-$ALDORROOT/testout}/lib/axllib}"
 mkdir -p "$TestOut"
 
 doCleanup() {
@@ -76,47 +76,88 @@ doTest() { (
     echo "" > "$TMP_ERR"
     echo "" > "$TMP_ALL"
 
-    if [ $# -gt 0 ] ; then
-        doTestIf $diffArg $kind all    $mode all  "$TMP_ALL"  $@
+    local parallel_status=0
+    run_classes() {
+        if [ "${ALDOR_RUNTIME_BLOCKED:-0}" != 1 ]; then
+            doTestIf $diffArg $kind script $mode ok   "$TMP_OK"   ${ScriptOk[@]} || parallel_status=1
+            doTestIf $diffArg $kind script $mode fix  "$TMP_FIX"  ${ScriptFix[@]} || parallel_status=1
+            doTestIf $diffArg $kind script $mode diff "$TMP_DIFF" ${ScriptDiff[@]} || parallel_status=1
+            doTestIf $diffArg $kind script $mode err  "$TMP_ERR"  ${ScriptErr[@]} || parallel_status=1
+        fi
+
+        doTestIf $diffArg $kind phase  $mode ok   "$TMP_OK"   ${PhaseOk[@]} || parallel_status=1
+        doTestIf $diffArg $kind phase  $mode fix  "$TMP_FIX"  ${PhaseFix[@]} || parallel_status=1
+        doTestIf $diffArg $kind phase  $mode diff "$TMP_DIFF" ${PhaseDiff[@]} || parallel_status=1
+        doTestIf $diffArg $kind phase  $mode err  "$TMP_ERR"  ${PhaseErr[@]} || parallel_status=1
+
+        doTestIf $diffArg $kind gen    $mode ok   "$TMP_OK"   ${GenOk[@]} || parallel_status=1
+        doTestIf $diffArg $kind gen    $mode fix  "$TMP_FIX"  ${GenFix[@]} || parallel_status=1
+        doTestIf $diffArg $kind gen    $mode diff "$TMP_DIFF" ${GenDiff[@]} || parallel_status=1
+        doTestIf $diffArg $kind gen    $mode err  "$TMP_ERR"  ${GenErr[@]} || parallel_status=1
+
+        if [ "${skip_comp:-0}" != 1 ]; then
+        doTestIf $diffArg $kind comp   $mode ok   "$TMP_OK"   ${CompOk[@]} || parallel_status=1
+        doTestIf $diffArg $kind comp   $mode fix  "$TMP_FIX"  ${CompFix[@]} || parallel_status=1
+        doTestIf $diffArg $kind comp   $mode diff "$TMP_DIFF" ${CompDiff[@]} || parallel_status=1
+        doTestIf $diffArg $kind comp   $mode err  "$TMP_ERR"  ${CompErr[@]} || parallel_status=1
+        fi
+
+        if [ "${ALDOR_RUNTIME_BLOCKED:-0}" != 1 ]; then
+            doTestIf $diffArg $kind int    $mode ok   "$TMP_OK"   ${IntOk[@]} || parallel_status=1
+            doTestIf $diffArg $kind int    $mode fix  "$TMP_FIX"  ${IntFix[@]} || parallel_status=1
+            doTestIf $diffArg $kind int    $mode diff "$TMP_DIFF" ${IntDiff[@]} || parallel_status=1
+            doTestIf $diffArg $kind int    $mode err  "$TMP_ERR"  ${IntErr[@]} || parallel_status=1
+
+            doTestIf $diffArg $kind run    $mode ok   "$TMP_OK"   ${RunOk[@]} || parallel_status=1
+            doTestIf $diffArg $kind run    $mode fix  "$TMP_FIX"  ${RunFix[@]} || parallel_status=1
+            doTestIf $diffArg $kind run    $mode diff "$TMP_DIFF" ${RunDiff[@]} || parallel_status=1
+            doTestIf $diffArg $kind run    $mode err  "$TMP_ERR"  ${RunErr[@]} || parallel_status=1
+        fi
+
+        doTestIf $diffArg $kind errs   $mode ok   "$TMP_OK"   ${ErrOk[@]} || parallel_status=1
+        doTestIf $diffArg $kind errs   $mode fix  "$TMP_FIX"  ${ErrFix[@]} || parallel_status=1
+        doTestIf $diffArg $kind errs   $mode diff "$TMP_DIFF" ${ErrDiff[@]} || parallel_status=1
+        doTestIf $diffArg $kind errs   $mode err  "$TMP_ERR"  ${ErrErr[@]} || parallel_status=1
+    }
+    if [ $# -gt 0 ]; then
+        doTestIf $diffArg $kind all $mode all "$TMP_ALL" "$@" || parallel_status=1
+    elif [ "${ALDOR_TEST_LEVEL:-full}" = routine ] && [ "$kind" = all ] && [ "${ALDOR_RUNTIME_BLOCKED:-0}" != 1 ]; then
+        # CompOk already has an independently executable suite. Separate its
+        # AO products from the other categories, then reconcile the exact same
+        # logs/census. No source/reference or comparison rule changes.
+        run_lane() (
+            local lane=$1 begin=$SECONDS
+            export TestOut="$TestOut/lane-$lane"
+            export ALDORTMP="$TestOut/tmp"
+            mkdir -p "$ALDORTMP" || exit $?
+            TMP_OK="$TestOut/tout-ok.log"; TMP_FIX="$TestOut/tout-fix.log"
+            TMP_DIFF="$TestOut/tout-diff.log"; TMP_ERR="$TestOut/tout-err.log"
+            for log in "$TMP_OK" "$TMP_FIX" "$TMP_DIFF" "$TMP_ERR"; do : > "$log"; done
+            local kind=all skip_comp=1 parallel_status=0
+            if [ "$lane" = comp ]; then kind=comp; skip_comp=0; fi
+            run_classes
+            printf '%s\t%s\t%s\n' "$lane" "$((SECONDS-begin))" "$parallel_status" > "$TestOut/timing.tsv"
+            exit "$parallel_status"
+        )
+        run_lane comp > "$TestOut/lane-comp.stdout" 2> "$TestOut/lane-comp.stderr" & local comp_pid=$!
+        run_lane rest > "$TestOut/lane-rest.stdout" 2> "$TestOut/lane-rest.stderr" & local rest_pid=$!
+        echo "AxlLib compilation and remaining categories are running in parallel."
+        wait "$comp_pid" || parallel_status=1
+        cat "$TestOut/lane-comp.stdout" || parallel_status=1
+        cat "$TestOut/lane-comp.stderr" >&2 || parallel_status=1
+        wait "$rest_pid" || parallel_status=1
+        cat "$TestOut/lane-rest.stdout" || parallel_status=1
+        cat "$TestOut/lane-rest.stderr" >&2 || parallel_status=1
+        for group in ok fix diff err; do
+            cat "$TestOut/lane-comp/tout-$group.log" "$TestOut/lane-rest/tout-$group.log" > "$TestOut/tout-$group.log" || parallel_status=1
+        done
+        for lane in comp rest; do
+            [ ! -s "$TestOut/lane-$lane.stderr" ] || parallel_status=1
+            cat "$TestOut/lane-$lane/timing.tsv"
+        done
+        echo "Parallel AxlLib category logs: $TestOut/lane-{comp,rest}.*"
     else
-        if [ "${ALDOR_RUNTIME_BLOCKED:-0}" != 1 ]; then
-            doTestIf $diffArg $kind script $mode ok   "$TMP_OK"   ${ScriptOk[@]}
-            doTestIf $diffArg $kind script $mode fix  "$TMP_FIX"  ${ScriptFix[@]}
-            doTestIf $diffArg $kind script $mode diff "$TMP_DIFF" ${ScriptDiff[@]}
-            doTestIf $diffArg $kind script $mode err  "$TMP_ERR"  ${ScriptErr[@]}
-        fi
-
-        doTestIf $diffArg $kind phase  $mode ok   "$TMP_OK"   ${PhaseOk[@]}
-        doTestIf $diffArg $kind phase  $mode fix  "$TMP_FIX"  ${PhaseFix[@]}
-        doTestIf $diffArg $kind phase  $mode diff "$TMP_DIFF" ${PhaseDiff[@]}
-        doTestIf $diffArg $kind phase  $mode err  "$TMP_ERR"  ${PhaseErr[@]}
-
-        doTestIf $diffArg $kind gen    $mode ok   "$TMP_OK"   ${GenOk[@]}
-        doTestIf $diffArg $kind gen    $mode fix  "$TMP_FIX"  ${GenFix[@]}
-        doTestIf $diffArg $kind gen    $mode diff "$TMP_DIFF" ${GenDiff[@]}
-        doTestIf $diffArg $kind gen    $mode err  "$TMP_ERR"  ${GenErr[@]}
-
-        doTestIf $diffArg $kind comp   $mode ok   "$TMP_OK"   ${CompOk[@]}
-        doTestIf $diffArg $kind comp   $mode fix  "$TMP_FIX"  ${CompFix[@]}
-        doTestIf $diffArg $kind comp   $mode diff "$TMP_DIFF" ${CompDiff[@]}
-        doTestIf $diffArg $kind comp   $mode err  "$TMP_ERR"  ${CompErr[@]}
-
-        if [ "${ALDOR_RUNTIME_BLOCKED:-0}" != 1 ]; then
-            doTestIf $diffArg $kind int    $mode ok   "$TMP_OK"   ${IntOk[@]}
-            doTestIf $diffArg $kind int    $mode fix  "$TMP_FIX"  ${IntFix[@]}
-            doTestIf $diffArg $kind int    $mode diff "$TMP_DIFF" ${IntDiff[@]}
-            doTestIf $diffArg $kind int    $mode err  "$TMP_ERR"  ${IntErr[@]}
-
-            doTestIf $diffArg $kind run    $mode ok   "$TMP_OK"   ${RunOk[@]}
-            doTestIf $diffArg $kind run    $mode fix  "$TMP_FIX"  ${RunFix[@]}
-            doTestIf $diffArg $kind run    $mode diff "$TMP_DIFF" ${RunDiff[@]}
-            doTestIf $diffArg $kind run    $mode err  "$TMP_ERR"  ${RunErr[@]}
-        fi
-
-        doTestIf $diffArg $kind errs   $mode ok   "$TMP_OK"   ${ErrOk[@]}
-        doTestIf $diffArg $kind errs   $mode fix  "$TMP_FIX"  ${ErrFix[@]}
-        doTestIf $diffArg $kind errs   $mode diff "$TMP_DIFF" ${ErrDiff[@]}
-        doTestIf $diffArg $kind errs   $mode err  "$TMP_ERR"  ${ErrErr[@]}
+        run_classes
     fi
     cat "$TMP_OK" "$TMP_FIX" "$TMP_DIFF" "$TMP_ERR" >> "$TMP_ALL"
 
@@ -135,7 +176,7 @@ doTest() { (
     # Historical diff/err classifications are diagnostic debt.  The release
     # gate is driven by deviations in groups expected to be correct and by
     # entries explicitly marked FIX-priority.
-    local overall=0 nbad
+    local overall=$parallel_status nbad
     if isWanted "$mode" ok ; then
         nbad=`countTestLines '^>> .*(DIFFERENT.*|ERROR)$' "$TMP_OK"`
         [ "$nbad" -eq 0 ] || overall=1
@@ -157,13 +198,16 @@ doTest() { (
     # Full diff bodies remain in tout-*.log and the top-level test.log.
     local RESULTS_TSV="$TestOut/results.tsv"
     printf 'suite\tclass\ttest\tkind\tstatus\n' > "$RESULTS_TSV"
-    local cls lf line name kind status rest
-    for cls in ok fix diff err ; do
+    local cls lf line name kind status rest classes="ok fix diff err"
+    # Explicit subjects write directly to TMP_ALL rather than a class log.
+    [ $# -eq 0 ] || classes="all"
+    for cls in $classes ; do
         case "$cls" in
             ok)   lf="$TMP_OK" ;;
             fix)  lf="$TMP_FIX" ;;
             diff) lf="$TMP_DIFF" ;;
             err)  lf="$TMP_ERR" ;;
+            all)  lf="$TMP_ALL" ;;
         esac
         while IFS= read -r line ; do
             case "$line" in
@@ -206,7 +250,11 @@ doTestIf() {
     shift 6
 
     local wantArg=""
-    if [ wantKind != all ] ; then wantArg="-only $wantKind" ; fi
+    if [ "$wantKind" != all ]; then
+        wantArg="-only $wantKind"
+    elif [ "$userKind" != all ]; then
+        wantArg="-only $userKind"
+    fi
 
     # Convert diffArg to testaldor argument.
     case $diffArg in
@@ -221,6 +269,10 @@ doTestIf() {
     if isWanted $userKind $wantKind  $userMode $wantMode ; then
         echo "============ $wantKind $wantMode ============"
         2>&1 doTestAldor $diffArg $wantArg $flist | tee -a "$logFile"
+        local pipeline_status=("${PIPESTATUS[@]}") code
+        for code in "${pipeline_status[@]}"; do
+            [ "$code" -eq 0 ] || return "$code"
+        done
     fi
 }
 

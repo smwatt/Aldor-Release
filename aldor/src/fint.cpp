@@ -16,16 +16,36 @@
 
 #include "axlobs.h"
 
+#include <cstring>
+#include <limits>
+#include <unordered_map>
+#include <unordered_set>
+
 #include "syscmd.h"
 #include "foam_c.h"
 #include "fint.h"
+#include "foamc_fint.hpp"
+#include "platform.h"
 
 ALDOR_C void *gcTimer(void);
 #include "cxxexcept.h"
 #include "output.h"
 #include "phase.h"
 #include "cmdline.h"
+#include "optfoam.h"
+#include <alloca.h>
+#if defined(ENV_POSIX) || defined(ENV_CYGWIN)
+# include <sys/mman.h>
+# include <unistd.h>
+#endif
 
+#if CC_HAS_C_MUSTTAIL
+# define FINT_BRIDGE_MUSTTAIL __attribute__((musttail))
+# define FINT_BRIDGE_HAS_MUSTTAIL 1
+#else
+# define FINT_BRIDGE_MUSTTAIL
+# define FINT_BRIDGE_HAS_MUSTTAIL 0
+#endif
 
 
 /* #define FiBool               FiWord  */
@@ -72,43 +92,118 @@ struct progInfo {
         UByte           * denv;                 /* DEnv       */
         UByte           denvsCount;
 
+        struct fintClosureEntry *bridge;     /* private invocation adapter */
+        bool                     usesOwnEnv; /* includes elided chain links */
+        int                      dataInputCount, dataInputLocal;
+        FiProgPos                dataInputBody;
         FiWord          _progInfo;              /* $$ REMOVE when interfaced w/h C */
 };
 
 typedef struct progInfo * ProgInfo;
-typedef union  dataObj  * DataObj;
+#define dataObj FiEnvCell
+typedef union FiEnvCell * DataObj;
 typedef struct mFmt     * MFmt;
 typedef struct shDataObj* ShDataObj;
 
-union  dataObj {
-        FiNil           _fiNil; /*  (fiNil already defined!) */
-        FiWord          fiWord;
-        FiArb           fiArb;
-        FiPtr           fiPtr;
-        FiBool          fiBool;
-        FiByte          fiByte;
-        FiHInt          fiHInt;
-        FiSInt          fiSInt;
-        FiChar          fiChar;
-        FiArr           fiArr;
-        FiRec           fiRec;
-        FiTR            fiTR;
-        FiProgPos       fiProgPos;
-        FiClos          fiClos;
-        FiEnv           fiEnv;
-        FiBInt          fiBInt;
-        FiSFlo          fiSFlo;
-        FiDFlo          fiDFlo;
-        FiProg          fiProg;
-        /* -------- for internal use: -------------- */
-        FiFluid         fiFluid;
-        DataObj         ptr;
-        FiProgPos       * labels;
-        ProgInfo        progInfo;
-        FintUnit        fiUnit;
-        MFmt            mFmt;
-
-};
+/* Copy exactly the scalar's storage width, including array-element references. */
+static FiBits128 fintBitsGet(const void *v, int type)
+{
+        switch (foamFixedBitWidth(type)) {
+        case 1: {
+                FiBits1 raw;
+                memcpy(&raw, v, sizeof(raw));
+                return fiBitsFrom64(raw);
+        }
+        case 2: {
+                FiBits2 raw;
+                memcpy(&raw, v, sizeof(raw));
+                return fiBitsFrom64(raw);
+        }
+        case 4: {
+                FiBits4 raw;
+                memcpy(&raw, v, sizeof(raw));
+                return fiBitsFrom64(raw);
+        }
+        case 8: {
+                FiBits8 raw;
+                memcpy(&raw, v, sizeof(raw));
+                return fiBitsFrom64(raw);
+        }
+        case 16: {
+                FiBits16 raw;
+                memcpy(&raw, v, sizeof(raw));
+                return fiBitsFrom64(raw);
+        }
+        case 32: {
+                FiBits32 raw;
+                memcpy(&raw, v, sizeof(raw));
+                return fiBitsFrom64(raw);
+        }
+        case 64: {
+                FiBits64 raw;
+                memcpy(&raw, v, sizeof(raw));
+                return fiBitsFrom64(raw);
+        }
+        case 128: {
+                FiBits128 raw;
+                memcpy(&raw, v, sizeof(raw));
+                return raw;
+        }
+        default:
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           strPrintf("unsupported scalar carrier %d", type));
+                return fiBitsFrom64(0);
+        }
+}
+static void fintBitsSet(void *v, int type, FiBits128 bits)
+{
+        bits = fiBitsMask(foamFixedBitWidth(type), bits);
+        switch (foamFixedBitWidth(type)) {
+        case 1: {
+                FiBits1 raw = (FiBits1) bits.lo;
+                memcpy(v, &raw, sizeof(raw));
+                break;
+        }
+        case 2: {
+                FiBits2 raw = (FiBits2) bits.lo;
+                memcpy(v, &raw, sizeof(raw));
+                break;
+        }
+        case 4: {
+                FiBits4 raw = (FiBits4) bits.lo;
+                memcpy(v, &raw, sizeof(raw));
+                break;
+        }
+        case 8: {
+                FiBits8 raw = (FiBits8) bits.lo;
+                memcpy(v, &raw, sizeof(raw));
+                break;
+        }
+        case 16: {
+                FiBits16 raw = (FiBits16) bits.lo;
+                memcpy(v, &raw, sizeof(raw));
+                break;
+        }
+        case 32: {
+                FiBits32 raw = (FiBits32) bits.lo;
+                memcpy(v, &raw, sizeof(raw));
+                break;
+        }
+        case 64: {
+                FiBits64 raw = (FiBits64) bits.lo;
+                memcpy(v, &raw, sizeof(raw));
+                break;
+        }
+        case 128: memcpy(v, &bits, sizeof(bits)); break;
+        default: comsgFatal(NULL, ALDOR_E_ExplicitMsg, strPrintf("unsupported scalar carrier %d", type));
+        }
+}
+static int
+fintBitsSize(int type)
+{
+        int n = foamFixedBitWidth(type);
+        return (n + BYTE_BITS - 1) / BYTE_BITS;
+}
 
 struct mFmt {
         int     fmt;
@@ -126,6 +221,67 @@ struct shDataObj {
 typedef DataObj         * Ref;
 typedef AInt            dataType;
 typedef dataType        * DataType;
+
+/* Interpreter exit states are separate from FOAM types. The interpreted
+ * trampoline consumes interpreted transfers; the bridge consumes compiled
+ * transfers after the interpreter activation has been released. */
+enum FintExitKind {
+        FINT_EXIT_NORMAL_RETURN,
+        FINT_EXIT_INTERPRETED_TAIL,
+        FINT_EXIT_COMPILED_TAIL
+};
+
+#define FINT_TAIL_TRANSFER ((dataType) -1)
+
+struct FintDataInput {
+        const FiWord *words;
+        int           count;
+        FiSInt        extent;
+};
+static void
+fintPublishDataInput(const FintDataInput *input)
+{
+        if (input->extent > FI_GENERIC_TRANSFER_WORDS)
+                fiMustTailEnsureExceptionalBuffer(input->extent);
+        if (input->extent)
+                memcpy(fiDataBuffer(input->extent), input->words,
+                       size_t(input->extent) * sizeof(FiWord));
+}
+
+struct fintTailCall {
+        enum FintExitKind kind;
+        ProgInfo          callee;
+        FiClos            closure;
+        FiEnv             env;
+        dataType          returnType;
+        int               resultFmt;
+        int               resultCount;
+        int               argc;
+        DataObj           args;
+        union dataObj localArgs[FI_GENERIC_ABI_N + FI_GENERIC_TRANSFER_WORDS];
+        int          *argTypes;
+        int     localArgTypes[FI_GENERIC_ABI_N + FI_GENERIC_TRANSFER_WORDS];
+        DataObj argTypeStorage;
+        FiWord  physical[FI_GENERIC_ABI_N];
+        bool    stagedExceptional;
+        FintDataInput dataInput;
+};
+typedef struct fintTailCall FintTailCall;
+
+struct fintInterpreterExit {
+        enum FintExitKind kind;
+        FiClos            closure;
+        FiEnv             env;
+        dataType          returnType;
+        int               resultCount;
+        int               argc;
+        FiWord            physical[FI_GENERIC_ABI_N];
+        FiWord            overflow[FI_GENERIC_TRANSFER_WORDS];
+        DataObj           args;
+        bool              exceptionalPublished;
+        bool              dataCall;
+};
+typedef struct fintInterpreterExit FintInterpreterExit;
 typedef AInt            FintLabel;
 
 /****************************************************************************
@@ -137,6 +293,8 @@ struct lexLevel {
         Fmt             fmtLex;
         int             fmtLexsCount;
         int             fmtSize;
+        int             tailOffset;
+        int             tailStride;
 
 };
 
@@ -166,6 +324,40 @@ struct fintUnit {
 };
 
 typedef struct fintUnit fintUnit;
+
+/* Private invocation metadata, owned/rooted by ProgInfo and retained with its
+ * loaded unit. The separately allocated program has the unchanged FiProg representation;
+ * captured FiEnv chains contain no adapter metadata. */
+struct fintClosureEntry {
+        FiProg   program;
+        FiWord   tag;
+        ProgInfo prog;
+        FintUnit unit;
+        FiEnv    emptyActivationEnv;
+        bool     activationClassified;
+        bool     activationCaptured;
+};
+
+static const FiWord fintClosureEntryTag = (FiWord) 0x46494e54434c4f53UL;
+/* This lookup is used only by Fint, never by generated procedure calls.
+ * Entries are rooted by their retained unit's ProgInfo, not this C++ table. */
+static std::unordered_map<
+        FiProg, struct fintClosureEntry *, std::hash<FiProg>,
+        std::equal_to<FiProg>,
+        StoRootAllocator<std::pair<const FiProg, struct fintClosureEntry *>>>
+        fintBridgePrograms;
+static std::unordered_set<ProgInfo, std::hash<ProgInfo>,
+                          std::equal_to<ProgInfo>, StoRootAllocator<ProgInfo>>
+                                             fintLoadedPrograms;
+static thread_local struct fintClosureEntry *fintPendingEntry;
+ALDOR_C FiWord  fintInterpreterEntry(FiEnv, FiWord, FiWord, FiWord);
+static FiProg   fintInterpreterProgramFor(ProgInfo);
+static ProgInfo fintClosureProgInfo(FiClos);
+static FiEnv    fintClosureLexEnv(FiClos);
+static bool     fintKnownProgInfo(ProgInfo);
+static bool     fintCompiledUniformClosure(FiClos);
+static bool     fintProgCapturesLocalEnv(ProgInfo);
+static void     fintReleaseActivationEnv(ProgInfo);
 
 /**************************************************************************
  *
@@ -299,31 +491,101 @@ typedef struct fintUnit fintUnit;
  * ref is a pointer to a dataObj union
  * expr is a dataObj union
  */
+/* Canonical fields may be narrower or less aligned than private DataObj
+ * cells. Copy their actual C storage width, never a complete evaluation cell. */
+static size_t fintStorageSize(int type);
+local void fintSetMFmt(DataObj, DataObj);
 # define fintSet(type, ref, expr) { \
-   assert(ref != NULL); \
-   switch ((int)type) {  \
-     case FOAM_Char: *(FiChar *)(ref) = (expr).fiChar; break;   \
-     case FOAM_Bool: (ref)->fiBool = (expr).fiBool; break;   \
-     case FOAM_Byte: (ref)->fiByte = (expr).fiByte; break;   \
-     case FOAM_HInt: (ref)->fiHInt = (expr).fiHInt; break;   \
-     case FOAM_SInt: (ref)->fiSInt = (expr).fiSInt; break;   \
-     case FOAM_SFlo: (ref)->fiSFlo = (expr).fiSFlo; break;   \
-     case FOAM_DFlo: (ref)->fiDFlo = (expr).fiDFlo; break;   \
-     case FOAM_Word: (ref)->fiWord = (expr).fiWord; break;   \
-     case FOAM_Arb:  (ref)->fiArb  = (expr).fiArb;  break;   \
-     case FOAM_Ptr:  (ref)->fiPtr  = (expr).fiPtr;  break;   \
-     case FOAM_Rec:  (ref)->fiRec  = (expr).fiRec;  break;   \
-     case FOAM_Arr:  (ref)->fiArr  = (expr).fiArr;  break;   \
-     case FOAM_TR:   (ref)->fiTR   = (expr).fiTR;  break;   \
-     case FOAM_Prog: (ref)->fiProgPos=(expr).fiProgPos; break;\
-     case FOAM_Clos: (ref)->fiClos = (expr).fiClos; break;\
-     case FOAM_Env: (ref)->fiEnv = (expr).fiEnv; break;\
-     case FOAM_NOp: fintSetMFmt((ref), &(expr)); break; \
-     case FOAM_Nil:  (ref)->_fiNil = (expr)._fiNil; break;\
-     case FOAM_BInt:  (ref)->fiBInt = (Ptr) (bintCopy((BInt) (expr).fiBInt)); break;\
-     default: fintWhere(int0);bug("fintSet: type %d unimplemented.", type); \
-     }                                          \
+   union dataObj assignedValue = (expr); \
+   if ((type) == FOAM_NOp) fintSetMFmt((ref), &assignedValue); \
+   else if (foamIsFixedBitType(type)) fintBitsSet((ref), type, fintBitsGet(&assignedValue, type)); \
+   else { \
+     if ((type) == FOAM_BInt) assignedValue.fiBInt = (Ptr)bintCopy((BInt)assignedValue.fiBInt); \
+     memcpy((void *)(ref), &assignedValue, fintStorageSize(type)); \
+   } \
   }
+
+static size_t
+fintStorageSize(int type)
+{
+        if (foamIsFixedBitType(type))
+                return (size_t) fintBitsSize(type);
+        switch (type) {
+#define FINT_SIZE(tag, ctype) case FOAM_##tag: return sizeof(ctype)
+                FINT_SIZE(Box, FiBox);
+                FINT_SIZE(Char, FiChar);
+                FINT_SIZE(Bool, FiBool);
+                FINT_SIZE(Byte, FiByte);
+                FINT_SIZE(HInt, FiHInt);
+                FINT_SIZE(SInt, FiSInt);
+                FINT_SIZE(SFlo, FiSFlo);
+                FINT_SIZE(DFlo, FiDFlo);
+                FINT_SIZE(Word, FiWord);
+                FINT_SIZE(Arb, FiArb);
+                FINT_SIZE(Nil, FiNil);
+                FINT_SIZE(RepCell, FiRepCell);
+        default:
+                return sizeof(FiPtr); /* pointer-valued FOAM types */
+#undef FINT_SIZE
+        }
+}
+
+static size_t
+fintStorageAlign(int type)
+{
+        /* Legacy IntN tags and BitsN share the same physical carriers. */
+        switch (foamFixedBitWidth(type)) {
+        case 1:
+        case 2:
+        case 4:
+        case 8:
+                return alignof(FiBits8);
+        case 16:
+                return alignof(FiBits16);
+        case 32:
+                return alignof(FiBits32);
+        case 64:
+                return alignof(FiBits64);
+        case 128:
+                return alignof(FiBits128);
+        default:
+                break;
+        }
+        switch (type) {
+#define FINT_ALIGN(tag, ctype) case FOAM_##tag: return alignof(ctype)
+                FINT_ALIGN(Box, FiBox);
+                FINT_ALIGN(Char, FiChar);
+                FINT_ALIGN(Bool, FiBool);
+                FINT_ALIGN(Byte, FiByte);
+                FINT_ALIGN(HInt, FiHInt);
+                FINT_ALIGN(SInt, FiSInt);
+                FINT_ALIGN(SFlo, FiSFlo);
+                FINT_ALIGN(DFlo, FiDFlo);
+                FINT_ALIGN(Word, FiWord);
+                FINT_ALIGN(Arb, FiArb);
+                FINT_ALIGN(Nil, FiNil);
+                FINT_ALIGN(RepCell, FiRepCell);
+                FINT_ALIGN(Bits1, FiBits1);
+                FINT_ALIGN(Bits2, FiBits2);
+                FINT_ALIGN(Bits4, FiBits4);
+                FINT_ALIGN(Bits8, FiBits8);
+                FINT_ALIGN(Bits16, FiBits16);
+                FINT_ALIGN(Bits32, FiBits32);
+                FINT_ALIGN(Bits64, FiBits64);
+                FINT_ALIGN(Bits128, FiBits128);
+        default:
+                return alignof(FiPtr);
+#undef FINT_ALIGN
+        }
+}
+
+static void
+fintLoadField(int type, DataObj result, const void *field)
+{
+        union dataObj value = {};
+        memcpy(&value, field, fintStorageSize(type));
+        fintSet(type, result, value);
+}
 
 # define fintASetElem(type, ref, n, expr) { \
    switch ((int)type) { \
@@ -337,7 +599,16 @@ typedef struct fintUnit fintUnit;
     case FOAM_SFlo: ((FiSFlo *)((ref)->fiArr))[(n)] = (expr).fiSFlo; break; \
     case FOAM_DFlo: ((FiDFlo *)((ref)->fiArr))[(n)] = (expr).fiDFlo; break; \
     case FOAM_Word: ((FiWord *)((ref)->fiArr))[(n)] = (expr).fiWord; break; \
-    default: fintWhere(int0);bug("fintASetElem: type %d unimplemented.", type); \
+    case FOAM_Box: ((FiBox *)((ref)->fiArr))[(n)] = (expr).fiBox; break; \
+    case FOAM_Env: ((FiEnv *)((ref)->fiArr))[(n)] = (expr).fiEnv; break; \
+    case FOAM_Clos: ((FiClos *)((ref)->fiArr))[(n)] = (expr).fiClos; break; \
+    case FOAM_Ptr: ((FiPtr *)((ref)->fiArr))[(n)] = (expr).fiPtr; break; \
+    case FOAM_Arr: ((FiArr *)((ref)->fiArr))[(n)] = (expr).fiArr; break; \
+    case FOAM_Rec: ((FiRec *)((ref)->fiArr))[(n)] = (expr).fiRec; break; \
+    case FOAM_RRec: ((FiRRec *)((ref)->fiArr))[(n)] = (expr).fiPtr; break; \
+    case FOAM_TR: ((FiWord *)((ref)->fiArr))[(n)] = (FiWord)(uintptr_t)(expr).fiPtr; break; \
+    default: if (foamIsFixedBitType(type)) fintBitsSet((DataObj)((char *)(ref)->fiArr + (n)*fintBitsSize(type)), type, fintBitsGet(&(expr), type)); \
+      else { fintWhere(int0);bug("fintASetElem: type %d unimplemented.", type); } \
     } \
 }
 
@@ -352,7 +623,16 @@ typedef struct fintUnit fintUnit;
     case FOAM_SFlo: (pdata)->fiSFlo = ((FiSFlo *)((ref)->fiArr))[(n)]; break; \
     case FOAM_DFlo: (pdata)->fiDFlo = ((FiDFlo *)((ref)->fiArr))[(n)]; break; \
     case FOAM_Word: (pdata)->fiWord = ((FiWord *)((ref)->fiArr))[(n)]; break; \
-    default: fintWhere(int0);bug("fintAGetElem: type %d unimplemented.", type); \
+    case FOAM_Box: (pdata)->fiBox = ((FiBox *)((ref)->fiArr))[(n)]; break; \
+    case FOAM_Env: (pdata)->fiEnv = ((FiEnv *)((ref)->fiArr))[(n)]; break; \
+    case FOAM_Clos: (pdata)->fiClos = ((FiClos *)((ref)->fiArr))[(n)]; break; \
+    case FOAM_Ptr: (pdata)->fiPtr = ((FiPtr *)((ref)->fiArr))[(n)]; break; \
+    case FOAM_Arr: (pdata)->fiArr = ((FiArr *)((ref)->fiArr))[(n)]; break; \
+    case FOAM_Rec: (pdata)->fiRec = ((FiRec *)((ref)->fiArr))[(n)]; break; \
+    case FOAM_RRec: (pdata)->fiPtr = ((FiRRec *)((ref)->fiArr))[(n)]; break; \
+    case FOAM_TR: (pdata)->fiPtr = (FiPtr)(uintptr_t)((FiWord *)((ref)->fiArr))[(n)]; break; \
+    default: if (foamIsFixedBitType(type)) fintBitsSet(pdata, type, fintBitsGet((DataObj)((char *)(ref)->fiArr + (n)*fintBitsSize(type)), type)); \
+      else { fintWhere(int0);bug("fintAGetElem: type %d unimplemented.", type); } \
     } \
 }
 
@@ -367,7 +647,16 @@ typedef struct fintUnit fintUnit;
     case FOAM_SFlo:(pdata)=(DataObj)(((FiSFlo *)((ref)->fiArr)) + (n)); break;\
     case FOAM_DFlo:(pdata)=(DataObj)(((FiDFlo *)((ref)->fiArr)) + (n)); break;\
     case FOAM_Word:(pdata)=(DataObj)(((FiWord *)((ref)->fiArr)) + (n)); break;\
-    default: fintWhere(int0);bug("fintAGetElemRef: type %d unimplemented.", type); \
+    case FOAM_Box:(pdata)=(DataObj)(((FiBox *)((ref)->fiArr)) + (n)); break;\
+    case FOAM_Env:(pdata)=(DataObj)(((FiEnv *)((ref)->fiArr)) + (n)); break;\
+    case FOAM_Clos:(pdata)=(DataObj)(((FiClos *)((ref)->fiArr)) + (n)); break;\
+    case FOAM_Ptr:(pdata)=(DataObj)(((FiPtr *)((ref)->fiArr)) + (n)); break;\
+    case FOAM_Arr:(pdata)=(DataObj)(((FiArr *)((ref)->fiArr)) + (n)); break;\
+    case FOAM_Rec:(pdata)=(DataObj)(((FiRec *)((ref)->fiArr)) + (n)); break;\
+    case FOAM_RRec:(pdata)=(DataObj)(((FiRRec *)((ref)->fiArr)) + (n)); break;\
+    case FOAM_TR:(pdata)=(DataObj)(((FiWord *)((ref)->fiArr)) + (n)); break;\
+    default: if (foamIsFixedBitType(type)) (pdata) = (DataObj)((char *)(ref)->fiArr + (n)*fintBitsSize(type)); \
+      else { fintWhere(int0);bug("fintAGetElemRef: type %d unimplemented.", type); } \
     } \
 }
 
@@ -389,8 +678,10 @@ typedef struct fintUnit fintUnit;
          case FOAM_Clos: (x) = sizeof(FiClos); break; \
          case FOAM_Ptr: (x) = sizeof(FiPtr); break; \
          case FOAM_Word: (x) = sizeof(FiWord); break; \
+         case FOAM_RRec: (x) = sizeof(FiRRec); break; \
          case FOAM_Arb: (x) = sizeof(FiArb); break; \
          case FOAM_Nil: (x) = sizeof(FiNil); break; \
+         case FOAM_RepCell: (x) = sizeof(FiRepCell); break; \
          default: fintWhere(int0);bug("fintGetTypeSize: type %d unimplemented.", type); \
   }}
 
@@ -424,9 +715,9 @@ typedef struct fintUnit fintUnit;
         strncpy(s, fintGetn(cc), cc)
 
 #define FOAM_NARY               (-1)
-#define FOAM_FORMAT_GET(tag)       ((tag)<FFO_ORIGIN? 0:FOAM_FORMAT_GET_X(tag))
+#define FOAM_FORMAT_GET(tag)       foamWireFormat(tag)
 #define FOAM_FORMAT_GET_X(tag)      (((tag)-FFO_ORIGIN)/FFO_SPAN)
-#define FOAM_FORMAT_REMOVE(tag,fmt) ((tag) - (fmt)*FFO_SPAN)
+#define FOAM_FORMAT_REMOVE(tag,fmt) foamWireDecode(tag, fmt)
 #define FOAM_FORMAT_FOR(n) \
         ((long)(n) <= MAX_BYTE ? 1 : 0)
 
@@ -468,11 +759,11 @@ typedef struct fintUnit fintUnit;
  *
  * * Stack Chaining
  * In order to provide a virtually infinite stack, the interpreter stack is
- * organized as a list of stack. Every element has size STACK_SIZE. The
- * starting stack is <headStack>. If a stackFrameAlloc or stackAlloc operation
- * needs X bytes and such amount is not available in the current stack, then
- * a new stack of size STACK_SIZE is dynamically allocated and is chained to
- * the previous stack.
+ * organized as a list of segments, with STACK_SIZE as the default capacity.
+ * A larger individual allocation gets a segment sized for that request.
+ * Three private cells at the allocation base hold its capacity, predecessor
+ * and cached next segment. Keep that base rooted, not an interior pointer. No frame or lexical level
+ * is moved, including when the cached chain is replaced by a larger segment.
  *************************************************************************/
 
 # define        PAR_OFFSET              9
@@ -480,6 +771,33 @@ typedef struct fintUnit fintUnit;
 
 
 # define        STACK_SIZE              3000
+# define        STACK_METADATA          3
+
+local size_t
+stackCapacity(DataObj segment)
+{
+        return size_t(segment[0].fiWord);
+}
+
+local DataObj &
+stackNext(DataObj segment)
+{
+        return segment[2].ptr;
+}
+
+local DataObj &
+stackPrevious(DataObj segment)
+{
+        return segment[1].ptr;
+}
+
+local bool
+stackContains(DataObj segment, DataObj cell)
+{
+        uintptr_t base = (uintptr_t) segment, address = (uintptr_t) cell;
+        return address >= base &&
+               address - base < stackCapacity(segment) * sizeof(union dataObj);
+}
 
 /* Description of a procedure stack frame header: */
 
@@ -494,12 +812,12 @@ typedef struct fintUnit fintUnit;
 # define        stackFrameFluids(b)     ((b)[8].ptr)
 
 # define        stackAlloc(ptr0,num)    { \
-         if (sp + num >= stack + STACK_SIZE -10)  stackChain(num); \
+         stackEnsure(num); \
          (ptr0) = sp; sp += (num); \
          }
 
 # define        stackFrameAlloc(nParam) { \
-         if (sp + PAR_OFFSET + nParam >= stack + STACK_SIZE -10)  stackChain(nParam+PAR_OFFSET); \
+         stackEnsure(size_t(nParam) + PAR_OFFSET); \
          sp->ptr = bp; \
          bp = sp; \
          sp += 2; \
@@ -522,8 +840,8 @@ typedef struct fintUnit fintUnit;
           unit = bp[7].fiUnit; \
           fluidValues = bp[8].ptr; \
           tape = fintUnitTape(unit); \
-          if (bp < stack || bp >= stack + STACK_SIZE) { sp = stack[1].ptr; stack = stack[0].ptr; }\
-          else sp = bp; \
+          while (!stackContains(stack, bp)) stack = stackPrevious(stack);\
+          sp = bp; \
           bp = bp->ptr; \
           lev0= (DataObj) lexEnv->level; }
 
@@ -542,8 +860,13 @@ typedef struct fintUnit fintUnit;
 
 # define        fintClosMake(cl,en,pr)   {  \
            (cl) = (FiClos) fintAlloc(struct _FiClos,1); \
-           (cl)->prog = (FiProg) (pr).fiProgPos;  \
-           (cl)->env =  (en).fiEnv;}
+           if (optIsMustTailWanted() || fintBridgeEnabled) { \
+             (cl)->prog = fintInterpreterProgramFor((ProgInfo)(pr).fiProgPos);  \
+             (cl)->env = (en).fiEnv; \
+           } else { \
+             (cl)->prog = (FiProg) (pr).fiProgPos;  \
+             (cl)->env = (en).fiEnv; \
+           }}
 
 /*
  * This value is the number of stack frames printed before executing an
@@ -560,6 +883,404 @@ typedef struct fintUnit fintUnit;
 # define fintFree(p)            stoFree((p))
 # define fintFree0(p)           if (p) stoFree(p)
 
+static bool fintHasInterpreterClosures;
+static bool fintBridgeEnabled;
+
+static bool
+fintUniformWordType(int type)
+{
+        /* The interpreter preserves SInt while the uniform ABI transports
+         * the same native-width bits using the FiWord physical carrier. */
+        return type == FOAM_Word || type == FOAM_SInt;
+}
+
+/* A closure is a pointer-sized logical value transported in the same FiWord
+ * register as scalar words. The FOAM interpreter retains its logical tag. */
+static bool
+fintUniformCarrierType(int type)
+{
+        int width = foamFixedBitWidth(type);
+        if (width >= 1 && width <= FI_GENERIC_ABI_WORD_BITS)
+                return true;
+        if (type == FOAM_Box)
+                return sizeof(FiBox) <= sizeof(FiWord);
+        switch (type) {
+        case FOAM_Nil:
+        case FOAM_Char:
+        case FOAM_Bool:
+        case FOAM_Byte:
+        case FOAM_HInt:
+        case FOAM_SFlo:
+        case FOAM_DFlo:
+        case FOAM_Arb:
+        case FOAM_BInt:
+        case FOAM_Env:
+        case FOAM_Prog:
+        case FOAM_Clos:
+        case FOAM_Arr:
+        case FOAM_TR:
+        case FOAM_Ptr:
+        case FOAM_RRec:
+        case FOAM_CEnv:
+        case FOAM_CProg:
+                return true;
+        default:
+                return fintUniformWordType(type);
+        }
+}
+
+static bool
+fintUniformSameCarrier(int left, int right)
+{
+        return left == right ||
+               (fintUniformWordType(left) && fintUniformWordType(right));
+}
+
+static bool
+fintUniformVoidProcedure(ProgInfo p)
+{
+        return p && progInfoRetType(p) == FOAM_NOp &&
+               (progInfoMValFmt(p) == 0 ||
+                progInfoMValFmt(p) == emptyFormatSlot);
+}
+
+static int
+fintUniformResultCount(ProgInfo p)
+{
+        int format;
+        if (!p)
+                return -1;
+        if (progInfoRetType(p) != FOAM_NOp)
+                return 1;
+        format = progInfoMValFmt(p);
+        if (format == 0 || format == emptyFormatSlot)
+                return 0;
+        if (format < 0 || format >= fintUnitLexLevelsCount(progInfoUnit(p)))
+                return -1;
+        return fintUnitLexsCount(progInfoUnit(p), format);
+}
+
+static int
+fintResultFormatType(FintUnit u, int format, int index)
+{
+        return fintUnitLexLevels(u)[format].fmtLex[index].type;
+}
+
+static bool
+fintUniformResultFormat(FintUnit u, int format, int expected)
+{
+        if (expected < 0)
+                return false;
+        if (expected == 0)
+                return format == 0 || format == emptyFormatSlot ||
+                       (u && format > 0 && format < fintUnitLexLevelsCount(u) &&
+                        fintUnitLexsCount(u, format) == 0);
+        if (!u || format <= 0 || format >= fintUnitLexLevelsCount(u) ||
+            fintUnitLexsCount(u, format) != expected)
+                return false;
+        for (int i = 0; i < expected; ++i)
+                if (!fintUniformCarrierType(fintResultFormatType(u, format, i)))
+                        return false;
+        return true;
+}
+
+static bool
+fintUniformResultContractMatches(ProgInfo caller, int callerCount,
+                                 FintUnit callUnit, int callFormat,
+                                 int callCount, int callType)
+{
+        int callerFormat;
+        if (!caller || callerCount != callCount)
+                return false;
+        if (callCount == 0)
+                return true;
+        if (callType != FOAM_NOp) {
+                if (callCount != 1 || !fintUniformCarrierType(callType))
+                        return false;
+                if (progInfoRetType(caller) != FOAM_NOp)
+                        return fintUniformSameCarrier(progInfoRetType(caller),
+                                                      callType);
+                callerFormat = progInfoMValFmt(caller);
+                return callerFormat > 0 &&
+                       callerFormat <
+                               fintUnitLexLevelsCount(progInfoUnit(caller)) &&
+                       fintUnitLexsCount(progInfoUnit(caller), callerFormat) ==
+                               1 &&
+                       fintUniformSameCarrier(
+                               fintResultFormatType(progInfoUnit(caller),
+                                                    callerFormat, 0),
+                               callType);
+        }
+        if (!fintUniformResultFormat(callUnit, callFormat, callCount) ||
+            progInfoRetType(caller) != FOAM_NOp)
+                return false;
+        callerFormat = progInfoMValFmt(caller);
+        if (callerFormat <= 0 ||
+            callerFormat >= fintUnitLexLevelsCount(progInfoUnit(caller)) ||
+            fintUnitLexsCount(progInfoUnit(caller), callerFormat) != callCount)
+                return false;
+        for (int i = 0; i < callCount; ++i)
+                if (!fintUniformSameCarrier(
+                            fintResultFormatType(progInfoUnit(caller),
+                                                 callerFormat, i),
+                            fintResultFormatType(callUnit, callFormat, i)))
+                        return false;
+        return true;
+}
+
+static bool
+fintUniformBridgeProcedure(ProgInfo p)
+{
+        int resultCount = fintUniformResultCount(p);
+        if (!p || resultCount < 0 ||
+            (progInfoRetType(p) != FOAM_NOp &&
+             !fintUniformCarrierType(progInfoRetType(p))))
+                return false;
+        for (int i = 0; i < progInfoParsCount(p); ++i)
+                if (!fintUniformCarrierType(progInfoFmtPar(p)[i].type))
+                        return false;
+        if (progInfoRetType(p) == FOAM_NOp)
+                return fintUniformResultFormat(progInfoUnit(p),
+                                               progInfoMValFmt(p), resultCount);
+        return true;
+}
+
+static FiWord
+fintUniformWordValue(int type, union dataObj value)
+{
+        int width = foamFixedBitWidth(type);
+        if (width >= 1 && width <= FI_GENERIC_ABI_WORD_BITS)
+                return (FiWord) fintBitsGet(&value, type).lo;
+        return type == FOAM_Box     ? (FiWord) value.fiBox
+               : type == FOAM_SFlo  ? (FiWord) fiBits32FromSFlo(value.fiSFlo)
+               : type == FOAM_DFlo  ? (FiWord) fiBits64FromDFlo(value.fiDFlo)
+               : type == FOAM_Clos  ? (FiWord) value.fiClos
+               : type == FOAM_Arr   ? (FiWord) value.fiArr
+               : type == FOAM_TR    ? (FiWord) value.fiTR
+               : type == FOAM_Ptr   ? (FiWord) value.fiPtr
+               : type == FOAM_RRec  ? (FiWord) value.fiRec
+               : type == FOAM_CEnv  ? (FiWord) value.fiEnv
+               : type == FOAM_CProg ? (FiWord) value.fiProgPos
+               : type == FOAM_Env   ? (FiWord) value.fiEnv
+               : type == FOAM_Prog  ? (FiWord) value.fiProgPos
+               : type == FOAM_BInt  ? (FiWord) value.fiBInt
+               : type == FOAM_Nil   ? (FiWord) value._fiNil
+               : type == FOAM_SInt  ? (FiWord) value.fiSInt
+               : type == FOAM_Arb   ? (FiWord) value.fiArb
+               : type == FOAM_Bool  ? (FiWord) value.fiBool
+               : type == FOAM_Char  ? (FiWord) value.fiChar
+               : type == FOAM_Byte  ? (FiWord) value.fiByte
+               : type == FOAM_HInt  ? (FiWord) value.fiHInt
+                                    : value.fiWord;
+}
+
+static void
+fintUniformSetValue(int type, DataObj result, FiWord value)
+{
+        int width = foamFixedBitWidth(type);
+        if (width >= 1 && width <= FI_GENERIC_ABI_WORD_BITS)
+                fintBitsSet(result, type, fiBitsFrom64((uint64_t) value));
+        else if (type == FOAM_Box)
+                result->fiBox = (FiBox) value;
+        else if (type == FOAM_SFlo)
+                result->fiSFlo = fiSFloFromBits32((FiBits32) value);
+        else if (type == FOAM_DFlo)
+                result->fiDFlo = fiDFloFromBits64((FiBits64) value);
+        else if (type == FOAM_Clos)
+                result->fiClos = (FiClos) value;
+        else if (type == FOAM_Arr)
+                result->fiArr = (FiArr) value;
+        else if (type == FOAM_TR)
+                result->fiTR = (FiTR) value;
+        else if (type == FOAM_Ptr)
+                result->fiPtr = (FiPtr) value;
+        else if (type == FOAM_RRec)
+                result->fiRec = (FiRec) value;
+        else if (type == FOAM_CEnv)
+                result->fiEnv = (FiEnv) value;
+        else if (type == FOAM_CProg)
+                result->fiProgPos = (FiProgPos) value;
+        else if (type == FOAM_Env)
+                result->fiEnv = (FiEnv) value;
+        else if (type == FOAM_Prog)
+                result->fiProgPos = (FiProgPos) value;
+        else if (type == FOAM_BInt)
+                result->fiBInt = (FiBInt) value;
+        else if (type == FOAM_Nil)
+                result->_fiNil = (FiNil) value;
+        else if (type == FOAM_SInt)
+                result->fiSInt = fiBitsToSInt((uint64_t) value);
+        else if (type == FOAM_Arb)
+                result->fiArb = fiBitsToSInt((uint64_t) value);
+        else if (type == FOAM_Bool)
+                result->fiBool = fiBitsToSInt((uint64_t) value);
+        else if (type == FOAM_Char)
+                result->fiChar = (FiChar) value;
+        else if (type == FOAM_Byte)
+                result->fiByte = (FiByte) value;
+        else if (type == FOAM_HInt)
+                result->fiHInt = fiBitsToHInt((uint64_t) value);
+        else
+                result->fiWord = value;
+}
+
+/* A four-argument uniform entry has no program argument. A procedure-owned
+ * tail-jump adapter supplies that information without altering the captured
+ * environment or any ordinary compiled call. Only bridge creation maps code.
+ * Fint is single-threaded: these adapters belong to their creating thread,
+ * like its execution registers and live interpreter context. */
+static FiFun
+fintMakeEntryAdapter(struct fintClosureEntry *entry)
+{
+#if ((defined(ENV_POSIX) || defined(ENV_CYGWIN)) && \
+     (defined(HW_ARM64) || defined(HW_X86_64))) || \
+    (defined(ENV_POSIX) && defined(HW_RISCV64))
+        size_t bytes = (size_t) sysconf(_SC_PAGESIZE);
+        void  *code = mmap(NULL, bytes, PROT_READ | PROT_WRITE,
+                           MAP_PRIVATE | MAP_ANON, -1, 0);
+        if (code == MAP_FAILED)
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "cannot allocate interpreter entry adapter");
+# if defined(HW_ARM64) || defined(HW_RISCV64)
+#  if defined(HW_ARM64)
+        /* x0..x3 and LR are unchanged; x16/x17 are ABI scratch registers. */
+        const uint32_t instructions[] = {0x580000d0, 0x580000f1, 0xf9000211,
+                                         0x580000f0, 0xd61f0200, 0xd503201f};
+#  else
+        /* RV64: t0 points at this entry, followed at byte 24 by the
+         * aligned literals. Publish to the creating thread's pending slot
+         * and jump without linking. Leave a0..a3, ra, sp and tp intact. */
+        const uint32_t instructions[] = {
+                0x00000297, /* auipc t0, 0     */
+                0x0182b303, /* ld    t1, 24(t0) */
+                0x0202b383, /* ld    t2, 32(t0) */
+                0x00733023, /* sd    t2, 0(t1)  */
+                0x0282b283, /* ld    t0, 40(t0) */
+                0x00028067  /* jr    t0         */
+        };
+        static_assert(sizeof(instructions) == 24 && sizeof(uintptr_t) == 8);
+#  endif
+        uintptr_t      literals[] = {(uintptr_t) &fintPendingEntry,
+                                     (uintptr_t) entry,
+                                     (uintptr_t) &fintInterpreterEntry};
+        memcpy(code, instructions, sizeof(instructions));
+        memcpy((char *) code + sizeof(instructions), literals,
+               sizeof(literals));
+# else
+        /* r10/r11 are scratch on both SysV and Win64.  Preserve arguments,
+         * return address and any caller-provided shadow space. */
+        unsigned char instructions[] = {
+                0x49, 0xbb, 0, 0, 0, 0, 0, 0, 0,    0,    0x49, 0xba,
+                0,    0,    0, 0, 0, 0, 0, 0, 0x4d, 0x89, 0x13, 0x49,
+                0xbb, 0,    0, 0, 0, 0, 0, 0, 0,    0x41, 0xff, 0xe3};
+        uintptr_t target = (uintptr_t) &fintPendingEntry;
+        memcpy(instructions + 2, &target, sizeof(target));
+        target = (uintptr_t) entry;
+        memcpy(instructions + 12, &target, sizeof(target));
+        target = (uintptr_t) &fintInterpreterEntry;
+        memcpy(instructions + 25, &target, sizeof(target));
+        memcpy(code, instructions, sizeof(instructions));
+# endif
+        if (mprotect(code, bytes, PROT_READ | PROT_EXEC) != 0) {
+                munmap(code, bytes);
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "cannot protect interpreter entry adapter");
+        }
+        __builtin___clear_cache((char *) code, (char *) code + bytes);
+        /* Units with escaped closures are retained by fintFini. The code page
+         * has the same process lifetime; its literals are not collector roots. The
+         * descriptor itself is rooted through its ProgInfo, never through code. */
+        return (FiFun) code;
+#else
+        (void) entry;
+        comsgFatal(
+                NULL, ALDOR_E_ExplicitMsg,
+                "interpreter uniform entry adapters unsupported on this host");
+        return (FiFun) 0;
+#endif
+}
+
+static FiProg
+fintInterpreterProgramFor(ProgInfo p)
+{
+        if (!p->bridge) {
+                struct fintClosureEntry *entry =
+                        (struct fintClosureEntry *) fintAlloc(
+                                struct fintClosureEntry, 1);
+                memset(entry, 0, sizeof(*entry));
+                entry->tag = fintClosureEntryTag;
+                entry->prog = p;
+                entry->unit = progInfoUnit(p);
+                entry->program = (FiProg) fintAlloc(struct _FiProg, 1);
+                memset(entry->program, 0, sizeof(*entry->program));
+                entry->program->fcall = fintMakeEntryAdapter(entry);
+                entry->program->data = p->_progInfo;
+                p->bridge = entry;
+                fintBridgePrograms.emplace(entry->program, entry);
+        }
+        fintHasInterpreterClosures = true;
+        return p->bridge->program;
+}
+
+static struct fintClosureEntry *
+fintClosureEntry(FiClos clos)
+{
+        if (!clos || !clos->prog)
+                return NULL;
+        auto found = fintBridgePrograms.find(clos->prog);
+        if (found == fintBridgePrograms.end())
+                return NULL;
+        struct fintClosureEntry *entry = found->second;
+        if (entry->tag != fintClosureEntryTag) {
+                (void) fprintf(stderr,
+                               "invalid interpreted closure descriptor\n");
+                abort();
+        }
+        return entry;
+}
+
+static ProgInfo
+fintClosureProgInfo(FiClos clos)
+{
+        struct fintClosureEntry *entry = fintClosureEntry(clos);
+        if (!entry) {
+                ProgInfo legacy = (ProgInfo) clos->prog;
+                if (fintKnownProgInfo(legacy))
+                        return legacy;
+                (void) fprintf(
+                        stderr,
+                        "unsupported compiled closure in interpreter dispatch\n");
+                abort();
+        }
+        return entry->prog;
+}
+
+/* PRef is the existing mutable program-data word, not invocation metadata.
+ * Private interpreted handles and their promoted native program share it. */
+static FiWord *
+fintProgramData(FiProgPos program)
+{
+        ProgInfo p = (ProgInfo) program;
+        if (fintKnownProgInfo(p))
+                return p->bridge ? &p->bridge->program->data : &p->_progInfo;
+        return &((FiProg) program)->data;
+}
+
+static FiProgPos
+fintClosureProgramValue(FiClos closure)
+{
+        auto *entry = fintClosureEntry(closure);
+        if (entry)
+                return (FiProgPos) entry->prog;
+        return (FiProgPos) closure->prog;
+}
+
+static FiEnv
+fintClosureLexEnv(FiClos clos)
+{
+        /* CEnv is the same canonical captured chain for every closure. */
+        return clos->env;
+}
 
 /**************************************************************************
  *************************************************************************/
@@ -645,6 +1366,7 @@ local long      instrBreak = -1;
 
 
 enum fintForeignTag {
+        FINT_FOREIGN_fiFluidCell,
         FINT_FOREIGN_fputs,
         FINT_FOREIGN_fputss,
         FINT_FOREIGN_fgetss,
@@ -790,9 +1512,61 @@ extern TForm    typeInferAs(Stab, AbSyn, TForm);
 
 local List<FintUnit> fintUnitList;
 local bool      fintInitialized = false;
+/* The collector's explicit root registry does not promise TLS discovery.
+ * Registration is process-global in the current single-collector runtime;
+ * Stage 4D.1 intentionally does not make registration concurrent. */
+local bool      fintThreadStateRooted = false;
 local unsigned  unitId;         /* id number, unique for each unit. */
 local FintUnit  unit;           /* current unit */
 local FintUnit  mainUnit;
+
+/* Legacy interpreter closures still store a ProgInfo pointer directly. Only
+ * accept that representation when pointer identity matches a ProgInfo owned
+ * by a loaded FintUnit; arbitrary FiProg pointers are rejected explicitly. */
+static bool
+fintKnownProgInfo(ProgInfo candidate)
+{
+        return fintLoadedPrograms.find(candidate) != fintLoadedPrograms.end();
+}
+
+/* The interpreter's lexical records are normally left to the store
+ * collector.  Tail replacement can release a noncaptured local level
+ * immediately, which matters in builds whose selected store layer has no
+ * collection implementation.  Conservatively retain it if any procedure in
+ * this FOAM unit can address this format as an enclosing lexical level. */
+static bool
+fintProgCapturesLocalEnv(ProgInfo owner)
+{
+        if (!owner || owner->usesOwnEnv || !progInfoUnit(owner) ||
+            !progInfoDEnv(owner) || !progInfoDEnvsCount(owner))
+                return true;
+        FintUnit ownerUnit = progInfoUnit(owner);
+        UByte    localFormat = progInfoDEnv(owner)[0];
+        for (int i = 0; i < fintUnitConstsCount(ownerUnit); ++i) {
+                if (fintUnitConsts(ownerUnit)[i].type != FOAM_Prog)
+                        continue;
+                ProgInfo nested = fintUnitConstValues(ownerUnit)[i].progInfo;
+                if (!nested || nested == owner)
+                        continue;
+                for (int level = 1; level < progInfoDEnvsCount(nested); ++level)
+                        if (progInfoDEnv(nested)[level] == localFormat)
+                                return true;
+        }
+        return false;
+}
+
+/* A closure whose FiProg is not interpreter-owned and is not a legacy
+ * interpreter ProgInfo is only eligible here when it advertises the new
+ * uniform entry. Raw/foreign and old compiled closures have no such entry. */
+static bool
+fintCompiledUniformClosure(FiClos clos)
+{
+        if (!clos || !clos->prog || fintClosureEntry(clos) != NULL)
+                return false;
+        if (fintKnownProgInfo((ProgInfo) clos->prog))
+                return false;
+        return clos->prog->fcall != (FiFun) 0;
+}
 
 struct mainInfo {
         int globsSize;
@@ -820,8 +1594,194 @@ local ProgInfo  prog;           /* progInfo for the current program */
 local FiProgPos * labels;
 local DataObj   stackBase;
 local int       labelFmt;
+local void      stackEnsure(size_t);
+local DataObj   stackNew(size_t);
+local MutString fintGetn(Length);
+
+/* Copies made on the C stack precede any segmented-stack or activation
+ * allocation. Move them into the callee's scanned stack, then skip the
+ * already executed entry capture. No pointer outlives its activation. */
+static void
+fintInstallDataInput(const FiWord *input)
+{
+        if (prog->dataInputCount < 0)
+                return;
+        size_t  bytes = size_t(prog->dataInputCount) * 2 * sizeof(FiWord);
+        DataObj slots;
+        stackAlloc(slots,
+                   (bytes + sizeof(union dataObj) - 1) / sizeof(union dataObj));
+        if (bytes)
+                memcpy(slots, input, bytes);
+        locValues[prog->dataInputLocal].fiArr = (FiArr) slots;
+        ip = prog->dataInputBody;
+}
+
+/* Decode just the explicit entry-effect prefix; no execution at AO loading.
+ * Ordinary programs have no such prefix and retain their existing path. */
+static void
+fintReadDataInput(ProgInfo owner)
+{
+        FiProgPos saved = ip;
+        int       tag, fmt, argc, index, op, count;
+        owner->dataInputCount = -1;
+        fintGetTagFmtArgc(tag, fmt, argc);
+        if (tag != FOAM_Seq || !argc)
+                goto done;
+        fintGetTagFmtArgc(tag, fmt, argc);
+        if (tag != FOAM_Set)
+                goto done;
+        fintGetTagFmtArgc(tag, fmt, argc);
+        if (tag != FOAM_Loc)
+                goto done;
+        fintGetInt(fmt, index);
+        fintGetTagFmtArgc(tag, fmt, argc);
+        if (tag != FOAM_BCall || argc != 3)
+                goto done;
+        fintGetHInt(op);
+        if (op + FOAM_BVAL_START != FOAM_BVal_DataBufferCapture)
+                goto done;
+        fintGetTagFmtArgc(tag, fmt, argc);
+        if (tag != FOAM_Par)
+                goto done;
+        fintGetInt(fmt, op);
+        if (op != 0)
+                goto done;
+        fintGetTagFmtArgc(tag, fmt, argc);
+        if (tag != FOAM_SInt)
+                goto done;
+        fintGetSInt(count);
+        if (count < 0 || count > INT_MAX / 2 || owner->parsCount != 3 ||
+            owner->fmtPar[0].type != FOAM_Word ||
+            owner->fmtPar[1].type != FOAM_Word ||
+            owner->fmtPar[2].type != FOAM_Word || index < 0 ||
+            index >= owner->locsCount || owner->fmtLoc[index].type != FOAM_Arr)
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "invalid DataType entry capture");
+        owner->dataInputCount = count;
+        owner->dataInputLocal = index;
+        owner->dataInputBody = ip;
+done:
+        ip = saved;
+}
+
+static void
+fintReleaseActivationEnv(ProgInfo owner)
+{
+        FiEnv activation = lexEnv;
+        if (!activation || fintProgCapturesLocalEnv(owner))
+                return;
+        /* Non-fluid, noncaptured activations use the interpreter's
+         * segmented stack. stackFrameFree reclaims their level and link. */
+        if (progInfoDFluidsCount(owner) == 0)
+                return;
+        if (activation->level)
+                stoFree(activation->level);
+        stoFree(activation);
+}
+
+/* Keep noncaptured interpreter activation storage in the segmented FOAM
+ * stack. These slots are collector-scanned with the interpreter stack and
+ * are reclaimed by stackFrameFree; only environments whose lexical level can
+ * escape retain canonical typed storage in the FOAM heap. */
+static void
+fintMakeActivationEnv(ProgInfo owner, FiEnv parent, FiClos closure,
+                      FiEnv *envOut, DataObj *levelOut)
+{
+        UByte  denv = progInfoDEnv(owner)[0];
+        int    n = fintUnitLexsCount(progInfoUnit(owner), denv);
+        size_t bytes = fintUnitFmtSize(progInfoUnit(owner), denv);
+        struct fintClosureEntry *entry = fintClosureEntry(closure);
+        bool                     captured;
+        /* A FOAM unit may have made a legacy interpreter closure before the
+         * mixed-mode bridge was activated. Promote that stable closure once
+         * while the option is enabled so it can own the cached empty lexical
+         * link below. Keeping the identity object and replacing only its
+         * entry/environment preserves first-class references to the closure. */
+        if (!entry && closure && (optIsMustTailWanted() || fintBridgeEnabled) &&
+            (ProgInfo) closure->prog == owner && fintKnownProgInfo(owner)) {
+                closure->env = parent;
+                closure->prog = fintInterpreterProgramFor(owner);
+                entry = fintClosureEntry(closure);
+        }
+        if (entry && entry->prog == owner) {
+                if (!entry->activationClassified) {
+                        entry->activationCaptured =
+                                fintProgCapturesLocalEnv(owner);
+                        entry->activationClassified = true;
+                }
+                captured = entry->activationCaptured;
+        }
+        else
+                captured = fintProgCapturesLocalEnv(owner);
+        /* Cache only an unobservable empty link. Env 0 can expose activation
+         * identity or mutable EInfo even when the level has no lexical fields. */
+        if (n == 0 && !owner->usesOwnEnv) {
+                if (entry && entry->prog == owner && closure->env == parent) {
+                        if (!entry->emptyActivationEnv ||
+                            entry->emptyActivationEnv->next != parent) {
+                                entry->emptyActivationEnv =
+                                        (FiEnv) fintAlloc(struct _FiEnv, 1);
+                                entry->emptyActivationEnv->level = NULL;
+                                entry->emptyActivationEnv->next = parent;
+                                entry->emptyActivationEnv->info = 0;
+                        }
+                        *levelOut = NULL;
+                        *envOut = entry->emptyActivationEnv;
+                        return;
+                }
+        }
+        if (captured) {
+                *levelOut = n ? (DataObj) stoAlloc(OB_Other, bytes) : NULL;
+                *envOut = (FiEnv) fintAlloc(struct _FiEnv, 1);
+                (*envOut)->level = (Ptr) *levelOut;
+                (*envOut)->next = parent;
+                (*envOut)->info = 0;
+                return;
+        }
+        if (n) {
+                stackAlloc(*levelOut, (bytes + sizeof(union dataObj) - 1) /
+                                              sizeof(union dataObj));
+        }
+        else
+                *levelOut = NULL;
+        DataObj slots;
+        int     nslots =
+                (int) ((sizeof(struct _FiEnv) + sizeof(union dataObj) - 1) /
+                       sizeof(union dataObj));
+        stackAlloc(slots, nslots);
+        *envOut = (FiEnv) slots;
+        (*envOut)->level = (Ptr) *levelOut;
+        (*envOut)->next = parent;
+        (*envOut)->info = 0;
+}
+
+/* Opt-in acceptance instrumentation. Numeric addresses measure native-stack
+ * span without subtracting unrelated C++ pointers. Walk FOAM frame links rather
+ * than maintaining a depth counter that longjmp could leave stale. Counters
+ * aggregate over nested/suspended interpreter contexts: restoring a caller's
+ * execution registers must not erase work performed by its callee. */
+static bool          fintTailStatsEnabled;
+static unsigned long fintTailTransfers, fintTailMaxFrames;
+static uintptr_t     fintTailStackLow, fintTailStackHigh;
+
+static void
+fintTailSample(const void *marker)
+{
+        uintptr_t address = (uintptr_t) marker;
+        if (!fintTailStackLow || address < fintTailStackLow)
+                fintTailStackLow = address;
+        if (address > fintTailStackHigh)
+                fintTailStackHigh = address;
+        unsigned long depth = 0;
+        for (DataObj frame = bp; frame && frame != headStack;
+             frame = frame[0].ptr)
+                ++depth;
+        if (depth > fintTailMaxFrames)
+                fintTailMaxFrames = depth;
+}
 
 fintForeign     fintForeignTable [] = {
+        DECL_FOREIGN(fiFluidCell),
         DECL_FOREIGN(fputs),
         DECL_FOREIGN(fputss),
         DECL_FOREIGN(fgetss),
@@ -1009,21 +1969,42 @@ local void      fintLoadLexLevels       (FintUnit, int);
 local ShDataObj shDataObjAdd            (AInt, MutString, int, int, FintUnit);
 local ShDataObj shDataObjFind           (AInt, MutString, int);
 local void      shDataObjFree           (ShDataObj);
-local void      stackChain              (int);
+local void      stackChain              (size_t);
 
 
-local dataType  fintStmt                (DataObj);
-local dataType  fintEval                (DataObj);
+local dataType  fintStmt                (DataObj, FintTailCall * = NULL, FiProgPos = std::numeric_limits<FiProgPos>::max());
+local bool      fintPrepareTailCall     (FintTailCall *, int = emptyFormatSlot);
+local void      fintStageExceptionalTailCall(FintTailCall *);
+local bool      fintEnterTailCall       (const FintTailCall *);
+local void      fintEnterFluidEnv     (FiEnv, int);
+local enum FintExitKind fintRunTailChain(DataObj, FiDynamicScope, FintInterpreterExit *);
+/* A nonnegative format belongs to this expression, not to nested operands.
+ * MFmt supplies the complete result tuple even for a scalar-tagged CCall. */
+local dataType  fintEval                (DataObj, int = -1, const FintDataInput * = NULL);
+// B41.5: structural indices consume integer values, not a union's SInt slot
+// regardless of the operand's actual carrier. Keep legacy inputs unchanged.
+static void fintEvalIndex(DataObj result)
+{
+        dataType type = fintEval(result);
+        if (type >= FOAM_Bits1 && type <= FOAM_Bits128) {
+                FiBits128 bits = fintBitsGet(result, type);
+                if (bits.hi || bits.lo > std::uint64_t(std::numeric_limits<FiSInt>::max()))
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg, "fixed-Bits index exceeds interpreter index range");
+                result->fiSInt = FiSInt(bits.lo);
+        }
+        else if (type != FOAM_SInt && type != FOAM_Word && type != FOAM_Nil)
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg, "non-integer FOAM index carrier");
+}
 local dataType  fintGetReference        (Ref);
 local void      fintSetMFmt             (DataObj, DataObj);
 
-local int       fintReadFmt             (Fmt *);
+local int       fintReadFmt             (Fmt *, int * = NULL);
 local void      fintLoadGlobalsFmt      (FintUnit);
 local void      fintLoadConstantsFmt    (FintUnit);
 local void      fintLoadFluidsFmt       (FintUnit);
 local void      fintLoadLexLevels       (FintUnit, int);
 
-local void      skipProg                (FiProgPos *, int *);
+local void      skipProg                (FiProgPos *, int, UByte *, bool * = NULL);
 local SFloat    fintRdSFloat            (void);
 local DFloat    fintRdDFloat            (void);
 local MutString    fintRdChars             (int cc);
@@ -1044,7 +2025,7 @@ local void      fintGetEndInterpTime    (void);
 local dataType  fintDoCall0     (DataObj clos, DataObj);
 local dataType  fintDoCall1     (DataObj clos, DataObj, DataObj);
 local dataType  fintDoCall      (DataObj clos, DataObj, int, ...);
-local dataType  fintDoCallN     (DataObj clos, DataObj, int, DataObj *);
+local dataType  fintDoCallN     (DataObj clos, DataObj, int, DataObj *, FintInterpreterExit * = NULL, const FiWord * = NULL);
 
       void      fintWhere(int level);
       void      fintCheckCallStack(void);
@@ -1061,23 +2042,32 @@ local void      fintRestoreState(void *);
 void
 fintInit(void)
 {
+        if (!fintThreadStateRooted) {
+                stoRootRegion((void *) &fiThreadState,
+                              (void *) (&fiThreadState + 1));
+                fintThreadStateRooted = true;
+        }
         if (!fintInitialized) {
-                extern void (*fiExceptionHandler)(char *,void *);
                 fiRegisterStateFns(fintSaveState, fintRestoreState);
                 fiExceptionHandler = &fintRaiseException;
                 fiInitialiseFpu();
         }
         fintInitialized = true;
-        fintUnitList = listNil<FintUnit>;
+        if (!fintHasInterpreterClosures)
+                fintUnitList = listNil<FintUnit>;
 
-        headStack = fintAlloc(union dataObj, STACK_SIZE + 1);
-        headStack[STACK_SIZE].ptr = 0;
+        fiThreadState.interpreterContext = NULL;
+
+        headStack = stackNew(STACK_SIZE);
+
+        fintTailStatsEnabled = osGetEnv("ALDOR_FINT_TAIL_STATS") != NULL;
+        fintTailTransfers = fintTailMaxFrames = 0;
+        fintTailStackLow = fintTailStackHigh = 0;
 
         stack = headStack;
         bp = headStack;
-        sp = headStack + 1;
+        sp = headStack + STACK_METADATA;
         ip = 0;
-        headStack[0].ptr = (DataObj) NULL;
 
         /* create a progInfo so that it can process (Clos (Env 0) ...) when
          * reads defs
@@ -1111,22 +2101,29 @@ fintFini(void)
            fintFree(prog);
          */
 
-        for (; ul; ul = cdr(ul)) {
-                u = car(ul);
-                unitFree(u);
-        }
+        if (!fintHasInterpreterClosures) {
+                for (; ul; ul = cdr(ul)) {
+                        u = car(ul);
+                        unitFree(u);
+                }
 
-        evalBuf.free();
-        unloadOtherUnits();
+                evalBuf.free();
+                unloadOtherUnits();
+                fintLoadedPrograms.clear();
+        }
+        /* Closures have no finalizer hook. Retain interpreted units and tapes
+         * when one escapes so its ProgInfo and executable bytes stay live. */
+        fiThreadState.interpreterContext = NULL;
 }
 
 local void
 fintChainedStackFree(DataObj st)
 {
-        if (!st) return;
-
-        fintChainedStackFree(st[STACK_SIZE].ptr);
-        fintFree(st);
+        while (st) {
+                DataObj next = stackNext(st);
+                fintFree(st);
+                st = next;
+        }
 }
 
 /* Called before running the garbage collector.
@@ -1136,15 +2133,15 @@ fintChainedStackFree(DataObj st)
 local void
 fintFreeJunk(void)
 {
-        DataObj         p = headStack;
+        DataObj         p = headStack + STACK_METADATA;
 
-        while (p < headStack + STACK_SIZE) {
+        while (p < headStack + stackCapacity(headStack)) {
                 p->fiWord = (FiWord) 0;
                 p = (DataObj) (((FiWord *) p) + 1);
         }
 
-        fintChainedStackFree(headStack[STACK_SIZE].ptr);
-        headStack[STACK_SIZE].ptr = 0;   /* unchain added stacks */
+        fintChainedStackFree(stackNext(headStack));
+        stackNext(headStack) = 0;   /* unchain added stacks */
 
         return;
 }
@@ -1169,7 +2166,6 @@ local void
 lazyLibGet(String name)
 {
         Lib             lib;
-        char            aoFile[80];
 
         fintLinkDEBUG((void)fprintf(dbOut,"LazyGet of %s...\n", name));
 
@@ -1180,8 +2176,9 @@ lazyLibGet(String name)
                 lib = ar ? symeLibrary(car(arGetLibrarySymes(ar))) : NULL;
         }
         else {
-                (void)sprintf(aoFile, "%s.ao", name);
+                MutString aoFile = strConcat(name, ".ao");
                 lib = libFrString(aoFile);
+                strFree(aoFile);
         }
 
         if (lib == NULL)
@@ -1329,8 +2326,7 @@ loadUnitFrLib(Lib lib)
 
         hardAssert(lib);
 
-        libGetUnitBuffer(lib);
-        buf = lib->unitb;
+        buf = libGetUnitBuffer(lib);
 
         tape = buf.bytes();
         ip = 0;
@@ -1406,14 +2402,16 @@ readDef(FintUnit unit)
         }
 
         if (tag == FOAM_Const && constType(num) == FOAM_Prog) {
-                int             nLabels, labelsCount, n;
+                int             nLabels, n;
                 ProgInfo        p;
                 FiProgPos       * pLabels;
+                UByte           * labelRefs;
 
                 p = (ProgInfo) stoAlloc(OB_Other, sizeof(struct progInfo));
                 progInfoName(p) = constId(num);
                 constValue(num).progInfo = p;
                 progInfoUnit(p) = unit;
+                fintLoadedPrograms.insert(p);
 
                 fintGetTagFmtArgc(tag, fmt, argc);
                 hardAssert(tag == FOAM_Prog);
@@ -1421,10 +2419,15 @@ readDef(FintUnit unit)
                 fintGetInt(int0, progInfoSize(p));              /* prog size */
                 fintGetInt(int0 , progInfoNLabels(p));          /* max label */
                 nLabels = progInfoNLabels(p);
+                if (nLabels < 0)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   strPrintf("invalid FOAM Prog label count %d", nLabels));
 
                 labelFmt = FOAM_FORMAT_FOR(nLabels);
                 progInfoLabelFmt(p) = labelFmt;
                 p->_progInfo = 0;
+                p->bridge = NULL;
+                p->usesOwnEnv = false;
 
                 if (nLabels)
                         progInfoLabels(p) = (FiProgPos *)
@@ -1485,16 +2488,50 @@ readDef(FintUnit unit)
                 progInfoDEnvsCount(p) = (UByte) argc;
 
                 pLabels = progInfoLabels(p);
-                labelsCount = 0;
+                labelRefs = nLabels ? (UByte *) fintAlloc(UByte, nLabels) : NULL;
+                for (n = 0; n < nLabels; ++n) {
+                        pLabels[n] = std::numeric_limits<FiProgPos>::max();
+                        labelRefs[n] = 0;
+                }
 
                 progInfoSeq(p) = ip;
-                skipProg(pLabels, &labelsCount);
-
-                hardAssert(labelsCount <= nLabels);
+                fintReadDataInput(p);
+                skipProg(pLabels, nLabels, labelRefs, &p->usesOwnEnv);
+                for (n = 0; n < nLabels; ++n)
+                        if (labelRefs[n] &&
+                            pLabels[n] == std::numeric_limits<FiProgPos>::max())
+                                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   strPrintf("FOAM label reference %d has no definition (declared label range is [0, %d))",
+                                             n, nLabels));
         }
         else {
                 ip = oldIp;
                 type = fintGetReference(&ref);
+                // gen0GetGlobalDefs retains its legacy static floating
+                // placeholder, Cast(SFlo/DFlo, Nil). Native C supplies zero
+                // storage for this Def before the module initializer runs.
+                // Handle only that static-global shape here, preserving both
+                // default FOAM emission and general Cast semantics.
+                if (tag == FOAM_Glo &&
+                    (type == FOAM_SFlo || type == FOAM_DFlo)) {
+                        FiProgPos rhsIp = ip;
+                        int       rhsTag, rhsFmt, rhsArgc, castType;
+                        fintGetTagFmtArgc(rhsTag, rhsFmt, rhsArgc);
+                        if (rhsTag == FOAM_Cast) {
+                                fintGetByte(castType);
+                                fintGetTagFmtArgc(rhsTag, rhsFmt, rhsArgc);
+                                if (castType == type && rhsTag == FOAM_Nil) {
+                                        expr = {};
+                                        if (type == FOAM_SFlo)
+                                                expr.fiSFlo = 0.0;
+                                        else
+                                                expr.fiDFlo = 0.0;
+                                        fintSet(type, ref, expr);
+                                        return;
+                                }
+                        }
+                        ip = rhsIp;
+                }
                 fintTypedEval(&expr, type);
                 fintSet(type, ref, expr);
         }
@@ -1506,10 +2543,227 @@ readDef(FintUnit unit)
  *
  ****************************************************************************/
 
-/* Execute a statement. Returns true iff a return stmt has been found */
+/* Prepare a direct CCall/OCall from the tape before releasing the caller's
+ * parameters, locals, or environment. In particular, each operand may itself
+ * invoke the interpreter. The saved arguments must outlive the old FOAM frame.
+ */
+local bool
+fintPrepareTailCall(FintTailCall *call, int resultFmt)
+{
+        int tag, fmt, argc, i;
+        FiProgPos start = ip;
+        int savedFormat = fintCurrentFormat;
+        union dataObj expr;
+        dataType type;
 
+        fintGetTagFmtArgc(tag, fmt, argc);
+        bool tupleResult = resultFmt != 0 && resultFmt != emptyFormatSlot;
+        if (tag == FOAM_MFmt) {
+                tupleResult = true;
+                fintGetInt(fmt, resultFmt);
+                fintGetTagFmtArgc(tag, fmt, argc);
+        }
+        while (tag == FOAM_NonAssoc)
+                fintGetTagFmtArgc(tag, fmt, argc);
+        call->dataInput = {NULL, 0, 0};
+        if (tag == FOAM_BCall) {
+                int selector;
+                fintGetHInt(selector);
+                hardAssert(selector+FOAM_BVAL_START==FOAM_BVal_DataCall);
+                union dataObj mode, count;
+                fintTypedEval(&mode,FOAM_Word);
+                fintTypedEval(&count,FOAM_SInt);
+                if (count.fiSInt < 0 || count.fiSInt > INT_MAX / 2)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "invalid DataType call argument count");
+                size_t  bytes = size_t(count.fiSInt) * 2 * sizeof(FiWord);
+                FiWord *snapshot =
+                        (FiWord *) alloca(std::max(size_t(1), bytes));
+                memset(snapshot, 0, bytes);
+                fiDataBufferCapture(snapshot, mode.fiWord, count.fiSInt);
+                DataObj slots;
+                stackAlloc(slots, std::max(size_t(1), (bytes + fintDataSize -
+                                                       1) / fintDataSize));
+                if (bytes)
+                        memcpy(slots, snapshot, bytes);
+                call->dataInput = {
+                        (FiWord *) slots, int(count.fiSInt),
+                        mode.fiWord ? FiSInt(mode.fiWord)
+                                    : std::max(FiSInt(0), count.fiSInt - 2)};
+                do {
+                        fintGetTagFmtArgc(tag, fmt, argc);
+                } while (tag == FOAM_NonAssoc);
+        }
+        hardAssert(tag == FOAM_CCall || tag == FOAM_OCall);
+        fintGetByte(call->returnType);
+        /* Match ordinary dispatch: an explicit MFmt owns the full result
+         * tuple, independently of the embedded scalar CCall tag. */
+        if (tupleResult)
+                call->returnType = FOAM_NOp;
+        call->resultFmt = resultFmt;
+        call->resultCount =
+                call->returnType == FOAM_NOp
+                        ? (resultFmt == 0 || resultFmt == emptyFormatSlot
+                                   ? 0
+                                   : fintUnitLexsCount(unit, resultFmt))
+                        : 1;
+        // B41.6a: equal-sized scalar carriers can still require a return
+        // conversion (for example Bool into an Aldor Boolean's Word). Such
+        // a valid ordinary call is not an eligible physical tail transfer.
+        // Decline before evaluating any operand; preserve arity/tuple errors.
+        if (call->resultCount == 1 && fintUniformResultCount(prog) == 1 &&
+            call->returnType != FOAM_NOp && progInfoRetType(prog) != FOAM_NOp &&
+            fintUniformCarrierType(call->returnType) &&
+            fintUniformCarrierType(progInfoRetType(prog)) &&
+            !fintUniformSameCarrier(progInfoRetType(prog), call->returnType)) {
+                ip = start;
+                fintCurrentFormat = savedFormat;
+                return false;
+        }
+        if ((call->returnType == FOAM_NOp &&
+             !fintUniformResultFormat(unit, resultFmt, call->resultCount)) ||
+            (call->returnType != FOAM_NOp &&
+             !fintUniformCarrierType(call->returnType)) ||
+            !fintUniformResultContractMatches(
+                    prog, fintUniformResultCount(prog), unit, resultFmt,
+                    call->resultCount, call->returnType)) {
+                (void) fprintf(
+                        stderr,
+                        "unsupported interpreted tail call: result contract mismatch\n");
+                abort();
+        }
+        call->kind = FINT_EXIT_INTERPRETED_TAIL;
+        call->closure = NULL;
+        if (tag == FOAM_CCall) {
+                type = fintEval(&expr);
+                hardAssert((type == FOAM_Clos || type == FOAM_Word) &&
+                           expr.fiClos != (FiClos) 0);
+                call->closure = expr.fiClos;
+                call->env = expr.fiClos->env;
+                if (fintClosureEntry(expr.fiClos) ||
+                    fintKnownProgInfo((ProgInfo) expr.fiClos->prog)) {
+                        call->callee = fintClosureProgInfo(expr.fiClos);
+                        call->env = fintClosureLexEnv(expr.fiClos);
+                }
+                else if (call->dataInput.words ||
+                         ((optIsMustTailWanted() || fintBridgeEnabled) &&
+                          fintCompiledUniformClosure(expr.fiClos))) {
+                        if ((call->returnType != FOAM_NOp &&
+                             !fintUniformCarrierType(call->returnType)) ||
+                            call->resultCount != fintUniformResultCount(prog)) {
+                                (void) fprintf(
+                                        stderr,
+                                        "unsupported interpreted-to-compiled tail call: result contract mismatch\n");
+                                abort();
+                        }
+                        call->kind = FINT_EXIT_COMPILED_TAIL;
+                }
+                else {
+                        (void) fprintf(
+                                stderr,
+                                "unsupported interpreted closure target: no uniform compiled entry\n");
+                        abort();
+                }
+                argc -= 2;
+        }
+        else {
+                fintTypedEval(&expr, FOAM_Prog);
+                call->callee = expr.progInfo;
+                fintTypedEval(&expr, FOAM_Env);
+                call->env = expr.fiEnv;
+                argc -= 3;
+        }
+
+        hardAssert(argc >= 0);
+        call->argc = argc;
+        call->stagedExceptional = false;
+        call->args = argc <= FI_GENERIC_ABI_N + FI_GENERIC_TRANSFER_WORDS
+                             ? call->localArgs
+                             : NULL;
+        call->argTypes = argc <= FI_GENERIC_ABI_N + FI_GENERIC_TRANSFER_WORDS
+                                 ? call->localArgTypes
+                                 : NULL;
+        if (argc > FI_GENERIC_ABI_N + FI_GENERIC_TRANSFER_WORDS) {
+                stackAlloc(call->args, argc);
+                stackAlloc(call->argTypeStorage, argc);
+                call->argTypes = (int *) call->argTypeStorage;
+        }
+        for (i = 0; i < argc; ++i) {
+                type = fintEval(&expr);
+                if (call->kind == FINT_EXIT_COMPILED_TAIL &&
+                    !fintUniformCarrierType(type)) {
+                        (void) fprintf(
+                                stderr,
+                                "unsupported interpreted-to-compiled tail call: non-word argument\n");
+                        abort();
+                }
+                call->argTypes[i] = type;
+                fintSet(type, call->args + i, expr);
+        }
+        fintCurrentFormat = savedFormat;
+        return true;
+}
+
+/* Look through the new call-purpose annotation without evaluating operands.
+ * Inlined annotations whose call has been lifted are ordinary expressions. */
+static bool
+fintDataCallShape(FiProgPos start)
+{
+        FiProgPos saved = ip;
+        ip = start;
+        int tag, fmt, argc, selector;
+        do {
+                fintGetTagFmtArgc(tag, fmt, argc);
+        } while (tag == FOAM_NonAssoc);
+        bool found=false;
+        if (tag == FOAM_BCall && argc == 4) {
+                fintGetHInt(selector);
+                if (selector + FOAM_BVAL_START == FOAM_BVal_DataCall) {
+                        skipProg(NULL, -1, NULL);
+                        skipProg(NULL, -1, NULL);
+                        do {
+                                fintGetTagFmtArgc(tag, fmt, argc);
+                        } while (tag == FOAM_NonAssoc);
+                        found = tag == FOAM_CCall || tag == FOAM_OCall;
+                }
+        }
+        ip = saved;
+        return found;
+}
+
+/* Exceptional tail arguments are first evaluated into the live interpreter
+ * segmented stack. Once evaluation is complete, stage them in the reusable
+ * thread buffer before eliminating that activation. This avoids per-transfer
+ * allocation; the bridge or next interpreter activation consumes the staged
+ * values before any reentrant operation. */
+local void
+fintStageExceptionalTailCall(FintTailCall *call)
+{
+        unsigned long extra;
+        if (call->argc <= FI_GENERIC_ABI_N + FI_GENERIC_TRANSFER_WORDS ||
+            call->stagedExceptional)
+                return;
+        extra = (unsigned long) (call->argc - FI_GENERIC_ABI_N);
+        fiMustTailPrepareExtraBuffer(
+                std::max(extra, (unsigned long) (call->resultCount > 0
+                                                         ? call->resultCount - 1
+                                                         : 0)));
+        for (int i = 0; i < FI_GENERIC_ABI_N; ++i)
+                call->physical[i] =
+                        i < call->argc ? fintUniformWordValue(call->argTypes[i],
+                                                              call->args[i])
+                                       : 0;
+        for (int i = FI_GENERIC_ABI_N; i < call->argc; ++i)
+                fiThreadState.exceptionalBuffer[i - FI_GENERIC_ABI_N] =
+                        fintUniformWordValue(call->argTypes[i], call->args[i]);
+        call->stagedExceptional = true;
+}
+
+/* Execute statements. Normal result is the type returned by FOAM_Return;
+ * FINT_TAIL_TRANSFER indicates that the prepared call replaces this frame.
+ */
 local dataType
-fintStmt(DataObj retDataObj)
+fintStmt(DataObj retDataObj, FintTailCall *tail, FiProgPos stop)
 {
         int             fmt, tag, argc;
         int             n;
@@ -1517,6 +2771,7 @@ fintStmt(DataObj retDataObj)
         FiProgPos       stmtPos;
         dataType        myType;
  readEvalLoop:
+        if (ip == stop) return FOAM_NOp;
 
         fintStoDEBUG(stoAudit(););
 #ifndef NDEBUG
@@ -1526,6 +2781,9 @@ fintStmt(DataObj retDataObj)
         }
 #endif
 
+
+        if (fintTailStatsEnabled)
+                fintTailSample(&expr);
 
         stmtPos = ip;
 
@@ -1538,9 +2796,58 @@ fintStmt(DataObj retDataObj)
         case FOAM_Set: {
                 DataObj         ref;
                 dataType        type;
+                FiProgPos       lhsStart = ip;
+                int             lhsTag, lhsFmt, lhsArgc;
+                fintGetTagFmtArgc(lhsTag, lhsFmt, lhsArgc);
+                if (lhsTag == FOAM_Values) {
+                        ref = (DataObj) alloca(
+                                (size_t) (lhsArgc ? lhsArgc : 1) *
+                                sizeof(union dataObj));
+                        for (int i = 0; i < lhsArgc; ++i)
+                                (void) fintGetReference(((Ref) ref) + i);
+                        type = FOAM_NOp;
+                }
+                else {
+                        ip = lhsStart;
+                        type = fintGetReference(&ref);
+                }
+                FiProgPos lhsEnd = ip;
+                FiProgPos rhsStart = ip;
 
-
-                type = fintGetReference(&ref);
+                /* Recognize Aldor's exact tuple-return lowering. The
+                 * adjacent Return must return the same serialized Values
+                 * node, so no conversion or post-call work is skipped. */
+                if (tail && (optIsMustTailWanted() || fintBridgeEnabled) &&
+                    type == FOAM_NOp) {
+                        int rhsTag, rhsFmt, rhsArgc, resultFmt = emptyFormatSlot;
+                        int nextTag, nextFmt, nextArgc;
+                        FiProgPos returnValuesStart, returnValuesEnd;
+                        bool isCall = false;
+                        fintGetTagFmtArgc(rhsTag, rhsFmt, rhsArgc);
+                        if (rhsTag == FOAM_MFmt) {
+                                fintGetInt(rhsFmt, resultFmt);
+                                fintGetTagFmtArgc(rhsTag, rhsFmt, rhsArgc);
+                        }
+                        while (rhsTag == FOAM_NonAssoc)
+                                fintGetTagFmtArgc(rhsTag, rhsFmt, rhsArgc);
+                        isCall = rhsTag == FOAM_CCall || rhsTag == FOAM_OCall;
+                        ip = rhsStart;
+                        skipProg(NULL, -1, NULL);
+                        fintGetTagFmtArgc(nextTag, nextFmt, nextArgc);
+                        if (isCall && nextTag == FOAM_Return) {
+                                returnValuesStart = ip;
+                                skipProg(NULL, -1, NULL);
+                                returnValuesEnd = ip;
+                                if (lhsEnd - lhsStart == returnValuesEnd - returnValuesStart &&
+                                    memcmp(tape + lhsStart, tape + returnValuesStart,
+                                           (size_t)(lhsEnd - lhsStart)) == 0) {
+                                        ip = rhsStart;
+                                        if (fintPrepareTailCall(tail, resultFmt))
+                                                return FINT_TAIL_TRANSFER;
+                                }
+                        }
+                }
+                ip = rhsStart;
                 (void)fintEval(&expr);
 
                 fintSet(type, ref, expr);
@@ -1559,6 +2866,7 @@ fintStmt(DataObj retDataObj)
                 }
 
                 fintSet(type, loc, expr);
+                break;
         }
         case FOAM_Free:
                 (void)fintEval(&expr);
@@ -1583,10 +2891,104 @@ fintStmt(DataObj retDataObj)
                 }
                 break;
         }
-        case FOAM_Return:
+        case FOAM_Protect: {
+                DataObj destination;
+                dataType destinationType = fintGetReference(&destination);
+                FiProgPos bodyStart = ip;
+                skipProg(NULL, -1, NULL);
+                FiProgPos afterStart = ip;
+                skipProg(NULL, -1, NULL);
+                FiProgPos end = ip;
+                int savedFormat = fintCurrentFormat;
+                fiDeclareNewState(state);
+                if (!fiSaveStateKind(state, FI_DYN_PROTECT)) {
+                        FiDynamicScope scope = state->dynamicScope;
+                        union dataObj value = {};
+                        ip = bodyStart;
+                        (void)fintEval(&value);
+                        /* Capture every result before cleanup can reuse call
+                         * transport or reenter either execution engine. */
+                        fintSet(destinationType, destination, value);
+                        if (destinationType == FOAM_NOp) fintFree(destination);
+                        fiRestoreProtectState0(state);
+                        fiDynamicScopeRunFinalizer(scope);
+                        ip = afterStart;
+                        (void)fintStmt(&value, NULL, end);
+                }
+                else {
+                        FiDynamicScope scope = state->dynamicScope;
+                        union dataObj ignored = {};
+                        if (destinationType == FOAM_NOp) fintFree(destination);
+                        fiRestoreProtectState0(state);
+                        fiDynamicScopeRunFinalizer(scope);
+                        ip = afterStart;
+                        (void)fintStmt(&ignored, NULL, end);
+                        fiUnwind(state->target, state->value);
+                }
+                fintCurrentFormat = savedFormat;
+                ip = end;
+                break;
+        }
+        case FOAM_Return: {
+                /* A structural identity must not hide a tuple producer from
+                 * the procedure's declared physical result format.  Check
+                 * before evaluating it, including when called via MFmt. */
+                FiProgPos resultStart = ip;
+                int resultTag, resultFmt, resultArgc;
+                fintGetTagFmtArgc(resultTag, resultFmt, resultArgc);
+                while (resultTag == FOAM_NonAssoc)
+                        fintGetTagFmtArgc(resultTag, resultFmt, resultArgc);
+                if (resultTag == FOAM_BCall) {
+                        unsigned selector;
+                        fintGetHInt(selector);
+                        FoamOpInfo info{};
+                        if (selector >= FOAM_BVAL_LIMIT && foamOpInfo(selector, info)
+                            && info.resultCount() > 1) {
+                                int physical = progInfoMValFmt(prog);
+                                if (physical <= 0 || physical >= fintUnitLexLevelsCount(unit)
+                                    || fintUnitLexsCount(unit, physical) != int(info.resultCount()))
+                                        comsgFatal(
+                                                NULL, ALDOR_E_ExplicitMsg,
+                                                "scalar operation result format mismatch");
+                                for (unsigned i = 0; i < info.resultCount(); ++i)
+                                        if (fmtType0(physical, i) != info.result(i).type)
+                                                comsgFatal(
+                                                        NULL,
+                                                        ALDOR_E_ExplicitMsg,
+                                                        "scalar operation result format mismatch");
+                        }
+                }
+                ip = resultStart;
+                if (tail && (optIsMustTailWanted() || fintBridgeEnabled)) {
+                        FiProgPos savedIp = ip;
+                        int callTag, callFmt;
+                        fintGetTagFmt(callTag, callFmt);
+                        ip = savedIp;
+                        int resultFmt = emptyFormatSlot;
+                        if (callTag == FOAM_MFmt) {
+                                fintGetInt(callFmt, resultFmt);
+                                fintGetTagFmt(callTag, callFmt);
+                                while (callTag == FOAM_NonAssoc)
+                                        fintGetTagFmt(callTag, callFmt);
+                        }
+                        if (callTag == FOAM_CCall || callTag == FOAM_OCall || fintDataCallShape(savedIp)) {
+                                ip = savedIp;
+                                if (fintPrepareTailCall(tail, resultFmt))
+                                        return FINT_TAIL_TRANSFER;
+                                ip = savedIp;
+                        }
+                }
                 myType = fintEval(retDataObj);
+                /* MFmt wraps a tuple value at the uniform-call boundary.
+                 * Normalize that known wrapper only; a direct Values tuple
+                 * already occupies the union's ptr member. */
+                if ((optIsMustTailWanted() || fintBridgeEnabled) &&
+                    myType == FOAM_NOp && resultTag == FOAM_MFmt &&
+                    retDataObj->mFmt)
+                        retDataObj->ptr = retDataObj->mFmt->values;
                 fintDEBUG((void)fprintf(dbOut, "returning from %s in %s\n", prog->name, prog->unit->name));
-                return myType;   /* Unique exit for a stmt sequence */
+                return myType;   /* Normal exit for a stmt sequence */
+        }
 
         case FOAM_Seq:   /* Ignore... */
                 fintGetInt(fmt,argc);
@@ -1596,7 +2998,7 @@ fintStmt(DataObj retDataObj)
                 int i;
 
                 fintGetInt(fmt,argc);   /* Get the arity */
-                fintTypedEval(&expr, FOAM_SInt);
+                fintEvalIndex(&expr);
 
                 fintGetInt(labelFmt, n);
 
@@ -1617,8 +3019,8 @@ fintStmt(DataObj retDataObj)
                 break;
         }
         case FOAM_Throw: {
-                union dataObj expr;
-                (void)fintEval(&expr); /* Tag: Ignore */
+                union dataObj target = {}, expr;
+                (void)fintEval(&target);
                 fintTypedEval(&expr, FOAM_Word);
 
                 if (fintExntraceMode == 2) {
@@ -1631,10 +3033,12 @@ fintStmt(DataObj retDataObj)
                   dbOut = oldDbOut;
                 };
 
-                fiUnwind(int0, expr.fiWord);
+                fiUnwind(target.fiWord, expr.fiWord);
                 bug("unwind returned");
                 break;
         }
+        case FOAM_NonAssoc:
+        case FOAM_Lex: // A discarded lexical expression still has encoded operands.
         case FOAM_CCall:
         case FOAM_BCall:
         case FOAM_OCall:
@@ -1642,8 +3046,10 @@ fintStmt(DataObj retDataObj)
         case FOAM_BVal:
         case FOAM_Cast:
         case FOAM_ANew:
+        case FOAM_AElt: // Discarding a load still evaluates its typed operands.
         case FOAM_RNew:
         case FOAM_RRNew:
+        case FOAM_RRFmt:
         case FOAM_TRNew:
         case FOAM_MFmt:
         case FOAM_Values:
@@ -1657,14 +3063,14 @@ fintStmt(DataObj retDataObj)
                 fintDEBUG((void)printf("(Label %d)\n", n));
                 break;
         case FOAM_Nil:
-        case FOAM_Lex: /* we get things like that when we -q0 (deadvar
-                        is effective in killing them */
         case FOAM_NOp:
+        case FOAM_PopEnv: /* Advisory, as in the native and hosted backends. */
                 break;
         default:
                 fintWhere(int0);
-                bug("fintStmt: %s (<%s> in [%s]) unimplemented...\n",
-                    foamInfo(tag).str, prog->name, prog->unit->name);
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                    strPrintf("unsupported interpreter FOAM instruction %s in %s; normalized input required",
+                              foamInfo(tag).str, prog->name));
         }
 
         goto readEvalLoop;
@@ -1672,23 +3078,390 @@ fintStmt(DataObj retDataObj)
 }
 
 local dataType
-fintEvalBCall(DataObj retDataObj)
+fintEvalNewBuiltin(DataObj retDataObj, unsigned selector, int argc)
+{
+        union dataObj expr;
+        FoamOpInfo info{};
+        if(!foamOpInfo(selector,info) || argc!=int(info.argumentCount()+1)
+           || info.support(FoamOpBackend::Interpreter)!=FoamOpSupport::Implemented)
+                comsgFatal(NULL,ALDOR_E_ExplicitMsg,"unsupported scalar operation in interpreter backend");
+        foamc_value  args[4]{};
+        foamc_result result{};
+        unsigned mathematicalArguments=info.argumentCount()-foamChainAnnotations(info);
+        if(mathematicalArguments>std::size(args))
+                comsgFatal(NULL,ALDOR_E_ExplicitMsg,"scalar interpreter argument capacity exceeded");
+        for(unsigned i=0;i<info.argumentCount();++i) {
+                int t=fintEval(&expr);
+                if(t!=info.argument(i).type)
+                        comsgFatal(NULL,ALDOR_E_ExplicitMsg,"scalar operation operand type mismatch");
+                // The final hint is still evaluated/type-checked in order.
+                // It is not mathematical data and needs no kernel storage.
+                if(i>=mathematicalArguments)continue;
+                if(t==FOAM_SFlo)args[i].f32=expr.fiSFlo;
+                else if(t==FOAM_DFlo)args[i].f64=expr.fiDFlo;
+                else if(t==FOAM_SInt)args[i].bits=foamc_make((uint64_t)expr.fiSInt,0);
+                else args[i].bits=fintBitsGet(&expr,t);
+        }
+        foamc_status scalarStatus=foamcScalarEvaluate(FoamOp(selector),args,result);
+        if(scalarStatus!=FOAMC_OK) {
+                const char *reason=foamc_status_message(scalarStatus);
+                if(!std::strcmp(info.name(),"Chain64_DivStep") && scalarStatus==FOAMC_BAD_ARGUMENT)
+                        reason="FOAM-CHAIN64-DIVSTEP-PRECONDITION";
+                comsgFatal(NULL,ALDOR_E_ExplicitMsg,reason);
+        }
+        if(info.resultCount()>1) {
+                retDataObj->ptr=fintAlloc(union dataObj,info.resultCount());
+                for(unsigned i=0;i<info.resultCount();++i)
+                        fintBitsSet(&retDataObj->ptr[i],info.result(i).type,result.values[i].bits);
+                return FOAM_NOp;
+        }
+        int t=info.result(0).type;
+        if(t==FOAM_SFlo)retDataObj->fiSFlo=result.values[0].f32;
+        else if(t==FOAM_DFlo)retDataObj->fiDFlo=result.values[0].f64;
+        else if(t==FOAM_Word)retDataObj->fiWord=(FiWord)result.values[0].bits.lo;
+        else if(t==FOAM_SInt)retDataObj->fiSInt=fiBitsToSInt(result.values[0].bits.lo);
+        else fintBitsSet(retDataObj,t,result.values[0].bits);
+        return t;
+
+}
+
+local dataType
+fintEvalBCall(DataObj retDataObj, int argc)
 {
         int             call;
         union dataObj   expr1, expr2, expr3, expr4, expr5, expr6;
         dataType        type, myType;
 
-#if SMALL_BVAL_TAGS
-        fintGetByte(call);
-#else
         fintGetHInt(call);
-#endif
         call += FOAM_BVAL_START;
+        if (call >= FOAM_BVAL_LIMIT)
+                return fintEvalNewBuiltin(retDataObj, unsigned(call), argc);
+        if (call == FOAM_BVal_ssaPhi)
+                comsgFatal(
+                        NULL, ALDOR_E_ExplicitMsg,
+                        "optimizer-only builtin ssaPhi reached execution backend");
+        /* Serialized procedures can execute without foamFrBuffer decoding. */
+        if (call < FOAM_BVAL_START || call >= FOAM_BVAL_LIMIT)
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           strPrintf("unsupported FOAM operation selector %d",
+                                     call));
 
         fintDEBUG((void)fprintf(dbOut,
                   "fintBCall: %s\n", foamBValInfo(call).str););
 
         switch (call) {
+
+        case FOAM_BVal_DataCall: {
+                fintTypedEval(&expr1,FOAM_Word);
+                fintTypedEval(&expr2,FOAM_SInt);
+                FiProgPos value = ip;
+                int       tag, fmt, n;
+                do {
+                        fintGetTagFmtArgc(tag, fmt, n);
+                } while (tag == FOAM_NonAssoc);
+                ip = value;
+                // Inlining can lift the call, leaving just its result here.
+                if (tag != FOAM_CCall && tag != FOAM_OCall)
+                        return fintEval(retDataObj);
+                if (expr2.fiSInt < 0 || expr2.fiSInt > INT_MAX / 2)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "invalid DataType call argument count");
+                size_t  bytes = size_t(expr2.fiSInt) * 2 * sizeof(FiWord);
+                FiWord *snapshot =
+                        (FiWord *) alloca(std::max(size_t(1), bytes));
+                memset(snapshot, 0, bytes);
+                fiDataBufferCapture(snapshot, expr1.fiWord, expr2.fiSInt);
+                FintDataInput input = {
+                        snapshot, int(expr2.fiSInt),
+                        expr1.fiWord ? FiSInt(expr1.fiWord)
+                                     : std::max(FiSInt(0), expr2.fiSInt - 2)};
+                return fintEval(retDataObj, -1, &input);
+        }
+
+        case FOAM_BVal_BoxBits32: {
+                fintTypedEval(&expr1, FOAM_Bits32);
+                retDataObj->fiBits64 = FI_BOX_FN_BOX(Bits32)(expr1.fiBits32);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_BoxInt32: {
+                fintTypedEval(&expr1, FOAM_Bits32);
+                retDataObj->fiBits64 = FI_BOX_FN_BOX(Int32)(expr1.fiBits32);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_BoxFlo32: {
+                fintTypedEval(&expr1, FOAM_SFlo);
+                retDataObj->fiBits64 = FI_BOX_FN_BOX(Flo32)(expr1.fiSFlo);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_BoxBits128: {
+                fintTypedEval(&expr1, FOAM_Bits128);
+                retDataObj->fiBits64 = FI_BOX_FN_BOX(Bits128)(expr1.fiBits128);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_BoxRec: {
+                fintTypedEval(&expr1, FOAM_Rec);
+                retDataObj->fiBits64 =
+                        FI_BOX_FN_BOX(Rec)((FiWord) (uintptr_t) expr1.fiRec);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_BoxArr: {
+                fintTypedEval(&expr1, FOAM_Arr);
+                retDataObj->fiBits64 =
+                        (FiBox) FI_ARRBOX_FN(BoxArr)(expr1.fiArr);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_UnboxArr: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiArr =
+                        FI_ARRBOX_FN(UnboxArr)((FiBox) expr1.fiBits64);
+                myType = FOAM_Arr;
+                break;
+        }
+        case FOAM_BVal_IsBoxArr: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiBool =
+                        FI_ARRBOX_FN(IsBoxArr)((FiBox) expr1.fiBits64);
+                myType = FOAM_Bool;
+                break;
+        }
+        case FOAM_BVal_BoxHet: {
+                fintTypedEval(&expr1, FOAM_RRec);
+                retDataObj->fiBits64 = FI_HETBOX_FN(BoxHet)(expr1.fiPtr);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_UnboxHet: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiPtr =
+                        FI_HETBOX_FN(UnboxHet)((FiBox) expr1.fiBits64);
+                myType = FOAM_RRec;
+                break;
+        }
+        case FOAM_BVal_IsBoxHet: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiBool =
+                        FI_HETBOX_FN(IsBoxHet)((FiBox) expr1.fiBits64);
+                myType = FOAM_Bool;
+                break;
+        }
+        case FOAM_BVal_BoxGar: {
+                fintTypedEval(&expr1, FOAM_TR);
+                retDataObj->fiBits64 =
+                        FI_GARBOX_FN(BoxGar)((FiWord) (uintptr_t) expr1.fiTR);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_UnboxGar: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiTR =
+                        FI_GARBOX_FN(UnboxGar)((FiBox) expr1.fiBits64);
+                myType = FOAM_TR;
+                break;
+        }
+        case FOAM_BVal_IsBoxGar: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiBool =
+                        FI_GARBOX_FN(IsBoxGar)((FiBox) expr1.fiBits64);
+                myType = FOAM_Bool;
+                break;
+        }
+        case FOAM_BVal_UnboxBits32:
+        case FOAM_BVal_UnboxInt32: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiBits32 =
+                        call == FOAM_BVal_UnboxBits32
+                                ? FI_BOX_FN_UNBOX(Bits32)(expr1.fiBits64)
+                                : FI_BOX_FN_UNBOX(Int32)(expr1.fiBits64);
+                myType = FOAM_Bits32;
+                break;
+        }
+        case FOAM_BVal_UnboxFlo32: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiSFlo = FI_BOX_FN_UNBOX(Flo32)(expr1.fiBits64);
+                myType = FOAM_SFlo;
+                break;
+        }
+        case FOAM_BVal_UnboxBits128: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiBits128 =
+                        FI_BOX_FN_UNBOX(Bits128)(expr1.fiBits64);
+                myType = FOAM_Bits128;
+                break;
+        }
+        case FOAM_BVal_UnboxRec: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiRec = (FiRec) (uintptr_t) FI_BOX_FN_UNBOX(Rec)(
+                        expr1.fiBits64);
+                myType = FOAM_Rec;
+                break;
+        }
+        case FOAM_BVal_BoxBits64:
+        case FOAM_BVal_BoxInt64:
+        case FOAM_BVal_BoxNat64: {
+                fintTypedEval(&expr1, FOAM_Bits64);
+                retDataObj->fiBits64 =
+                        call == FOAM_BVal_BoxBits64
+                                ? FI_BOX_FN_BOX(Bits64)(expr1.fiBits64)
+                        : call == FOAM_BVal_BoxInt64
+                                ? FI_BOX_FN_BOX(Int64)(expr1.fiBits64)
+                                : FI_BOX_FN_BOX(Nat64)(expr1.fiBits64);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_BoxFlo64: {
+                fintTypedEval(&expr1, FOAM_DFlo);
+                retDataObj->fiBits64 = FI_BOX_FN_BOX(Flo64)(expr1.fiDFlo);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_UnboxBits64:
+        case FOAM_BVal_UnboxInt64:
+        case FOAM_BVal_UnboxNat64: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiBits64 =
+                        call == FOAM_BVal_UnboxBits64
+                                ? FI_BOX_FN_UNBOX(Bits64)(expr1.fiBits64)
+                        : call == FOAM_BVal_UnboxInt64
+                                ? FI_BOX_FN_UNBOX(Int64)(expr1.fiBits64)
+                                : FI_BOX_FN_UNBOX(Nat64)(expr1.fiBits64);
+                myType = FOAM_Bits64;
+                break;
+        }
+        case FOAM_BVal_UnboxFlo64: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiDFlo = FI_BOX_FN_UNBOX(Flo64)(expr1.fiBits64);
+                myType = FOAM_DFlo;
+                break;
+        }
+        case FOAM_BVal_IsBoxBits64:
+        case FOAM_BVal_IsBoxInt64:
+        case FOAM_BVal_IsBoxNat64:
+        case FOAM_BVal_IsBoxFlo64: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiBool =
+                        call == FOAM_BVal_IsBoxBits64
+                                ? FI_BOX_FN_IS(Bits64)(expr1.fiBits64)
+                        : call == FOAM_BVal_IsBoxInt64
+                                ? FI_BOX_FN_IS(Int64)(expr1.fiBits64)
+                        : call == FOAM_BVal_IsBoxNat64
+                                ? FI_BOX_FN_IS(Nat64)(expr1.fiBits64)
+                                : FI_BOX_FN_IS(Flo64)(expr1.fiBits64);
+                myType = FOAM_Bool;
+                break;
+        }
+        case FOAM_BVal_Box32Bits64:
+        case FOAM_BVal_Box32Int64:
+        case FOAM_BVal_Box32Nat64: {
+                fintTypedEval(&expr1, FOAM_Bits64);
+                retDataObj->fiBits64 =
+                        call == FOAM_BVal_Box32Bits64
+                                ? FI_BOX_FN_BOX(Box32Bits64)(expr1.fiBits64)
+                        : call == FOAM_BVal_Box32Int64
+                                ? FI_BOX_FN_BOX(Box32Int64)(expr1.fiBits64)
+                                : FI_BOX_FN_BOX(Box32Nat64)(expr1.fiBits64);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_Box32Flo64: {
+                fintTypedEval(&expr1, FOAM_DFlo);
+                retDataObj->fiBits64 = FI_BOX_FN_BOX(Box32Flo64)(expr1.fiDFlo);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_Box32Bits128:
+        case FOAM_BVal_Box64Bits128: {
+                fintTypedEval(&expr1, FOAM_Bits128);
+                retDataObj->fiBits64 =
+                        call == FOAM_BVal_Box32Bits128
+                                ? FI_BOX_FN_BOX(Box32Bits128)(expr1.fiBits128)
+                                : FI_BOX_FN_BOX(Box64Bits128)(expr1.fiBits128);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_Pair_New: {
+                fintTypedEval(&expr1, FOAM_Box);
+                fintTypedEval(&expr2, FOAM_Box);
+                retDataObj->fiBits64 =
+                        FI_PAIR_FN(Pair_New)(expr1.fiBits64, expr2.fiBits64);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_Pair_Car:
+        case FOAM_BVal_Pair_Cdr: {
+                fintTypedEval(&expr1, FOAM_Box);
+                retDataObj->fiBits64 =
+                        call == FOAM_BVal_Pair_Car
+                                ? FI_PAIR_FN(Pair_Car)(expr1.fiBits64)
+                                : FI_PAIR_FN(Pair_Cdr)(expr1.fiBits64);
+                myType = FOAM_Box;
+                break;
+        }
+        case FOAM_BVal_Pair_SetCar:
+        case FOAM_BVal_Pair_SetCdr: {
+                fintTypedEval(&expr1, FOAM_Box);
+                fintTypedEval(&expr2, FOAM_Box);
+                if (call == FOAM_BVal_Pair_SetCar)
+                        FI_PAIR_FN(Pair_SetCar)(expr1.fiBits64, expr2.fiBits64);
+                else
+                        FI_PAIR_FN(Pair_SetCdr)(expr1.fiBits64, expr2.fiBits64);
+                retDataObj->fiPtr = 0;
+                myType = FOAM_NOp;
+                break;
+        }
+        case FOAM_BVal_BoxPair:
+        case FOAM_BVal_UnboxPair:
+        case FOAM_BVal_IsBoxPair: {
+                fintTypedEval(&expr1, FOAM_Box);
+                if (call == FOAM_BVal_IsBoxPair) {
+                        retDataObj->fiBool =
+                                FI_PAIR_FN(IsBoxPair)(expr1.fiBits64);
+                        myType = FOAM_Bool;
+                }
+                else {
+                        retDataObj->fiBits64 =
+                                call == FOAM_BVal_BoxPair
+                                        ? FI_PAIR_FN(BoxPair)(expr1.fiBits64)
+                                        : FI_PAIR_FN(UnboxPair)(expr1.fiBits64);
+                        myType = FOAM_Box;
+                }
+                break;
+        }
+        case FOAM_BVal_IsBoxBits32:
+        case FOAM_BVal_IsBoxInt32:
+        case FOAM_BVal_IsBoxFlo32:
+        case FOAM_BVal_IsBoxBits128:
+        case FOAM_BVal_IsBoxRec: {
+                fintTypedEval(&expr1, FOAM_Box);
+                switch (call) {
+                case FOAM_BVal_IsBoxBits32:
+                        retDataObj->fiBool =
+                                FI_BOX_FN_IS(Bits32)(expr1.fiBits64);
+                        break;
+                case FOAM_BVal_IsBoxInt32:
+                        retDataObj->fiBool =
+                                FI_BOX_FN_IS(Int32)(expr1.fiBits64);
+                        break;
+                case FOAM_BVal_IsBoxFlo32:
+                        retDataObj->fiBool =
+                                FI_BOX_FN_IS(Flo32)(expr1.fiBits64);
+                        break;
+                case FOAM_BVal_IsBoxBits128:
+                        retDataObj->fiBool =
+                                FI_BOX_FN_IS(Bits128)(expr1.fiBits64);
+                        break;
+                default:
+                        retDataObj->fiBool = FI_BOX_FN_IS(Rec)(expr1.fiBits64);
+                        break;
+                }
+                myType = FOAM_Bool;
+                break;
+        }
 
         /* -------------------- Operations on BOOLEAN ------------- */
 
@@ -1800,13 +3573,13 @@ fintEvalBCall(DataObj retDataObj)
 
         case FOAM_BVal_CharIsDigit:
                 (void)fintEval(&expr1);
-                retDataObj->fiBool = (FiBool) isdigit(expr1.fiChar);
+                retDataObj->fiBool = (FiBool) (isdigit(expr1.fiChar) != 0);
                 myType = FOAM_Bool;
                 break;
 
         case FOAM_BVal_CharIsLetter:
                 (void)fintEval(&expr1);
-                retDataObj->fiBool = (FiBool) isalpha(expr1.fiChar);
+                retDataObj->fiBool = (FiBool) (isalpha(expr1.fiChar) != 0);
                 myType = FOAM_Bool;
                 break;
 
@@ -2586,8 +4359,8 @@ fintEvalBCall(DataObj retDataObj)
                 break;
 
         case FOAM_BVal_AldorHash32Combine:
-                (void)fintEval(&expr1);
-                (void)fintEval(&expr2);
+                (void) fintEval(&expr1);
+                (void) fintEval(&expr2);
                 retDataObj->fiSInt =
                         fiAldorHash32Combine(expr1.fiSInt, expr2.fiSInt);
                 myType = FOAM_SInt;
@@ -2596,7 +4369,7 @@ fintEvalBCall(DataObj retDataObj)
         case FOAM_BVal_SIntMod:
                 (void)fintEval(&expr1);
                 (void)fintEval(&expr2);
-                retDataObj->fiSInt = (expr1.fiSInt % expr2.fiSInt);
+                retDataObj->fiSInt = fiSIntMod(expr1.fiSInt, expr2.fiSInt);
                 myType = FOAM_SInt;
                 break;
 
@@ -3181,6 +4954,110 @@ fintEvalBCall(DataObj retDataObj)
 
         /* ---------------- Platform specific operations ------------- */
 
+        case FOAM_BVal_RepCellLow:
+                (void) fintEval(&expr1);
+                retDataObj->fiWord = fiRepCellLow(expr1);
+                myType = FOAM_Word;
+                break;
+        case FOAM_BVal_RepCellHigh:
+                (void) fintEval(&expr1);
+                retDataObj->fiWord = fiRepCellHigh(expr1);
+                myType = FOAM_Word;
+                break;
+        case FOAM_BVal_RepCellJoin:
+                (void) fintEval(&expr1);
+                (void) fintEval(&expr2);
+                *retDataObj = fiRepCellJoin(expr1.fiWord, expr2.fiWord);
+                myType = FOAM_RepCell;
+                break;
+        case FOAM_BVal_DataBufferPrepare:
+                (void) fintEval(&expr1);
+                fiMustTailPrepareExtraBuffer(expr1.fiSInt);
+                myType = FOAM_NOp;
+                break;
+        case FOAM_BVal_DataBufferEnsure:
+                (void) fintEval(&expr1);
+                fiMustTailEnsureExceptionalBuffer(expr1.fiSInt);
+                myType = FOAM_NOp;
+                break;
+        case FOAM_BVal_DataBufferGet:
+                (void) fintEval(&expr1);
+                (void) fintEval(&expr2);
+                retDataObj->fiWord =
+                        fiDataBufferGet(expr1.fiSInt, expr2.fiSInt);
+                myType = FOAM_Word;
+                break;
+        case FOAM_BVal_DataBufferSet:
+                (void) fintEval(&expr1);
+                (void) fintEval(&expr2);
+                (void) fintEval(&expr3);
+                fiDataBufferSet(expr1.fiSInt, expr2.fiSInt, expr3.fiWord);
+                myType = FOAM_NOp;
+                break;
+        case FOAM_BVal_DataBufferCapture: {
+                (void) fintEval(&expr1);
+                (void) fintEval(&expr2);
+                if (expr2.fiSInt < 0 || expr2.fiSInt > INT_MAX / 2)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "invalid DataType entry capture count");
+                size_t  bytes = size_t(expr2.fiSInt) * 2 * sizeof(FiWord);
+                FiWord *copy =
+                        (FiWord *) alloca(bytes ? bytes : sizeof(FiWord));
+                memset(copy, 0, bytes);
+                fiDataBufferCapture(copy, expr1.fiWord, expr2.fiSInt);
+                DataObj slots;
+                stackAlloc(slots, (bytes + sizeof(union dataObj) - 1) /
+                                          sizeof(union dataObj));
+                if (bytes)
+                        memcpy(slots, copy, bytes);
+                retDataObj->fiArr = (FiArr) slots;
+                myType = FOAM_Arr;
+                break;
+        }
+
+        case FOAM_BVal_TryBoxIData: {
+                (void) fintEval(&expr1);
+                retDataObj->ptr = fintAlloc(union dataObj, 2);
+                FiBox box;
+                fiTryBoxIDataInline(expr1.fiWord, &box,
+                                    &retDataObj->ptr[1].fiBool);
+                retDataObj->ptr[0].fiWord = (FiWord) box;
+                myType = FOAM_NOp;
+                break;
+        }
+        case FOAM_BVal_UnboxIData:
+                (void) fintEval(&expr1);
+                retDataObj->fiWord = fiUnboxIDataInline(expr1.fiWord);
+                myType = FOAM_Word;
+                break;
+        case FOAM_BVal_IsBoxIData:
+                (void) fintEval(&expr1);
+                retDataObj->fiBool = fiIsBoxIDataInline(expr1.fiWord);
+                myType = FOAM_Bool;
+                break;
+        case FOAM_BVal_SFixBits:
+        case FOAM_BVal_SFloBits:
+                retDataObj->fiSInt = call == FOAM_BVal_SFixBits ? fiSFixBits()
+                                                                : fiSFloBits();
+                myType = FOAM_SInt;
+                break;
+        case FOAM_BVal_HostEnvironment:
+                retDataObj->fiBits64 = unsigned(FoamHostEnv::FoamInterpreter);
+                myType = FOAM_Bits8;
+                break;
+        case FOAM_BVal_HostHasNativeIntegers:
+                retDataObj->fiBool = false;
+                myType = FOAM_Bool;
+                break;
+        case FOAM_BVal_HostHasGmpProvider:
+                retDataObj->fiBool = fiHostHasGmpProvider();
+                myType = FOAM_Bool;
+                break;
+        case FOAM_BVal_HostUsesBdwGc:
+                retDataObj->fiBool = fiHostUsesBdwGc();
+                myType = FOAM_Bool;
+                break;
+
         case FOAM_BVal_PlatformRTE:
                 retDataObj->fiSInt = fiPlatformRTE();
                 myType = FOAM_SInt;
@@ -3275,7 +5152,7 @@ fintEvalBCall(DataObj retDataObj)
         case FOAM_BVal_StoCTracer:
                 fintTypedEval(&expr1, FOAM_SInt);
                 fintTypedEval(&expr2, FOAM_Word);
-                fiStoATracer(expr1.fiSInt, (FiClos) expr2.fiWord);
+                fiStoCTracer(expr1.fiSInt, expr2.fiWord);
                 retDataObj->fiPtr = 0; /* Hopefully never used */
                 myType = FOAM_NOp;
                 break;
@@ -3392,6 +5269,12 @@ fintEvalBCall(DataObj retDataObj)
 
         case FOAM_BVal_TypeTR:
                 retDataObj->fiSInt = fiTypeTR();
+                myType = FOAM_SInt;
+                break;
+
+        case FOAM_BVal_RawRepSize:
+                fintTypedEval(&expr1, FOAM_SInt);
+                retDataObj->fiSInt = fiRawRepSize(expr1.fiSInt);
                 myType = FOAM_SInt;
                 break;
 
@@ -3538,13 +5421,493 @@ fintEvalBCall(DataObj retDataObj)
       /**************************** END OF BCALL ***************************/
 }
 
+/* Binding-bearing activations retain their ordinary continuation. This helper
+ * is entered only through the pre-existing DFluid branch, never on a call
+ * with no new fluid bindings. */
+local void
+fintEnterFluidEnv(FiEnv env, int nFluids)
+{
+        fintPushFluids(nFluids);
+        UByte denv = progInfoDEnv(prog)[0];
+        if (fintUnitLexsCount(unit, denv))
+                lev0 = (DataObj) stoAlloc(OB_Other,
+                                          fintUnitFmtSize(unit, denv));
+        else
+                lev0 = NULL;
+        fintEnvPush(lexEnv, lev0, env);
+}
+
+/* Replace an exited tail-calling frame with its prepared callee. At entry
+ * the former caller's continuation is current (stackFrameFree has restored
+ * it); this new frame saves that same continuation.
+ */
+local bool
+fintEnterTailCall(const FintTailCall *call)
+{
+        DataObj sp0, oldStack;
+        int     i, nFluids;
+        size_t inputBytes = call->callee->dataInputCount < 0
+                                    ? 0
+                                    : size_t(call->callee->dataInputCount) * 2 *
+                                              sizeof(FiWord);
+        FiWord *input = inputBytes ? (FiWord *) alloca(inputBytes) : NULL;
+        if (input) {
+                if (call->dataInput.words) {
+                        if (call->dataInput.count !=
+                            call->callee->dataInputCount)
+                                comsgFatal(
+                                        NULL, ALDOR_E_ExplicitMsg,
+                                        "DataType call/entry argument count mismatch");
+                        memcpy(input, call->dataInput.words, inputBytes);
+                }
+                else {
+                        memset(input, 0, inputBytes);
+                        fiDataBufferCapture(input, call->args[0].fiWord,
+                                            call->callee->dataInputCount);
+                }
+        }
+
+        stackAlloc(sp0, call->argc + PAR_OFFSET);
+        oldStack = stack;
+        if (call->stagedExceptional) {
+                for (i = 0; i < call->argc; ++i) {
+                        if (i < FI_GENERIC_ABI_N)
+                                sp0[i + PAR_OFFSET].fiWord = call->physical[i];
+                        else
+                                sp0[i + PAR_OFFSET].fiWord =
+                                        fiThreadState.exceptionalBuffer
+                                                [i - FI_GENERIC_ABI_N];
+                }
+        }
+        else {
+                for (i = 0; i < call->argc; ++i)
+                        sp0[i + PAR_OFFSET] = call->args[i];
+        }
+        sp = sp0;
+        stack = oldStack;
+        stackFrameAlloc(call->argc);
+        hardAssert(sp <= stack + stackCapacity(stack));
+        stackFrameIp(bp) = ip;
+
+        prog = call->callee;
+        unit = prog->unit;
+        tape = fintUnitTape(unit);
+        labels = progInfoLabels(prog);
+        labelFmt = progInfoLabelFmt(prog);
+        ip = progInfoSeq(prog);
+        if (progInfoLocsCount(prog))
+                stackAlloc(locValues, progInfoLocsCount(prog));
+
+        fintInstallDataInput(input);
+
+        nFluids = progInfoDFluidsCount(prog);
+        if (nFluids) {
+                fintEnterFluidEnv(call->env, nFluids);
+                return true;
+        }
+
+        fintMakeActivationEnv(prog, call->env, call->closure, &lexEnv, &lev0);
+        return false;
+}
+
+/* Only binding-free activations are eliminated. The existing DFluid entry
+ * branch reports a binding-bearing callee, whose statements then run with
+ * tail preparation disabled. Its ordinary continuation keeps the bindings
+ * alive. Normal return and registered exception-state restoration retain the
+ * existing baseline rules. */
+static FiWord
+fintCallUniformClosure(FiClos closure, int argc, DataObj args,
+                       const int *argTypes, int resultCount)
+{
+        FiWord         a[3] = {0, 0, 0};
+        FiGenericEntry entry = (FiGenericEntry) closure->prog->fcall;
+        for (int i = 0; i < argc && i < FI_GENERIC_ABI_N; ++i)
+                a[i] = fintUniformWordValue(argTypes[i], args[i]);
+        unsigned long spill = (unsigned long) std::max(
+                0, std::max(argc - FI_GENERIC_ABI_N, resultCount - 1));
+        if (spill > FI_GENERIC_TRANSFER_WORDS)
+                fiMustTailPrepareExtraBuffer(spill);
+        if (argc > FI_GENERIC_ABI_N) {
+                unsigned long extra = (unsigned long) (argc - FI_GENERIC_ABI_N);
+                bool exceptional = extra > FI_GENERIC_TRANSFER_WORDS;
+                for (int i = FI_GENERIC_ABI_N; i < argc; ++i)
+                        (exceptional
+                                 ? fiThreadState.exceptionalBuffer
+                                 : fiThreadState
+                                           .argBuffer)[i - FI_GENERIC_ABI_N] =
+                                fintUniformWordValue(argTypes[i], args[i]);
+        }
+        return entry(closure->env, a[0], a[1], a[2]);
+}
+
+/* Uniform generic calls use the common result buffer for tuple results.  The
+ * caller's FOAM format is authoritative; copy it immediately because the next
+ * generic call may reuse the same per-thread transfer area. */
+static void
+fintUniformSetMultiValue(int format, DataObj result, FiWord first)
+{
+        int count = fintUnitLexsCount(unit, format);
+        if (count == 0) {
+                result->ptr = NULL;
+                return;
+        }
+        FiWord *snapshot = (FiWord *) alloca((size_t) (count ? count : 1) *
+                                             sizeof(FiWord));
+        DataObj values;
+        bool exceptional = count > FI_GENERIC_TRANSFER_WORDS + 1;
+        FiWord *buffer = exceptional ? fiThreadState.exceptionalBuffer
+                                     : fiThreadState.argBuffer;
+        if (count > FI_GENERIC_TRANSFER_WORDS + 1 &&
+            (!buffer ||
+             fiThreadState.exceptionalCapacity < (unsigned) (count - 1))) {
+                (void) fprintf(
+                        stderr,
+                        "unsupported interpreter generic result overflow\\n");
+                abort();
+        }
+        /* Snapshot before allocating interpreter-owned result storage: that
+         * allocation can collect or reenter and reuse the shared TLS area. */
+        snapshot[0] = first;
+        for (int i = 1; i < count; ++i)
+                snapshot[i] = buffer[i - 1];
+        values = fintAlloc(union dataObj, count);
+        for (int i = 0; i < count; ++i) {
+                int type = fmtType0(format, i);
+                if (!fintUniformCarrierType(type)) {
+                        (void) fprintf(
+                                stderr,
+                                "unsupported interpreter generic multi-result type %d\\n",
+                                type);
+                        abort();
+                }
+                fintUniformSetValue(type, values + i, snapshot[i]);
+        }
+        result->ptr = values;
+}
+
+/* Keep native dispatch and its transfer descriptor off the interpreted-call
+ * path. The descriptor remains rooted by the outgoing activation until the
+ * existing publication/release sequence below completes. */
+ALDOR_NOINLINE
+local enum FintExitKind
+fintRunCompiledTail(FintTailCall *tail, DataObj retDataObj,
+                    FiDynamicScope scopeBase, FintInterpreterExit *exit)
+{
+        // Keep new C/D logical values rooted across frame release and cleanup.
+        size_t  bytes = tail->dataInput.words ? size_t(tail->dataInput.count) *
+                                                        2 * sizeof(FiWord)
+                                              : 0;
+        FiWord *snapshot =
+                tail->dataInput.words
+                        ? (FiWord *) alloca(std::max(size_t(1), bytes))
+                        : NULL;
+        if (bytes)
+                memcpy(snapshot, tail->dataInput.words, bytes);
+        FintDataInput input = {snapshot, tail->dataInput.count,
+                               tail->dataInput.extent};
+        if (exit) {
+                /* Copy the common path into the bridge's
+                 * inline descriptor before releasing the
+                 * FOAM activation. Only exceptional arities
+                 * need temporary allocator storage. */
+                exit->argc = tail->argc;
+                for (int i = 0; i < tail->argc && i < FI_GENERIC_ABI_N; ++i)
+                        exit->physical[i] = fintUniformWordValue(
+                                tail->argTypes[i], tail->args[i]);
+                if (tail->argc <=
+                    FI_GENERIC_ABI_N + FI_GENERIC_TRANSFER_WORDS) {
+                        for (int i = FI_GENERIC_ABI_N; i < tail->argc; ++i)
+                                exit->overflow[i - FI_GENERIC_ABI_N] =
+                                        fintUniformWordValue(tail->argTypes[i],
+                                                             tail->args[i]);
+                        exit->args = NULL;
+                        exit->exceptionalPublished = false;
+                }
+                else {
+                        fintStageExceptionalTailCall(tail);
+                        for (int i = 0; i < FI_GENERIC_ABI_N; ++i)
+                                exit->physical[i] = tail->physical[i];
+                        exit->args = NULL;
+                        exit->exceptionalPublished = true;
+                }
+                fintReleaseActivationEnv(prog);
+                stackFrameFree();
+                exit->kind = FINT_EXIT_COMPILED_TAIL;
+                exit->closure = tail->closure;
+                exit->env = tail->env;
+                exit->returnType = tail->returnType;
+                exit->resultCount = tail->resultCount;
+                exit->dataCall = snapshot != NULL;
+                fiDynamicScopeUnwindTo(scopeBase);
+                if (snapshot)
+                        fintPublishDataInput(&input);
+                return FINT_EXIT_COMPILED_TAIL;
+        }
+
+        /* A nested ordinary interpreter call has a live
+         * interpreter continuation. Preserve it and invoke
+         * the generic target as an ordinary C call. */
+        FiWord value;
+        if (snapshot) {
+                if (tail->argc != 3 || tail->returnType != FOAM_Word ||
+                    tail->resultCount != 1)
+                        comsgFatal(
+                                NULL, ALDOR_E_ExplicitMsg,
+                                "invalid DataType tail call physical signature");
+                FiGenericEntry entry =
+                        (FiGenericEntry) (tail->closure->prog->fun
+                                                  ? tail->closure->prog->fun
+                                                  : tail->closure->prog->fcall);
+                if (!entry)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "missing DataType callable entry");
+                fintPublishDataInput(&input);
+                value = entry(tail->env, tail->args[0].fiWord,
+                              tail->args[1].fiWord, tail->args[2].fiWord);
+        }
+        else
+                value = fintCallUniformClosure(tail->closure, tail->argc,
+                                               tail->args, tail->argTypes,
+                                               tail->resultCount);
+        if (tail->resultCount > 0 && tail->returnType == FOAM_NOp)
+                fintUniformSetMultiValue(tail->resultFmt, retDataObj, value);
+        else if (tail->resultCount == 0)
+                retDataObj->fiWord = 0;
+        else if (tail->returnType == FOAM_SInt)
+                retDataObj->fiSInt = (FiSInt) value;
+        else
+                retDataObj->fiWord = value;
+        fiDynamicScopeUnwindTo(scopeBase);
+        return FINT_EXIT_NORMAL_RETURN;
+}
+
+/* A scalar callee's own tag determines a single result. The slow path
+ * retains the complete count/tuple diagnostics for all other contracts. */
+ALDOR_NOINLINE
+local void
+fintCheckTailResults(const FintTailCall *tail)
+{
+        if (fintUniformResultCount(tail->callee) != tail->resultCount) {
+                (void) fprintf(
+                        stderr,
+                        "unsupported interpreted tail call: callee result contract mismatch\n");
+                abort();
+        }
+        if (tail->resultCount == 1 && tail->returnType != FOAM_NOp &&
+            progInfoRetType(tail->callee) != tail->returnType) {
+                (void) fprintf(
+                        stderr,
+                        "unsupported interpreted tail call: scalar result type mismatch\n");
+                abort();
+        }
+        if (tail->resultCount > 1 || tail->returnType == FOAM_NOp) {
+                int calleeFormat = progInfoMValFmt(tail->callee);
+                if (!fintUniformResultFormat(unit, tail->resultFmt,
+                                             tail->resultCount) ||
+                    !fintUniformResultFormat(progInfoUnit(tail->callee),
+                                             calleeFormat, tail->resultCount)) {
+                        (void) fprintf(
+                                stderr,
+                                "unsupported interpreted tail call: tuple result format mismatch\n");
+                        abort();
+                }
+                for (int i = 0; i < tail->resultCount; ++i)
+                        if (!fintUniformSameCarrier(
+                                    fintResultFormatType(unit, tail->resultFmt,
+                                                         i),
+                                    fintResultFormatType(
+                                            progInfoUnit(tail->callee),
+                                            calleeFormat, i))) {
+                                (void) fprintf(
+                                        stderr,
+                                        "unsupported interpreted tail call: tuple result type mismatch\n");
+                                abort();
+                        }
+        }
+}
+
+local enum FintExitKind
+fintRunTailChain(DataObj retDataObj, FiDynamicScope scopeBase,
+                 FintInterpreterExit *exit)
+{
+        if (exit)
+                exit->kind = FINT_EXIT_NORMAL_RETURN;
+        for (;;) {
+                /* fintPrepareTailCall initializes the descriptor before
+                 * returning FINT_TAIL_TRANSFER. Other returns never read it.
+                 * Its inline argument storage need not be cleared on every
+                 * ordinary call or binding-free transfer. */
+                FintTailCall tail;
+                dataType     result = fintStmt(retDataObj, &tail);
+                if (result != FINT_TAIL_TRANSFER) {
+                        fiDynamicScopeUnwindTo(scopeBase);
+                        if (exit)
+                                exit->kind = FINT_EXIT_NORMAL_RETURN;
+                        return FINT_EXIT_NORMAL_RETURN;
+                }
+
+                if (fintTailStatsEnabled)
+                        ++fintTailTransfers;
+
+                if (tail.kind == FINT_EXIT_COMPILED_TAIL)
+                        return fintRunCompiledTail(&tail, retDataObj, scopeBase,
+                                                   exit);
+
+                /* Preparation fixes resultCount to one for scalar calls.
+                 * Equal non-tuple tags therefore prove both scalar checks;
+                 * tuple/void/mismatched contracts retain the full validator. */
+                if (tail.returnType == FOAM_NOp ||
+                    progInfoRetType(tail.callee) != tail.returnType)
+                        fintCheckTailResults(&tail);
+                /* Publish exceptional values while the outgoing activation
+                 * still roots them. The replacement frame captures the TLS
+                 * words immediately after its segmented storage is reserved,
+                 * before any collector-capable operation. */
+                if (tail.argc > FI_GENERIC_ABI_N + FI_GENERIC_TRANSFER_WORDS)
+                        fintStageExceptionalTailCall(&tail);
+                if (exit)
+                        exit->kind = FINT_EXIT_INTERPRETED_TAIL;
+                fintReleaseActivationEnv(prog);
+                stackFrameFree();
+                if (fintEnterTailCall(&tail)) {
+                        (void) fintStmt(retDataObj);
+                        fiDynamicScopeUnwindTo(scopeBase);
+                        if (exit)
+                                exit->kind = FINT_EXIT_NORMAL_RETURN;
+                        return FINT_EXIT_NORMAL_RETURN;
+                }
+        }
+}
+
+/* A native uniform closure has no interpreted ProgInfo. Its argument types
+ * and result-buffer contract belong exclusively to this path. In particular,
+ * ordinary calls need neither an alloca nor native ABI bookkeeping. */
+local dataType
+fintEvalUniformCall(DataObj retDataObj, FiClos closure0, int argc,
+                    dataType retType, int resultFormat,
+                    const FintDataInput *input)
+{
+        union dataObj par;
+        dataType      type;
+        DataObj       sp0, oldStack;
+        long          n;
+        bool uniformArgs = true, uniformVoid = false;
+        dataType      unsupportedUniformArg = -1;
+        int           unsupportedUniformArgIndex = -1;
+        /* The CCall tag describes the scalar carrier; MFmt describes
+         * the whole tuple. Keep this call's contract separate from
+         * fintCurrentFormat, which can still describe an enclosing
+         * expression while scalar arguments are evaluated. */
+        bool uniformTuple = resultFormat >= 0 || retType == FOAM_NOp;
+        int  callFormat = resultFormat >= 0 ? resultFormat : 0;
+        int  callCount = 1;
+        bool uniformResults = true;
+        {
+                callCount =
+                        !uniformTuple                                      ? 1
+                        : callFormat == 0 || callFormat == emptyFormatSlot ? 0
+                        : callFormat > 0 && callFormat <
+                                                    fintUnitLexLevelsCount(unit)
+                                ? fintUnitLexsCount(unit, callFormat)
+                                : -1;
+                uniformVoid = uniformTuple && callCount == 0;
+                uniformResults =
+                        !uniformTuple ||
+                        fintUniformResultFormat(unit, callFormat, callCount);
+        }
+
+        stackAlloc(sp0, argc + PAR_OFFSET);
+        oldStack = stack;
+        int *uniformArgTypes =
+                argc ? (int *) alloca((size_t) argc * sizeof(int)) : NULL;
+
+        fintDEBUG(fintCheckCallStack());
+
+        for (n = 0; n < argc; n++) {
+                type = fintEval(&par);
+                if (uniformArgTypes)
+                        uniformArgTypes[n] = type;
+                if (!fintUniformCarrierType(type)) {
+                        uniformArgs = false;
+                        unsupportedUniformArg = type;
+                        unsupportedUniformArgIndex = (int) n;
+                }
+                fintSet(type, sp0 + n + PAR_OFFSET, par);
+        }
+
+        sp = sp0;
+        stack = oldStack;
+
+        stackFrameAlloc(argc); /* creates a frame for argc param. */
+
+        hardAssert(sp <= stack + stackCapacity(stack));
+
+        fintDEBUG({
+                int k;
+                (void) fprintf(dbOut, "(CCall ");
+                (void) fprintf(dbOut,
+                               "to %s in %s with par: ", "<compiled uniform>",
+                               "<native>");
+                for (k = 0; k < argc; k++)
+                        (void) fprintf(dbOut, "%p ", parValue(k).fiPtr);
+                (void) fprintf(dbOut, ")\n");
+        })
+
+                stackFrameIp(bp) = ip;
+
+        if (uniformArgs && uniformResults &&
+            (uniformVoid || retType == FOAM_NOp ||
+             fintUniformCarrierType(retType))) {
+                FiWord value;
+                if (input) {
+                        if (argc != 3 || retType != FOAM_Word || !uniformArgs ||
+                            uniformTuple)
+                                comsgFatal(
+                                        NULL, ALDOR_E_ExplicitMsg,
+                                        "invalid DataType call physical signature");
+                        FiGenericEntry entry =
+                                (FiGenericEntry) (closure0->prog->fun
+                                                          ? closure0->prog->fun
+                                                          : closure0->prog
+                                                                    ->fcall);
+                        if (!entry)
+                                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                           "missing DataType callable entry");
+                        fintPublishDataInput(input);
+                        value = entry(closure0->env, parValue(0).fiWord,
+                                      parValue(1).fiWord, parValue(2).fiWord);
+                }
+                else
+                        value = fintCallUniformClosure(
+                                closure0, argc, argc ? &parValue(0) : NULL,
+                                uniformArgTypes, callCount);
+                if (uniformVoid)
+                        retDataObj->ptr = NULL;
+                else if (uniformTuple)
+                        fintUniformSetMultiValue(callFormat, retDataObj, value);
+                else
+                        fintUniformSetValue(retType, retDataObj, value);
+                stackFrameFree();
+                return uniformTuple ? FOAM_NOp : retType;
+        }
+        {
+                (void) fprintf(
+                        stderr,
+                        "unsupported interpreter generic call in %s: argc=%d arg[%d] type=%ld result type=%ld\n",
+                        prog ? prog->name : "<none>", argc,
+                        unsupportedUniformArgIndex,
+                        (long) unsupportedUniformArg, (long) retType);
+                abort();
+        }
+}
+
 /* Execute the program inside the current tape in the environment related to
  * unit.
  * the return value is the type of the evaluated expression,
  * retDataObj is a pointer to the value
  */
 local dataType
-fintEval(DataObj retDataObj)
+fintEval(DataObj retDataObj, int resultFormat, const FintDataInput *dataInput)
 {
         int             fmt, tag, argc;
         long            n;
@@ -3554,21 +5917,42 @@ fintEval(DataObj retDataObj)
         fintGetTagFmtArgc(tag, fmt, argc);
 
         /* fintDEBUG(fprintf(dbOut, "fintEval: %s\n", foamInfo(tag).str);); */
+        if (tag == FOAM_Word) {
+                fintGetSInt(n);
+                retDataObj->fiWord = (FiWord) n;
+                return FOAM_Word;
+        }
+        if (foamIsFixedBitType(tag)) {
+                FiBits128 bits = fiBitsFrom64(0);
+                for (int i = 0; i < argc; ++i) {
+                        fintGetByte(n);
+                        if (i < 8)
+                                bits.lo |= (uint64_t) n << (8 * i);
+                        else
+                                bits.hi |= (uint64_t) n << (8 * (i - 8));
+                }
+                fintBitsSet(retDataObj, tag, bits);
+                return tag;
+        }
 
         switch (tag) {
+        case FOAM_NonAssoc:
+                return fintEval(retDataObj, resultFormat, dataInput);
+
 
         case FOAM_EEnsure:
         case FOAM_OCall:
         case FOAM_CCall: {
                 union dataObj   par;
                 dataType        retType;
-                UByte           denv;
                 ProgInfo        prog0;
                 FiEnv           env;
+                FiClos          closure0 = (FiClos) 0;
 
                 DataObj         sp0;
                 DataObj         oldStack;
                 int             nFluids;
+                FiDynamicScope  scopeBase = fiThreadState.dynamicScopes;
 
                 /* This is a bad place for this, but f. call seems to
                  * be a horrendous operation
@@ -3580,8 +5964,17 @@ fintEval(DataObj retDataObj)
                                 myType = FOAM_NOp;
                                 return myType;
                         }
-                        prog0 = (ProgInfo)((FiClos) expr.fiEnv->info)->prog;
-                        env   = ((FiClos) expr.fiEnv->info)->env;
+                        FiClos initializer = (FiClos)expr.fiEnv->info;
+                        if (!fintClosureEntry(initializer) &&
+                            !fintKnownProgInfo((ProgInfo) initializer->prog)) {
+                                /* EEnsure has the established nullary init
+                                 * protocol. Reuse its native uniform/typed
+                                 * dispatcher without changing ordinary calls. */
+                                fiEnvEnsureFun(expr.fiEnv);
+                                return FOAM_NOp;
+                        }
+                        prog0 = fintClosureProgInfo(initializer);
+                        env   = fintClosureLexEnv(initializer);
                         argc  = 0;
                 }
                 else if (tag == FOAM_CCall) {
@@ -3590,8 +5983,35 @@ fintEval(DataObj retDataObj)
                         hardAssert((type == FOAM_Clos ||
                                type == FOAM_Word ) &&
                                (expr.fiClos != (FiClos) 0));
-                        prog0 = (ProgInfo) expr.fiClos->prog;
-                        env = expr.fiClos->env;
+                        closure0 = expr.fiClos;
+                        struct fintClosureEntry *entry = fintClosureEntry(closure0);
+                        if (entry || fintKnownProgInfo((ProgInfo)closure0->prog)) {
+                                /* Reuse the validated lookup. Interpreted legacy
+                                 * handles and promoted entries identify the same
+                                 * immutable program metadata. */
+                                prog0 = entry ? entry->prog : (ProgInfo)closure0->prog;
+                                env = fintClosureLexEnv(closure0);
+                                /* Promotion supplies a native entry for compiled
+                                 * callers; it does not require interpreted callers
+                                 * to leave the interpreter. Retain the actual
+                                 * lexical environment and the complete FOAM result
+                                 * format through the existing interpreted path.
+                                 * In particular, a cleanup-owning recursive call
+                                 * must not add an unnecessary native bridge frame. */
+                        }
+                        else if (dataInput || ((optIsMustTailWanted() || fintBridgeEnabled) &&
+                                 fintCompiledUniformClosure(closure0))) {
+                                hardAssert(argc >= 2);
+                                return fintEvalUniformCall(retDataObj, closure0,
+                                                           argc - 2, retType,
+                                                           resultFormat,dataInput);
+                        }
+                        else {
+                                (void) fprintf(
+                                        stderr,
+                                        "unsupported compiled closure call from interpreter: no uniform entry\n");
+                                abort();
+                        }
                         argc -= 2;
                 }
                 else {
@@ -3604,16 +6024,40 @@ fintEval(DataObj retDataObj)
                 }
 
                 hardAssert(argc >= 0);
-
-
+                union dataObj dataArgs[3];
+                size_t inputBytes=prog0->dataInputCount<0 ? 0 : size_t(prog0->dataInputCount)*2*sizeof(FiWord);
+                FiWord *input=inputBytes ? (FiWord*)alloca(inputBytes) : NULL;
+                if(prog0->dataInputCount>=0) {
+                        hardAssert(argc==3);
+                        for(n=0;n<argc;++n) fintTypedEval(&dataArgs[n],FOAM_Word);
+                        if(input) {
+                                if(dataInput) {
+                                        if(dataInput->count!=prog0->dataInputCount)
+                                                comsgFatal(
+                                                        NULL,
+                                                        ALDOR_E_ExplicitMsg,
+                                                        "DataType call/entry argument count mismatch");
+                                        memcpy(input,dataInput->words,inputBytes);
+                                }
+                                else {
+                                        memset(input, 0, inputBytes);
+                                        fiDataBufferCapture(
+                                                input, dataArgs[0].fiWord,
+                                                prog0->dataInputCount);
+                                }
+                        }
+                }
                 stackAlloc(sp0, argc + PAR_OFFSET);
                 oldStack = stack;
 
                 fintDEBUG(fintCheckCallStack());
 
                 for (n = 0; n < argc; n++) {
-                        type = fintEval(&par);
-                        fintSet(type, sp0 + n + PAR_OFFSET,  par);
+                        if(prog0->dataInputCount>=0) sp0[n+PAR_OFFSET]=dataArgs[n];
+                        else {
+                                type = fintEval(&par);
+                                fintSet(type, sp0 + n + PAR_OFFSET,  par);
+                        }
                 }
 
                 sp = sp0;
@@ -3621,7 +6065,7 @@ fintEval(DataObj retDataObj)
 
                 stackFrameAlloc(argc);    /* creates a frame for argc param. */
 
-                hardAssert(sp < stack + STACK_SIZE + 1);
+                hardAssert(sp <= stack + stackCapacity(stack));
 
                 fintDEBUG({int k;
                           if (tag == FOAM_CCall)
@@ -3629,8 +6073,8 @@ fintEval(DataObj retDataObj)
                           else
                                 (void)fprintf(dbOut, "(OCall ");
                            (void)fprintf(dbOut, "to %s in %s with par: ",
-                                   prog0->name,
-                                   prog0->unit->name);
+                                   prog0 ? prog0->name : "<compiled uniform>",
+                                   prog0 ? prog0->unit->name : "<native>");
                            for (k = 0; k < argc; k++)
                                 (void)fprintf(dbOut, "%p ", parValue(k).fiPtr);
                            (void)fprintf(dbOut, ")\n");
@@ -3649,35 +6093,27 @@ fintEval(DataObj retDataObj)
                 if (progInfoLocsCount(prog))
                         stackAlloc(locValues, progInfoLocsCount(prog));
 
+                fintInstallDataInput(input);
+
                 nFluids = progInfoDFluidsCount(prog);
 
-                if (nFluids)
-                        fintPushFluids(nFluids);
-
-                denv = progInfoDEnv(prog)[0];
-
-                if (fintUnitLexsCount(unit, denv)) {
-                      lev0 = fintAlloc(union dataObj,
-                                       fintUnitLexsCount(unit, denv));
+                if (nFluids) {
+                        fintEnterFluidEnv(env, nFluids);
+                        (void)fintStmt(retDataObj);
+                        fiDynamicScopeUnwindTo(scopeBase);
                 }
-                else
-                      lev0 = NULL;
+                else {
+                        fintMakeActivationEnv(prog, env, closure0, &lexEnv, &lev0);
 
-                fintEnvPush(lexEnv, lev0, env);
-
-                (void)fintStmt(retDataObj);
+                        (void)fintRunTailChain(retDataObj, scopeBase, NULL);
+                }
                 softAssert(retType == progInfoRetType(prog));
 
                 fintDEBUG(fintCheckCallStack());
-
-                if (nFluids)
-                        fiGlobalFluidStack =
-                                (FiFluidStack) fluidValue(nFluids);
-
                 stackFrameFree();
                 fintDEBUG(fintCheckCallStack());
 
-                return retType;
+                return resultFormat >= 0 ? FOAM_NOp : retType;
         }
 
         case FOAM_Glo:
@@ -3716,45 +6152,17 @@ fintEval(DataObj retDataObj)
                 return myType;
 
         case FOAM_Lex: {
-                int lev, type;
-                DataObj  pLev;
-
+                int lev;
                 fintGetInt(fmt, lev);
                 fintGetInt(fmt, n);
-
-                switch (lev) {
-                        case 0: type = lexType(lev, n);
-                                fintSet(type, retDataObj, lev0[n]);
-                                myType = type;
-                                return myType;
-
-                        case 1: pLev = ((DataObj) lexEnv->next->level);
-                                break;
-                        case 2: pLev = ((DataObj) lexEnv->next->next->level);
-                                break;
-                        case 3: pLev = ((DataObj) lexEnv->next->next->next->level);
-                                break;
-                        case 4: pLev = ((DataObj) lexEnv->next->next->next->next->level);
-                                break;
-                        default: {
-                                FiEnv e = lexEnv;
-                                int j;
-
-                                for (j = 0; j < lev; j++)
-                                        e = e->next;
-                                pLev = (DataObj) e->level;
-                                break;
-                        }
-                        }
-
-                hardAssert(lev < progInfoDEnvsCount(prog));
-
-                type = lexType(lev, n);
-                fintSet(type, retDataObj, pLev[n]);
-
-                myType = type;
-
-                return myType;
+                FiEnv env = lexEnv;
+                for (int i = 0; i < lev; ++i) env = env->next;
+                int format = progInfoDEnv(prog)[lev];
+                int type = lexType(lev, n);
+                DataObj field = (DataObj)((char *)env->level +
+                        fmtOffset(&fintUnitLexLevels(unit)[format].fmtLex[n]));
+                fintLoadField(type, retDataObj, field);
+                return type;
         }
 
         case FOAM_Fluid: {
@@ -3764,6 +6172,11 @@ fintEval(DataObj retDataObj)
                 hardAssert(n < fintUnitFluidsCount(unit));
 
                 afluid = fiGetFluid(fluidId(n));
+                if (foamFixedBitWidth(fluidType(n)) == 128) {
+                        fintLoadField(fluidType(n), retDataObj,
+                                      (DataObj) fiFluidValue(afluid));
+                        return fluidType(n);
+                }
                 expr.fiWord = fiFluidValue(afluid);
 
                 fintSet(fluidType(n), retDataObj, expr);
@@ -3809,7 +6222,7 @@ fintEval(DataObj retDataObj)
                 union dataObj           clos;
 
                 fintTypedEval(&clos, FOAM_Clos);
-                retDataObj->fiEnv = clos.fiClos->env;
+                retDataObj->fiEnv = fintClosureLexEnv(clos.fiClos);
                 myType = FOAM_Env;
                 break;
         }
@@ -3818,7 +6231,7 @@ fintEval(DataObj retDataObj)
                 union dataObj           clos;
 
                 fintTypedEval(&clos, FOAM_Clos);
-                retDataObj->fiProgPos = (FiProgPos) clos.fiClos->prog;
+                retDataObj->fiProgPos = fintClosureProgramValue(clos.fiClos);
                 myType = FOAM_Prog;
                 break;
         }
@@ -3854,7 +6267,7 @@ fintEval(DataObj retDataObj)
                 fintGetInt(fmt, n);
                 assert(n==0);
                 fintTypedEval(&expr, FOAM_Prog);
-                retDataObj->fiWord = (FiWord) expr.progInfo->_progInfo;
+                retDataObj->fiWord = *fintProgramData(expr.fiProgPos);
                 myType = FOAM_SInt;
                 break;
         }
@@ -3958,6 +6371,170 @@ fintEval(DataObj retDataObj)
                 fintGetByte(toType);
 
                 frType = fintEval(&expr);
+
+                if (frType == FOAM_RepCell || toType == FOAM_RepCell) {
+                        if (frType == toType)
+                                *retDataObj = expr;
+                        else if (toType == FOAM_RepCell) {
+                                if (foamIsFixedBitType(frType))
+                                        retDataObj->fiBits128 = fintBitsGet(&expr, frType);
+                                else switch ((int)frType) {
+#define FINT_REP_FROM(tag, member) case FOAM_##tag: \
+        *retDataObj = fiRepCellFrom##tag(expr.member); break
+                                FINT_REP_FROM(Word, fiWord);
+                                FINT_REP_FROM(Box, fiBox);
+                                FINT_REP_FROM(Bool, fiBool);
+                                FINT_REP_FROM(Char, fiChar);
+                                FINT_REP_FROM(Byte, fiByte);
+                                FINT_REP_FROM(HInt, fiHInt);
+                                FINT_REP_FROM(SInt, fiSInt);
+                                FINT_REP_FROM(SFlo, fiSFlo);
+                                FINT_REP_FROM(DFlo, fiDFlo);
+#undef FINT_REP_FROM
+                                        default:
+                                                comsgFatal(
+                                                        NULL,
+                                                        ALDOR_E_ExplicitMsg,
+                                                        "Unsupported RepCell source carrier");
+                                        }
+                        }
+                        else if (foamIsFixedBitType(toType))
+                                fintBitsSet(retDataObj, toType, expr.fiBits128);
+                        else switch ((int)toType) {
+#define FINT_REP_TO(tag, member) case FOAM_##tag: \
+        retDataObj->member = fiRepCellTo##tag(expr); break
+                        FINT_REP_TO(Word, fiWord);
+                        FINT_REP_TO(Box, fiBox);
+                        FINT_REP_TO(Bool, fiBool);
+                        FINT_REP_TO(Char, fiChar);
+                        FINT_REP_TO(Byte, fiByte);
+                        FINT_REP_TO(HInt, fiHInt);
+                        FINT_REP_TO(SInt, fiSInt);
+                        FINT_REP_TO(SFlo, fiSFlo);
+                        FINT_REP_TO(DFlo, fiDFlo);
+#undef FINT_REP_TO
+                                default:
+                                        comsgFatal(
+                                                NULL, ALDOR_E_ExplicitMsg,
+                                                "Unsupported RepCell target carrier");
+                                }
+                        myType = toType;
+                        break;
+                }
+
+                if (foamIsFixedBitType(frType) || foamIsFixedBitType(toType) ||
+                    frType == FOAM_Box || toType == FOAM_Box) {
+                        int fromWidth = frType == FOAM_Box
+                                                ? FOAM_BOX_CARRIER_BITS
+                                                : foamFixedBitWidth(frType);
+                        int toWidth = toType == FOAM_Box
+                                              ? FOAM_BOX_CARRIER_BITS
+                                              : foamFixedBitWidth(toType);
+                        FiBits128 bits = fiBitsFrom64(0);
+                        if (foamIsFixedBitType(frType))
+                                bits = fintBitsGet(&expr, frType);
+                        else
+                                switch ((int) frType) {
+                                case FOAM_Box:
+                                        bits.lo = expr.fiBox;
+                                        break;
+                                case FOAM_SFlo:
+                                        if (toWidth != 32)
+                                                comsgFatal(
+                                                        NULL,
+                                                        ALDOR_E_ExplicitMsg,
+                                                        "unsupported SFlo bitcast width");
+                                        bits.lo = fiBits32FromSFlo(expr.fiSFlo);
+                                        break;
+                                case FOAM_DFlo:
+                                        if (toWidth != 64)
+                                                comsgFatal(
+                                                        NULL,
+                                                        ALDOR_E_ExplicitMsg,
+                                                        "unsupported DFlo bitcast width");
+                                        bits.lo = fiBits64FromDFlo(expr.fiDFlo);
+                                        break;
+                                case FOAM_SInt:
+                                        bits.lo = (FiWord) expr.fiSInt;
+                                        break;
+                                case FOAM_Word:
+                                        bits.lo = expr.fiWord;
+                                        break;
+                                case FOAM_Byte:
+                                        bits.lo = expr.fiByte;
+                                        break;
+                                case FOAM_Char:
+                                        bits.lo = expr.fiChar;
+                                        break;
+                                case FOAM_Bool:
+                                        bits.lo = expr.fiBool != 0;
+                                        break;
+                                case FOAM_HInt:
+                                        bits.lo = (unsigned short) expr.fiHInt;
+                                        break;
+                                default:
+                                        comsgFatal(
+                                                NULL, ALDOR_E_ExplicitMsg,
+                                                strPrintf(
+                                                        "unsupported scalar bitcast source %d",
+                                                        frType));
+                                }
+                        if (foamIsFixedBitType(toType))
+                                fintBitsSet(retDataObj, toType, bits);
+                        else
+                                switch ((int) toType) {
+                                case FOAM_Box:
+                                        retDataObj->fiBox = (FiBox) bits.lo;
+                                        break;
+                                case FOAM_SFlo:
+                                        if (fromWidth != 32)
+                                                comsgFatal(
+                                                        NULL,
+                                                        ALDOR_E_ExplicitMsg,
+                                                        "unsupported SFlo bitcast width");
+                                        retDataObj->fiSFlo = fiSFloFromBits32(
+                                                (FiBits32) bits.lo);
+                                        break;
+                                case FOAM_DFlo:
+                                        if (fromWidth != 64)
+                                                comsgFatal(
+                                                        NULL,
+                                                        ALDOR_E_ExplicitMsg,
+                                                        "unsupported DFlo bitcast width");
+                                        retDataObj->fiDFlo =
+                                                fiDFloFromBits64(bits.lo);
+                                        break;
+                                case FOAM_SInt:
+                                        retDataObj->fiSInt =
+                                                fiBitsToSInt(bits.lo);
+                                        break;
+                                case FOAM_Word:
+                                        retDataObj->fiWord = (FiWord) bits.lo;
+                                        break;
+                                case FOAM_Byte:
+                                        retDataObj->fiByte = (FiByte) bits.lo;
+                                        break;
+                                case FOAM_Char:
+                                        retDataObj->fiChar = (FiChar) bits.lo;
+                                        break;
+                                case FOAM_Bool:
+                                        retDataObj->fiBool =
+                                                bits.lo != 0 || bits.hi != 0;
+                                        break;
+                                case FOAM_HInt:
+                                        retDataObj->fiHInt =
+                                                fiBitsToHInt(bits.lo);
+                                        break;
+                                default:
+                                        comsgFatal(
+                                                NULL, ALDOR_E_ExplicitMsg,
+                                                strPrintf(
+                                                        "unsupported scalar bitcast target %d",
+                                                        toType));
+                                }
+                        myType = toType;
+                        break;
+                }
 
                 switch ((int)frType) {
                 case FOAM_SFlo:
@@ -4150,8 +6727,9 @@ fintEval(DataObj retDataObj)
                 myType = FOAM_DFlo;
                 return myType;
 
+        case FOAM_BVal: /* Nullary builtin values share the existing selector tape. */
         case FOAM_BCall:
-                myType = fintEvalBCall(retDataObj);
+                myType = fintEvalBCall(retDataObj,argc);
                 return myType;
 
        case FOAM_Arr: {
@@ -4206,35 +6784,43 @@ fintEval(DataObj retDataObj)
 
         case FOAM_ANew:
                 fintGetByte(type);
-                fintTypedEval(&expr, FOAM_SInt);
+                fintEvalIndex(&expr);
+                if (foamIsPointerFreeRepresentation(type)) {
+                        retDataObj->fiArr = fiArrNewScalar(expr.fiSInt * fintStorageSize(type));
+                        myType = FOAM_Arr;
+                        break;
+                }
 
                 switch ((int)type) {
-                case FOAM_Char:
-                        retDataObj->fiArr = (Ptr) fiArrNew_Char(expr.fiSInt);
-                        break;
-                case FOAM_Bool:
-                        retDataObj->fiArr = (Ptr) fiArrNew_Word(expr.fiSInt);   /* $$ !! WORD */
-                        break;
-                case FOAM_Byte:
-                        retDataObj->fiArr = (Ptr) fiArrNew_Byte(expr.fiSInt);
-                        break;
-                case FOAM_HInt:
-                        retDataObj->fiArr = (Ptr) fiArrNew_HInt(expr.fiSInt);
-                        break;
-                case FOAM_SInt:
-                        retDataObj->fiArr = (Ptr) fiArrNew_SInt(expr.fiSInt);
-                        break;
                 case FOAM_BInt:
                         retDataObj->fiArr = (Ptr) fiArrNew_BInt(expr.fiSInt);
                         break;
-                case FOAM_SFlo:
-                        retDataObj->fiArr = (Ptr) fiArrNew_SFlo(expr.fiSInt);
-                        break;
-                case FOAM_DFlo:
-                        retDataObj->fiArr = (Ptr) fiArrNew_DFlo(expr.fiSInt);
-                        break;
                 case FOAM_Word:
                         retDataObj->fiArr = (Ptr) fiArrNew_Word(expr.fiSInt);
+                        break;
+                case FOAM_Box:
+                        retDataObj->fiArr = (Ptr) fiArrNew_Box(expr.fiSInt);
+                        break;
+                case FOAM_Env:
+                        retDataObj->fiArr = (Ptr) fiArrNew_Env(expr.fiSInt);
+                        break;
+                case FOAM_Clos:
+                        retDataObj->fiArr = (Ptr) fiArrNew_Clos(expr.fiSInt);
+                        break;
+                case FOAM_Rec:
+                        retDataObj->fiArr = (Ptr) fiArrNew_Rec(expr.fiSInt);
+                        break;
+                case FOAM_Ptr:
+                        retDataObj->fiArr = (Ptr) fiArrNew_Ptr(expr.fiSInt);
+                        break;
+                case FOAM_Arr:
+                        retDataObj->fiArr = (Ptr) fiArrNew_Arr(expr.fiSInt);
+                        break;
+                case FOAM_RRec:
+                        retDataObj->fiArr = (Ptr) fiArrNew_RRec(expr.fiSInt);
+                        break;
+                case FOAM_TR:
+                        retDataObj->fiArr = (Ptr) fiArrNew_TR(expr.fiSInt);
                         break;
                 default:
                         bug("fintEval: array of type %d unimplemented", type);
@@ -4247,7 +6833,7 @@ fintEval(DataObj retDataObj)
                 union dataObj           elem;
 
                 fintGetByte(type);
-                fintTypedEval(&elem, FOAM_SInt);
+                fintEvalIndex(&elem);
                 fintTypedEval(&expr, FOAM_Arr);
 
                 fintAGetElem(type, retDataObj, &expr, elem.fiSInt);
@@ -4258,12 +6844,35 @@ fintEval(DataObj retDataObj)
         }
 
         case FOAM_RRElt: {
-                bug("fintEval: FOAM_RRElt not implemented");
+                FiSInt field;
+                union dataObj format, record;
+
+                fintGetInt(fmt, field);
+                fintTypedEval(&format, FOAM_Word);
+                fintTypedEval(&record, FOAM_RRec);
+                FiSInt *offsets = (FiSInt *)format.fiWord;
+                if (!offsets || field < 0 || field >= offsets[-1])
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "raw record field index out of range");
+                retDataObj->fiWord = fiRawRecordElt(record.fiPtr, field, offsets);
+
+                myType = FOAM_Word;
                 break;
         }
 
         case FOAM_RRNew: {
-                bug("fintEval: FOAM_RRNew not implemented");
+                FiSInt fields;
+                union dataObj format;
+
+                fintGetInt(fmt, fields);
+                fintTypedEval(&format, FOAM_Word);
+                FiSInt *offsets = (FiSInt *)format.fiWord;
+                if (!offsets || fields < 0 || fields != offsets[-1])
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "raw record format does not match field count");
+                retDataObj->fiPtr = fiRawRecordNew(fields, offsets);
+
+                myType = FOAM_RRec;
                 break;
         }
 
@@ -4275,9 +6884,9 @@ fintEval(DataObj retDataObj)
                 hardAssert(fintUnitLexsCount(unit, n));
 
                 retDataObj->fiRec = (FiRec)
-                        fintAlloc(union dataObj, fintUnitLexsCount(unit,n));
+                        stoAlloc(OB_Other, fintUnitFmtSize(unit,n));
 
-                bSize = sizeof(union dataObj) * fintUnitLexsCount(unit, n);
+                bSize = fintUnitFmtSize(unit, n);
                 for (i = 0; i < bSize; i++)
                          ((UByte *) retDataObj->fiRec)[i] = 0;
 
@@ -4295,7 +6904,8 @@ fintEval(DataObj retDataObj)
 
                 assert((DataObj)(expr.fiRec) != NULL);
 
-                fintSet(type, retDataObj, ((DataObj)(expr.fiRec))[slot]);
+                fintLoadField(type, retDataObj, (char *)expr.fiRec +
+                        fmtOffset(&fintUnitLexLevels(unit)[n].fmtLex[slot]));
 
                 myType = type;
 
@@ -4305,14 +6915,18 @@ fintEval(DataObj retDataObj)
         case FOAM_TRNew: {
                 int isz, asz, sz;
                 fintGetInt(fmt, n);
-                fintTypedEval(&expr, FOAM_SInt);
+                fintEvalIndex(&expr);
                 hardAssert(fintUnitLexsCount(unit, n));
 
                 sz  = fintUnitLexsCount(unit,n) - 1;
                 isz = lexFormat(n, int0);
                 asz = sz - isz;
+                CBool pointerFree = true;
+                for (int i=1; i<fintUnitLexsCount(unit,n); ++i)
+                        if (!foamIsPointerFreeRepresentation(fmtType0(n,i))) pointerFree=false;
                 retDataObj->fiTR = (FiTR)
-                        fintAlloc(union dataObj, isz + asz * expr.fiSInt);
+                        stoAlloc(pointerFree ? STO_SCALAR_CODE : OB_Other, fintUnitFmtSize(unit,n) +
+                                  fintUnitLexLevels(unit)[n].tailStride * expr.fiSInt);
 
                 myType = FOAM_TR;
                 break;
@@ -4328,7 +6942,8 @@ fintEval(DataObj retDataObj)
 
                 assert((DataObj)(expr.fiTR) != NULL);
 
-                fintSet(type, retDataObj, ((DataObj)(expr.fiTR))[slot]);
+                fintLoadField(type, retDataObj, (char *)expr.fiTR +
+                        fmtOffset(&fintUnitLexLevels(unit)[n].fmtLex[slot+1]));
 
                 myType = type;
 
@@ -4341,15 +6956,17 @@ fintEval(DataObj retDataObj)
                 int isz, asz, sz;
                 fintGetInt(fmt, n);
                 fintTypedEval(&expr, FOAM_TR);
-                fintTypedEval(&idx, FOAM_SInt);
+                fintEvalIndex(&idx);
                 fintGetInt(fmt, slot);
                 sz  = fintUnitLexsCount(unit,n) - 1;
                 isz = lexFormat(n, int0);
                 asz = sz - isz;
 
-                type = fmtType0(n, slot+asz+1);
-                slot = isz + asz*idx.fiSInt + slot;
-                fintSet(type, retDataObj, ((DataObj)(expr.fiTR))[slot]);
+                type = fmtType0(n, slot+isz+1);
+                fintLoadField(type, retDataObj, (char *)expr.fiTR +
+                        fintUnitLexLevels(unit)[n].tailOffset +
+                        fintUnitLexLevels(unit)[n].tailStride * idx.fiSInt +
+                        fmtOffset(&fintUnitLexLevels(unit)[n].fmtLex[slot+isz+1]));
 
                 myType = type;
 
@@ -4373,7 +6990,8 @@ fintEval(DataObj retDataObj)
 
                 type = fmtType0(format, n);
                 /* !! now the offset is ignored */
-                fintSet(type, retDataObj, ((DataObj)(env->level))[n]);
+                fintLoadField(type, retDataObj, (char *)env->level +
+                        fmtOffset(&fintUnitLexLevels(unit)[format].fmtLex[n]));
 
                 myType = type;
 
@@ -4385,7 +7003,35 @@ fintEval(DataObj retDataObj)
                 int format = fintCurrentFormat;
 
                 fintGetInt(fmt, fintCurrentFormat);
-                fintTypedEval(&expr, FOAM_NOp);
+                // A scalar tuple must agree with the enclosing physical format.
+                auto scalarStart=ip;
+                int childTag,childFmt,childArgc;
+                fintGetTagFmtArgc(childTag,childFmt,childArgc);
+                while(childTag==FOAM_NonAssoc)
+                        fintGetTagFmtArgc(childTag,childFmt,childArgc);
+                if(childTag==FOAM_BCall) {
+                        unsigned selector;
+                        fintGetHInt(selector);
+                        FoamOpInfo info{};
+                        if(selector>=FOAM_BVAL_LIMIT) {
+                                if(!foamOpInfo(selector,info) || info.resultCount()<2
+                                   || fintCurrentFormat<=0 || fintCurrentFormat>=fintUnitLexLevelsCount(unit)
+                                   || fintUnitLexsCount(unit,fintCurrentFormat)!=int(info.resultCount()))
+                                        comsgFatal(NULL,ALDOR_E_ExplicitMsg,"scalar operation result format mismatch");
+                                for(unsigned i=0;i<info.resultCount();++i)
+                                        if(fmtType0(fintCurrentFormat,i)!=info.result(i).type)
+                                                comsgFatal(
+                                                        NULL,
+                                                        ALDOR_E_ExplicitMsg,
+                                                        "scalar operation result format mismatch");
+                        }
+                }
+                ip=scalarStart;
+                dataType tupleType = fintEval(&expr, fintCurrentFormat);
+                /* Retain fintTypedEval's debug check at the explicit-format
+                 * boundary as well as its historical Word/Nil allowances. */
+                assert(tupleType == FOAM_NOp || tupleType == FOAM_Word ||
+                       tupleType == FOAM_Nil);
                 retDataObj->mFmt = (MFmt) stoAlloc(OB_Other, sizeof(struct mFmt));
 
                 retDataObj->mFmt->fmt = fintCurrentFormat;
@@ -4410,6 +7056,42 @@ fintEval(DataObj retDataObj)
 
                 break;
 
+        case FOAM_RRFmt: {
+                FiProgPos     valuesPos = ip;
+                int           valuesTag, valuesFmt, fields;
+                union dataObj values;
+
+                fintGetTagFmtArgc(valuesTag, valuesFmt, fields);
+                if (valuesTag != FOAM_Values || fields < 0 ||
+                    fields > std::numeric_limits<int>::max() - 2)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "invalid raw record format");
+                (void) valuesFmt;
+                ip = valuesPos;
+                fintTypedEval(&values, FOAM_NOp);
+
+                // Preserve the vector count beside the offsets so dynamic
+                // RRNew/RRElt accesses can reject malformed field indices.
+                FiSInt *storage = (FiSInt *) stoAlloc(
+                        OB_Other, sizeof(FiSInt) * size_t(fields + 2));
+                storage[0] = fields;
+                FiSInt *offsets = storage + 1;
+                FiSInt  total = 0;
+                for (int i = 0; i < fields; ++i) {
+                        FiSInt size = values.ptr[i].fiSInt;
+                        if (size < 0 ||
+                            total > std::numeric_limits<FiSInt>::max() - size)
+                                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                           "invalid raw record field size");
+                        offsets[i] = total;
+                        total += size;
+                }
+                offsets[fields] = total;
+                retDataObj->fiWord = (FiWord) offsets;
+                myType = FOAM_Word;
+                break;
+        }
+
         case FOAM_PCall: {
                 union dataObj   expr1, expr2, expr3, expr4;
                 fintGetInt(fmt, n);  /* protocol */
@@ -4417,6 +7099,10 @@ fintEval(DataObj retDataObj)
                 (void)fintEval(&expr);
 
                 switch ((int)expr.fiSInt) {
+                case FINT_FOREIGN_fiFluidCell:
+                        fintTypedEval(&expr1, FOAM_Word);
+                        retDataObj->fiWord = fiFluidCell(expr1.fiWord);
+                        break;
                 case FINT_FOREIGN_fputs:
                         fintTypedEval(&expr1, FOAM_Arr);
                         fintTypedEval(&expr2, FOAM_Word);
@@ -4444,7 +7130,7 @@ fintEval(DataObj retDataObj)
                 case FINT_FOREIGN_isatty:
                         fintTypedEval(&expr1, FOAM_SInt);
                         retDataObj->fiSInt =
-                            (FiSInt) isatty((int) expr1.fiSInt);
+                                (FiSInt) isatty((int) expr1.fiSInt);
                         break;
                 case FINT_FOREIGN_fileno:
                         fintTypedEval(&expr1, FOAM_Ptr);
@@ -4510,9 +7196,9 @@ fintEval(DataObj retDataObj)
                         fintTypedEval(&expr1, FOAM_Arr);
                         fintTypedEval(&expr2, FOAM_SInt);
                         fintTypedEval(&expr3, FOAM_Word);
-                        retDataObj->fiWord = (FiWord)
-                            fgets((char *)expr1.fiArr, (int)expr2.fiSInt,
-                                  (FILE *)expr3.fiWord);
+                        retDataObj->fiWord = (FiWord) fgets(
+                                (char *) expr1.fiArr, (int) expr2.fiSInt,
+                                (FILE *) expr3.fiWord);
                         break;
 
                 case FINT_FOREIGN_fiPowf:
@@ -4524,10 +7210,11 @@ fintEval(DataObj retDataObj)
                         retDataObj->fiWord = fiPowf(expr1.fiWord, expr2.fiWord);
                         break;
 
-                case FINT_FOREIGN_fiSystemVoid:
+                case FINT_FOREIGN_fiSystemVoid: {
                         fintTypedEval(&expr1, FOAM_Word);
-                        (void) system((char *)expr1.fiWord);
+                        [[maybe_unused]] int status = system((char *) expr1.fiWord);
                         break;
+                }
 
                 case FINT_FOREIGN_sqrt:
                         fintTypedEval(&expr1, FOAM_DFlo);
@@ -5003,8 +7690,9 @@ fintEval(DataObj retDataObj)
         }
 
         default:
-                bug("fintEval: %s (<%s> in [%s]) unimplemented... (or Seq without Return)\n",
-                    foamInfo(tag).str, prog->name, prog->unit->name);
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                    strPrintf("unsupported interpreter FOAM instruction %s in %s; normalized input with Return required",
+                              foamInfo(tag).str, prog->name));
                 NotReached(myType = FOAM_Nil);
         }
 
@@ -5056,40 +7744,16 @@ fintGetReference(Ref pDataObj)
 
         case FOAM_Lex: {
                 int lev;
-                DataObj  pLev;
-
                 fintGetInt(fmt, lev);
                 fintGetInt(fmt, n);
-
-                switch (lev) {
-                        case 0: *pDataObj = lev0 + n;
-                                myType = lexType(int0, n);
-                                return myType;
-
-                        case 1: pLev = ((DataObj) lexEnv->next->level);
-                                break;
-                        case 2: pLev = ((DataObj) lexEnv->next->next->level);
-                                break;
-                        case 3: pLev = ((DataObj) lexEnv->next->next->next->level);
-                                break;
-                        case 4: pLev = ((DataObj) lexEnv->next->next->next->next->level);
-                                break;
-                        default: {
-                                FiEnv e = lexEnv;
-                                int j;
-
-                                for (j = 0; j < lev; j++)
-                                        e = e->next;
-                                pLev = (DataObj) e->level;
-                                break;
-                        }
-                        }
-
-                *pDataObj = pLev + n;
-
-                myType = lexType(lev, n);
-
-                return myType;
+                FiEnv env = lexEnv;
+                for (int i = 0; i < lev; ++i) env = env->next;
+                int format = progInfoDEnv(prog)[lev];
+                int type = lexType(lev, n);
+                DataObj field = (DataObj)((char *)env->level +
+                        fmtOffset(&fintUnitLexLevels(unit)[format].fmtLex[n]));
+                *pDataObj = field;
+                return type;
         }
 
         case FOAM_Fluid: {
@@ -5100,7 +7764,9 @@ fintGetReference(Ref pDataObj)
 
                 afluid = fiGetFluid(fluidId(n));
 
-                *pDataObj = (DataObj) &(afluid->value);
+                *pDataObj = foamFixedBitWidth(fluidType(n)) == 128
+                        ? (DataObj)fiFluidValue(afluid)
+                        : (DataObj) &(afluid->value);
                 myType = fluidType(n);
                 break;
         }
@@ -5122,7 +7788,7 @@ fintGetReference(Ref pDataObj)
                 int             type;
 
                 fintGetByte(type);
-                fintTypedEval(&elem, FOAM_SInt);
+                fintEvalIndex(&elem);
                 fintTypedEval(&expr, FOAM_Arr);
 
                 fintAGetElemRef(type, *pDataObj, &expr, elem.fiSInt);
@@ -5133,7 +7799,19 @@ fintGetReference(Ref pDataObj)
               }
 
         case FOAM_RRElt: {
-                bug("fintGetReference: FOAM_RRElt not implemented");
+                FiSInt field;
+                union dataObj format, record;
+
+                fintGetInt(fmt, field);
+                fintTypedEval(&format, FOAM_Word);
+                fintTypedEval(&record, FOAM_RRec);
+                FiSInt *offsets = (FiSInt *)format.fiWord;
+                if (!offsets || field < 0 || field >= offsets[-1])
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "raw record field index out of range");
+                *pDataObj = (DataObj)((char *)record.fiPtr + offsets[field]);
+
+                myType = FOAM_Word;
                 break;
         }
 
@@ -5146,7 +7824,8 @@ fintGetReference(Ref pDataObj)
                 fintGetInt(fmt, slot);
 
                 assert((DataObj)(expr.fiRec)!=NULL);
-                *pDataObj = ((DataObj)(expr.fiRec)) + slot;
+                *pDataObj = (DataObj)((char *)expr.fiRec +
+                        fmtOffset(&fintUnitLexLevels(unit)[n].fmtLex[slot]));
 
                 myType = fmtType0(n, slot);
 
@@ -5163,7 +7842,8 @@ fintGetReference(Ref pDataObj)
 
 
                 assert((DataObj)(expr.fiTR) != NULL);
-                *pDataObj = ((DataObj)(expr.fiTR)) + slot;
+                *pDataObj = (DataObj)((char *)expr.fiTR +
+                        fmtOffset(&fintUnitLexLevels(unit)[n].fmtLex[slot+1]));
 
                 myType = fmtType0(n, slot + 1);
 
@@ -5176,17 +7856,18 @@ fintGetReference(Ref pDataObj)
 
                 fintGetInt(fmt, n);
                 fintTypedEval(&expr, FOAM_TR);
-                fintTypedEval(&idx, FOAM_SInt);
+                fintEvalIndex(&idx);
                 fintGetInt(fmt, slot);
                 sz  = fintUnitLexsCount(unit,n) - 1;
                 isz = lexFormat(n, int0);
                 asz = sz - isz;
 
                 myType = fmtType0(n, slot + isz + 1);
-                slot = isz + asz*idx.fiSInt + slot;
-
                 assert((DataObj)(expr.fiTR) != NULL);
-                *pDataObj = ((DataObj)(expr.fiTR)) + slot;
+                *pDataObj = (DataObj)((char *)expr.fiTR +
+                        fintUnitLexLevels(unit)[n].tailOffset +
+                        fintUnitLexLevels(unit)[n].tailStride * idx.fiSInt +
+                        fmtOffset(&fintUnitLexLevels(unit)[n].fmtLex[slot+isz+1]));
 
 
                 break;
@@ -5238,7 +7919,8 @@ fintGetReference(Ref pDataObj)
 
                 type = fmtType0(format, n);
                 /* !! now the offset is ignored */
-                *pDataObj = ((DataObj)(env->level)) + n;
+                *pDataObj = (DataObj)((char *)env->level +
+                        fmtOffset(&fintUnitLexLevels(unit)[format].fmtLex[n]));
 
                 myType = type;
 
@@ -5251,8 +7933,7 @@ fintGetReference(Ref pDataObj)
                 fintGetInt(fmt, n);
                 assert(n==0);
                 fintTypedEval(&expr, FOAM_Prog);
-                /* $$!! NOW WILL NOT WORK */
-                *pDataObj = (DataObj) &(expr.progInfo->_progInfo);
+                *pDataObj = (DataObj) fintProgramData(expr.fiProgPos);
                 myType = FOAM_SInt;
                 break;
         }
@@ -5286,8 +7967,10 @@ fintSetMFmt(DataObj ref, DataObj expr)
 
 
         /* Hack, due to bad foam generation */
-        if (!values) return;
-
+        if (!values) {
+                fintFree(expr->mFmt);
+                return;
+        }
 
         /* Check that old-style catch expressions are dead */
         hardAssert(fmt >= 0);
@@ -5340,26 +8023,40 @@ fintDoCall(DataObj clos, DataObj retDataObj, int argc, ...)
 }
 
 local dataType
-fintDoCallN(DataObj clos, DataObj retDataObj, int argc, DataObj *argv)
+fintDoCallN(DataObj clos, DataObj retDataObj, int argc, DataObj *argv,
+            FintInterpreterExit *exit, const FiWord *savedInput)
 {
-        ProgInfo prog0 = (ProgInfo) clos->fiClos->prog;
-        FiEnv    env   = clos->fiClos->env;
+        ProgInfo prog0 = fintClosureProgInfo(clos->fiClos);
+        FiEnv    env   = fintClosureLexEnv(clos->fiClos);
+        dataType declaredReturnType = progInfoRetType(prog0);
+        FiDynamicScope scopeBase = fiThreadState.dynamicScopes;
+        enum FintExitKind exitKind = FINT_EXIT_NORMAL_RETURN;
         DataObj         sp0;
         DataObj         oldStack;
         int             nFluids, i;
-        UByte           denv;
+
+        size_t inputBytes=prog0->dataInputCount<0 ? 0 : size_t(prog0->dataInputCount)*2*sizeof(FiWord);
+        FiWord *input=inputBytes ? (FiWord*)alloca(inputBytes) : NULL;
+        if(input) {
+                if(savedInput) memcpy(input,savedInput,inputBytes);
+                else {
+                        memset(input, 0, inputBytes);
+                        fiDataBufferCapture(input, argv[0]->fiWord,
+                                            prog0->dataInputCount);
+                }
+        }
 
         stackAlloc(sp0, 0 + PAR_OFFSET);
         oldStack = stack;
 
         /* NB all arguments are words, right? */
         for (i = 0; i < argc; i++)
-                fintSet(FOAM_Word, sp0 + i + PAR_OFFSET, *argv[i]);
+                fintSet(progInfoFmtPar(prog0)[i].type, sp0 + i + PAR_OFFSET, *argv[i]);
 
         sp = sp0;
 
         stackFrameAlloc(argc);    /* creates a frame for argc param. */
-        hardAssert(sp < stack + STACK_SIZE + 1);
+        hardAssert(sp <= stack + stackCapacity(stack));
 
         stackFrameIp(bp) = ip;
 
@@ -5374,31 +8071,27 @@ fintDoCallN(DataObj clos, DataObj retDataObj, int argc, DataObj *argv)
         if (progInfoLocsCount(prog))
                 stackAlloc(locValues, progInfoLocsCount(prog));
 
+        fintInstallDataInput(input);
+
         nFluids = progInfoDFluidsCount(prog);
 
-        if (nFluids)
-                fintPushFluids(nFluids);
-
-        denv = progInfoDEnv(prog)[0];
-
-        if (fintUnitLexsCount(unit, denv)) {
-                lev0 = fintAlloc(union dataObj,
-                                 fintUnitLexsCount(unit, denv));
+        if (exit) exit->kind = FINT_EXIT_NORMAL_RETURN;
+        if (nFluids) {
+                fintEnterFluidEnv(env, nFluids);
+                (void)fintStmt(retDataObj);
+                fiDynamicScopeUnwindTo(scopeBase);
         }
-        else
-                lev0 = NULL;
+        else {
+                fintMakeActivationEnv(prog, env, clos->fiClos, &lexEnv, &lev0);
 
-        fintEnvPush(lexEnv, lev0, env);
-
-        (void)fintStmt(retDataObj);
-
-        if (nFluids)
-                fiGlobalFluidStack =
-                        (FiFluidStack) fluidValue(nFluids);
-
+                exitKind = fintRunTailChain(retDataObj, scopeBase, exit);
+        }
+        if (exitKind == FINT_EXIT_COMPILED_TAIL)
+                return declaredReturnType; /* tail runner already freed this frame */
+        fintReleaseActivationEnv(prog);
         stackFrameFree();
 
-        return progInfoRetType(prog);
+        return declaredReturnType;
 
 }
 
@@ -5679,6 +8372,107 @@ shDataObjFindBis(AInt type, String id, int protocol)
         return obj;
 }
 
+/* Embedding boundary used by mixed-mode hosts.  Construct the ordinary
+ * interpreter closure representation from loaded FOAM procedure metadata;
+ * callers then pass this FiClos through generated generic C code. */
+void
+fintBridgePrepare(void)
+{
+        /* fintFile normally frees its loaded units on return.  An embedding
+         * host calls this before loading FOAM so executable metadata survives
+         * until escaped closures can be released (no finalizer exists yet). */
+        fintHasInterpreterClosures = true;
+        fintBridgeEnabled = true;
+}
+
+FiClos
+fintBridgeMakeClosure(char *procedureName)
+{
+        ProgInfo found = NULL;
+        if (!fintInitialized || !procedureName || !mainUnit)
+                return NULL;
+        for (int i = 0; i < fintUnitConstsCount(mainUnit); ++i) {
+                if (fintUnitConsts(mainUnit)[i].type != FOAM_Prog)
+                        continue;
+                ProgInfo candidate = fintUnitConstValues(mainUnit)[i].progInfo;
+                if (candidate && strcmp(candidate->name, procedureName) == 0) {
+                        if (found && found != candidate)
+                                return NULL;
+                        found = candidate;
+                }
+        }
+        if (!found || !fintUniformBridgeProcedure(found))
+                return NULL;
+
+        /* The unit initializer has already made the normal first-class
+         * closure, including the unit's lexical environment. Reuse it instead
+         * of manufacturing an entry environment with a missing DEnv chain. */
+        for (int i = 0; i < fintUnitGlobsCount(mainUnit); ++i) {
+                if (fintUnitGlobs(mainUnit)[i].type != FOAM_Clos)
+                        continue;
+                FiClos closure =
+                        fintUnitGlobValues(mainUnit)[i]->dataObj.fiClos;
+                struct fintClosureEntry *entry = fintClosureEntry(closure);
+                if (entry && entry->prog == found)
+                        return closure;
+        }
+
+        /* A zero-sized DEnv needs no captured unit environment. For all
+         * other procedures, absence of the initialized closure is explicit. */
+        UByte denv = progInfoDEnv(found)[0];
+        if (fintUnitLexsCount(mainUnit, denv) != 0)
+                return NULL;
+
+        FiClos closure = (FiClos) fintAlloc(struct _FiClos, 1);
+        closure->prog = fintInterpreterProgramFor(found);
+        closure->env = NULL;
+        return closure;
+}
+
+/* Bind an interpreted procedure to an existing compiled lexical chain.  This
+ * is intentionally an embedding API: callers must supply a chain produced
+ * with the canonical typed layout and matching FOAM lexical format. Invocation
+ * metadata is in the procedure adapter, never in this lexical chain. */
+FiClos
+fintBridgeMakeClosureInEnv(char *procedureName, FiEnv captured)
+{
+        ProgInfo found = NULL;
+        if (!fintInitialized || !procedureName || !mainUnit)
+                return NULL;
+        int capturedLevels = 0;
+        for (FiEnv level = captured; level; level = level->next)
+                ++capturedLevels;
+        for (int i = 0; i < fintUnitConstsCount(mainUnit); ++i) {
+                if (fintUnitConsts(mainUnit)[i].type != FOAM_Prog)
+                        continue;
+                ProgInfo candidate = fintUnitConstValues(mainUnit)[i].progInfo;
+                if (candidate && strcmp(candidate->name, procedureName) == 0) {
+                        if (found && found != candidate)
+                                return NULL;
+                        found = candidate;
+                }
+        }
+        if (!found || !fintUniformBridgeProcedure(found))
+                return NULL;
+        if (progInfoDEnvsCount(found) > capturedLevels + 1)
+                return NULL;
+        FiClos closure = (FiClos) fintAlloc(struct _FiClos, 1);
+        closure->prog = fintInterpreterProgramFor(found);
+        closure->env = captured;
+        return closure;
+}
+
+void
+fintBridgeSetActive(int active)
+{
+        if (active && !fintInitialized) {
+                (void) fprintf(
+                        stderr,
+                        "cannot activate an uninitialized interpreter bridge\n");
+                abort();
+        }
+        fiThreadState.interpreterContext = active ? (void *) &prog : NULL;
+}
 
 local void
 shDataObjFree(ShDataObj obj)
@@ -5688,32 +8482,50 @@ shDataObjFree(ShDataObj obj)
 }
 
 
-local void
-stackChain(int num)
+local DataObj
+stackNew(size_t capacity)
 {
-        if (num > STACK_SIZE) bug("Stack Growth Excessive!");
-        if (!stack[STACK_SIZE].ptr) {
-                DataObj newStack = fintAlloc(union dataObj, STACK_SIZE + 1);
+        if (capacity > std::numeric_limits<FiWord>::max() ||
+            capacity > SIZE_MAX / sizeof(union dataObj))
+                bug("Interpreter stack allocation is too large");
+        DataObj segment = fintAlloc(union dataObj, capacity);
+        segment[0].fiWord = FiWord(capacity);
+        stackNext(segment) = NULL;
+        stackPrevious(segment) = NULL;
+        return segment;
+}
 
+local void
+stackEnsure(size_t num)
+{
+        size_t available = stackCapacity(stack) - size_t(sp - stack);
+        /* Keep the existing spare cells: call arguments are staged before
+         * stackFrameAlloc installs its header and extra sentinel cell. */
+        if (num >= available || available - num <= 10)
+                stackChain(num);
+}
+
+local void
+stackChain(size_t num)
+{
+        if (num > SIZE_MAX - STACK_METADATA - 11)
+                bug("Interpreter stack allocation is too large");
+        size_t capacity = std::max(size_t(STACK_SIZE), num + STACK_METADATA + 11);
+        DataObj next = stackNext(stack);
+        if (!next || stackCapacity(next) < capacity) {
+                /* Forward segments are inactive reusable storage. No live
+                 * frame is moved or released when that cache is replaced. */
+                fintChainedStackFree(next);
+                next = stackNew(capacity);
+                stackNext(stack) = next;
+                stackPrevious(next) = stack;
                 fintLinkDEBUG(
-                  (void)fprintf(dbOut,"Allocating a new stack of size %d\n",
-                          STACK_SIZE);
+                  (void)fprintf(dbOut,"Allocating a new stack of size %zu\n",
+                                capacity);
                   );
-
-                newStack[STACK_SIZE].ptr = 0;
-                stack[STACK_SIZE].ptr = newStack;
-                newStack[0].ptr = stack;
-                newStack[1].ptr = sp;
-                sp = newStack + 2;
-                stack = newStack;
         }
-        else {
-                stack = stack[STACK_SIZE].ptr;
-                stack[1].ptr = sp;
-                sp = stack + 2;
-        }
-
-        return;
+        stack = next;
+        sp = stack + STACK_METADATA;
 }
 
 /****************************************************************************
@@ -5728,7 +8540,7 @@ stackChain(int num)
  */
 /* "tswi" or "tswibp" */
 local int
-fintReadFmt(Fmt * pFmt)
+fintReadFmt(Fmt * pFmt, int *usage)
 {
         int tag, fm, argc, n, i, slen;
         Fmt     fmt;
@@ -5739,6 +8551,7 @@ fintReadFmt(Fmt * pFmt)
         fmt = fmtAlloc(argc);
         /* Usage field */
         fintGetByte(n);
+        if (usage) *usage = n;
         *pFmt = fmt;
 
         for (i = 0; i < argc; i++, fmt++) {
@@ -5809,7 +8622,7 @@ fintLoadFluidsFmt(FintUnit unit)
 {
         int n;
 
-        skipProg(NULL, NULL); /* skip the unused format */
+        skipProg(NULL, -1, NULL); /* skip the unused format */
         n = fintReadFmt(&fintUnitFluids(unit));
         fintUnitFluidsCount(unit) = n;
 
@@ -5831,12 +8644,56 @@ fintLoadLexLevels(FintUnit unit, int nLexLevels)
         for (j = 0; j < POS_LEX_FMT ; j++) {
                 lexLevels[j].fmtLexsCount = 0;
                 lexLevels[j].fmtLex = 0;
+                lexLevels[j].fmtSize = 0;
         }
 
         for (; j < nLexLevels ; j++) {
                 pFmt = &(lexLevels[j].fmtLex);
-                n = fintReadFmt(pFmt);
+                int usage;
+                n = fintReadFmt(pFmt, &usage);
                 lexLevels[j].fmtLexsCount = n;
+                size_t offset = 0, alignment = 1;
+                bool trailing = usage == FOAM_DDecl_TrailingArray;
+                int    header = trailing ? fmtFormat(*pFmt) : n;
+                size_t tailAlignment = 1;
+                if (trailing)
+                        for (int i = header + 1; i < n; ++i) {
+                                size_t a =
+                                        fintStorageAlign(fmtType(&(*pFmt)[i]));
+                                if (a > tailAlignment)
+                                        tailAlignment = a;
+                        }
+                lexLevels[j].tailOffset = lexLevels[j].tailStride = 0;
+                for (int i = trailing ? 1 : 0; i < n; ++i) {
+                        if (trailing && i == header + 1) {
+                                offset = (offset + tailAlignment - 1) /
+                                         tailAlignment * tailAlignment;
+                                lexLevels[j].tailOffset = (int) offset;
+                                offset = 0;
+                        }
+                        Fmt    field = &(*pFmt)[i];
+                        size_t a = fintStorageAlign(fmtType(field));
+                        offset = (offset + a - 1) / a * a;
+                        fmtOffset(field) = (int) offset;
+                        offset += fintStorageSize(fmtType(field));
+                        if (a > alignment)
+                                alignment = a;
+                }
+                if (trailing) {
+                        size_t stride = (offset + tailAlignment - 1) /
+                                        tailAlignment * tailAlignment;
+                        lexLevels[j].tailStride = (int) stride;
+                        offset = lexLevels[j].tailOffset + fiNARY * stride;
+                        lexLevels[j].fmtSize =
+                                (int) ((offset + alignment - 1) / alignment *
+                                               alignment -
+                                       fiNARY * stride);
+                }
+                else
+                        lexLevels[j].fmtSize =
+                                n ? (int) ((offset + alignment - 1) /
+                                           alignment * alignment)
+                                  : sizeof(FiPtr);
 
                 fintLinkDEBUG((void)fprintf(dbOut, "Level: %d, read %d lexicals\n", j, n););
         }
@@ -5848,10 +8705,9 @@ fintLoadLexLevels(FintUnit unit, int nLexLevels)
  *
  ***************************************************************************/
 
-/* If pLabels == NULL, then skipProg'll ignore labels processing
- */
+/* Skip a procedure while checking its label definitions and references. */
 local void
-skipProg(FiProgPos * pLabels, int * pLabelsCount)
+skipProg(FiProgPos * pLabels, int nLabels, UByte * labelRefs, bool *usesOwnEnv)
 {
         int     fi, si, tag, argc, format, bi;
         String argf;
@@ -5869,11 +8725,25 @@ skipProg(FiProgPos * pLabels, int * pLabelsCount)
         else
                 fintGetInt(format, argc);
 
-        if (tag == FOAM_Label && pLabels) {
+        if (tag == FOAM_Env && usesOwnEnv) {
+                long level;
+                fintGetInt(format, level);
+                if (level == 0) *usesOwnEnv = true;
+                return;
+        }
+
+        if (tag == FOAM_Label) {
                 long n;
                 fintGetInt(format, n);
-                pLabels[n] = ip; /* next instruction */
-                *pLabelsCount += 1;
+                if (nLabels >= 0) {
+                        if (n < 0 || n >= nLabels)
+                                comsgFatal(
+                                        NULL, ALDOR_E_ExplicitMsg,
+                                        strPrintf(
+                                                "invalid FOAM label definition %ld: declared label range is [0, %d)",
+                                                n, nLabels));
+                        pLabels[n] = ip; /* next instruction */
+                }
                 return;
         }
 
@@ -5888,11 +8758,7 @@ skipProg(FiProgPos * pLabels, int * pLabelsCount)
                         fintGetByte(n);
                         break;
                 case 'o':
-#if SMALL_BVAL_TAGS
-                        fintGetByte(n);
-#else
                         fintGetHInt(n);
-#endif
                         break;
                 case 'p':
                         fintGetByte(n);
@@ -5918,6 +8784,15 @@ skipProg(FiProgPos * pLabels, int * pLabelsCount)
                         break;
                 case 'L':
                         fintGetInt(labelFmt, n);
+                        if (nLabels >= 0) {
+                                if (n < 0 || n >= nLabels)
+                                        comsgFatal(
+                                                NULL, ALDOR_E_ExplicitMsg,
+                                                strPrintf(
+                                                        "invalid FOAM label reference %ld: declared label range is [0, %d)",
+                                                        n, nLabels));
+                                labelRefs[n] = 1;
+                        }
                         break;
                 case 'i':
                         fintGetInt(format, n);
@@ -5943,7 +8818,7 @@ skipProg(FiProgPos * pLabels, int * pLabelsCount)
                         break;
                 }
                 case 'C':
-                        skipProg(pLabels, pLabelsCount);
+                        skipProg(pLabels, nLabels, labelRefs, usesOwnEnv);
                         break;
                 default:
                         bugBadCase(argf[fi]);
@@ -6007,12 +8882,14 @@ fintPushFluids(int nFluids)
 {
         int i, fluidNo;
 
-        stackAlloc(fluidValues, nFluids + 1);
-        fluidValues[nFluids].ptr = (DataObj) fiGlobalFluidStack;
+        stackAlloc(fluidValues, nFluids);
+        (void) fiDynamicScopeEnter(FI_DYN_FLUID);
 
         for (i = 0; i < nFluids; i++) {
                 fluidNo = progInfoDFluid(prog)[i];
-                fluidValue(i) = fiAddFluid(fluidId(fluidNo));
+                fluidValue(i) = foamFixedBitWidth(fluidType(fluidNo)) == 128
+                        ? fiAddFluidBits128(fluidId(fluidNo))
+                        : fiAddFluid(fluidId(fluidNo));
         }
 }
 /****************************************************************************
@@ -6065,12 +8942,12 @@ fintWrapHistory(AbSyn ab, int stepNo)
         Stab    stab = stabFile();
         TForm   type = abTUnique(ab);
 
-        char    idStr[10];
+        char    idStr[3 * sizeof(int) + 3];
         Symbol  newId;
         AbSyn   abId, abAssign;
         Syme    syme;
 
-        (void)sprintf(idStr, "%%%d", stepNo);
+        (void)snprintf(idStr, sizeof idStr, "%%%d", stepNo);
 
         newId = Symbol::intern(idStr);
 
@@ -6455,6 +9332,8 @@ fintExecMainUnit(void)
         UByte           denv;
         int             nFluids;
         FiBool ok;
+        void *oldInterpreterContext = fiThreadState.interpreterContext;
+        FiDynamicScope rootDynamicScope = fiThreadState.dynamicScopes;
 
         /* This group of statements is needed because might be the case
          * that the previous execution has been interrupted from the user
@@ -6464,7 +9343,7 @@ fintExecMainUnit(void)
 
         stack = headStack;
         bp = headStack;
-        sp = headStack + 1;
+        sp = headStack + STACK_METADATA;
         ip = 0;
         stackBase = sp;
 
@@ -6473,6 +9352,7 @@ fintExecMainUnit(void)
         fintDEBUG((void)fprintf(dbOut, "Starting with bp = %p, sp = %p\n", bp,  sp););
 
         unit = mainUnit;
+        fiThreadState.interpreterContext = (void *) &prog;
 
         fintEnvPush(lexEnv, NULL, NULL);
         stackFrameAlloc(int0);
@@ -6486,7 +9366,7 @@ fintExecMainUnit(void)
         denv = progInfoDEnv(prog)[0];
 
         if (fintUnitLexsCount(unit, denv)) {
-              lev0 = fintAlloc(union dataObj, fintUnitLexsCount(unit, denv));
+              lev0 = (DataObj)stoAlloc(OB_Other, fintUnitFmtSize(unit, denv));
         }
         else
               lev0 = NULL;
@@ -6536,14 +9416,20 @@ fintExecMainUnit(void)
         }
         /* **************************** */
 
-        if (nFluids)
-                fiGlobalFluidStack = (FiFluidStack) fluidValue(nFluids);
+        fiDynamicScopeUnwindTo(rootDynamicScope);
 
         stackFrameFree(); /* This used to cause grief on suns... */
 
         fintDEBUG((void)fprintf(dbOut, "Finished with bp = %p, sp = %p\n", bp, sp));
 
         fintDEBUG((void)fprintf(dbOut, "Program returned with value %ld of type %ld\n\n", expr.fiSInt, type));
+
+        if (fintTailStatsEnabled)
+                fprintf(osStderr, "FINT tail transfers=%lu max-frames=%lu native-span=%lu\n",
+                        fintTailTransfers, fintTailMaxFrames,
+                        (unsigned long)(fintTailStackHigh - fintTailStackLow));
+
+        fiThreadState.interpreterContext = oldInterpreterContext;
 
         return (bool) ok;
 }
@@ -6569,6 +9455,7 @@ fint(Foam foam)
 
         instrCounter = 0;
 
+        foamRejectInternalExecution(foam);
         (void)loadMainUnit(foam);
 
         (void)loadOtherUnits();
@@ -6691,11 +9578,18 @@ fintFile(FileName fname)
  *
  ***************************************************************************/
 
-typedef struct {
+/* A suspended interpreter invocation. The legacy register window remains
+ * process-global; this record owns the continuation copied at a nested
+ * uniform-bridge boundary. Keeping the continuation together makes its
+ * save/restore complete and lets a thread reuse storage up to maximum depth. */
+typedef struct FiInterpContext {
+        struct FiInterpContext *freeNext;
+        void    *parent;
         Buffer  evalBuf;
 
         UByte   * tape;         /* interpreted string */
         FiProgPos ip;
+        DataObj headStack;      /* first stack segment owned by this context */
         DataObj stack;          /* current stack */
         DataObj sp;             /* First free cell on the top of the stack. */
         DataObj bp;             /* Bottom of the current frame; refers to a
@@ -6708,17 +9602,32 @@ typedef struct {
         ProgInfo        prog;           /* progInfo for the current program */
         FiProgPos       * labels;
 
+        DataObj stackBase;
         int     labelFmt;
+        int     currentFormat;
         FintUnit unit;
-} fintState;
+        long    instructionCount;
+        UShort  stepNo;
+        bool    tailStatsEnabled;
+        long    interpreterMode;
+        bool    hasPrintFlag;
+} FiInterpContext;
 
 local void *
 fintSaveState(void)
 {
-        fintState *state        = (fintState*) stoAlloc(OB_Other, sizeof(*state));
+        void *parent = fiThreadState.interpreterContext;
+        FiInterpContext *state = (FiInterpContext *)fiThreadState.interpreterStateFreeList;
+        if (state)
+                fiThreadState.interpreterStateFreeList = state->freeNext;
+        else
+                state = (FiInterpContext*) stoAlloc(OB_Other, sizeof(*state));
+        memset(state, 0, sizeof(*state));
+        state->parent           = parent;
         state->evalBuf          = evalBuf;
         state->tape             = tape;
         state->ip               = ip;
+        state->headStack        = headStack;
         state->stack            = stack;
         state->sp               = sp;
         state->bp               = bp;
@@ -6728,8 +9637,15 @@ fintSaveState(void)
         state->lev0             = lev0;
         state->prog             = prog;
         state->labels           = labels;
+        state->stackBase        = stackBase;
         state->labelFmt         = labelFmt;
+        state->currentFormat    = fintCurrentFormat;
         state->unit             = unit;
+        state->instructionCount = instrCounter;
+        state->stepNo = intStepNo;
+        state->tailStatsEnabled = fintTailStatsEnabled;
+        state->interpreterMode = fintMode;
+        state->hasPrintFlag = tfHasPrintFlag;
 
         return state;
 }
@@ -6737,11 +9653,12 @@ fintSaveState(void)
 local void
 fintRestoreState(void *s0)
 {
-        fintState *state = (fintState *) s0;
+        FiInterpContext *state = (FiInterpContext *) s0;
 
         evalBuf         = state-> evalBuf;
         tape            = state-> tape;
         ip              = state-> ip;
+        headStack       = state-> headStack;
         stack           = state-> stack;
         sp              = state-> sp;
         bp              = state-> bp;
@@ -6751,12 +9668,241 @@ fintRestoreState(void *s0)
         lev0            = state-> lev0;
         prog            = state-> prog;
         labels          = state-> labels;
+        stackBase       = state-> stackBase;
         labelFmt        = state-> labelFmt;
+        fintCurrentFormat = state->currentFormat;
         unit            = state-> unit;
+        instrCounter = state->instructionCount;
+        intStepNo = state->stepNo;
+        fintTailStatsEnabled = state->tailStatsEnabled;
+        fintMode = (int) state->interpreterMode;
+        tfHasPrintFlag = state->hasPrintFlag;
+        fiThreadState.interpreterContext = state->parent;
 
-        stoFree(state);
+        /* Keep only reusable storage, not roots into a completed interpreter
+         * activation. The pool grows to maximum mixed-call nesting depth and
+         * then reuses snapshots on subsequent bridge entries. */
+        memset(state, 0, sizeof(*state));
+        state->freeNext = (FiInterpContext *)fiThreadState.interpreterStateFreeList;
+        fiThreadState.interpreterStateFreeList = state;
 }
 
+/* Uniform C entry for interpreted closures. The current supported bridge is
+ * ordinary/reentrant and word-valued; all interpreter state is snapshotted
+ * through FiThreadState before entering the segmented interpreter stack. */
+/* Complete stack-backed interpreter preparation in this frame. GCC cannot
+ * emit a mandatory tail call from a function using alloca. The public uniform
+ * entry below owns no dynamic workspace and performs the actual transfer only
+ * after this helper has published overflow words and returned. */
+local FiWord
+fintRunInterpreterEntry(FiEnv env, FiWord a0, FiWord a1, FiWord a2,
+                        FintInterpreterExit *exit0, FiGenericEntry *tailTarget)
+{
+        struct fintClosureEntry *entry;
+        struct _FiClos           closure;
+        union dataObj            closureValue, result = {};
+        union dataObj           *args;
+        DataObj                 *argRefs;
+        FintInterpreterExit     &exit = *exit0;
+        ProgInfo                 p;
+        int                      argc, i;
+        void                    *saved;
+        dataType                 resultType;
+        bool                     voidResult;
+
+        entry = fintPendingEntry;
+        fintPendingEntry = NULL; /* Consume before reentry, allocation or GC. */
+        if (!fiThreadState.interpreterContext || !entry ||
+            entry->tag != fintClosureEntryTag || !entry->prog || !entry->unit) {
+                (void) fprintf(
+                        stderr,
+                        "interpreted closure called without a live interpreter context\n");
+                abort();
+        }
+        p = entry->prog;
+        voidResult = fintUniformResultCount(p) == 0;
+        argc = progInfoParsCount(p);
+        if (argc < 0 || !fintUniformBridgeProcedure(p)) {
+                (void) fprintf(
+                        stderr,
+                        "unsupported interpreted closure ABI: word-sized arguments/results and no fluids required\n");
+                abort();
+        }
+        closure.prog = entry->program;
+        closure.env = env;
+        closureValue.fiClos = &closure;
+        args = (union dataObj *) alloca((size_t) (argc ? argc : 1) *
+                                        sizeof(*args));
+        argRefs = (DataObj *) alloca((size_t) (argc ? argc : 1) *
+                                     sizeof(*argRefs));
+        for (i = 0; i < argc; ++i) {
+                FiWord word;
+                if (i == 0)
+                        word = a0;
+                else if (i == 1)
+                        word = a1;
+                else if (i == 2)
+                        word = a2;
+                else {
+                        unsigned long extra =
+                                (unsigned long) (argc - FI_GENERIC_ABI_N);
+                        bool exceptional = extra > FI_GENERIC_TRANSFER_WORDS;
+                        FiWord *buffer =
+                                exceptional ? fiThreadState.exceptionalBuffer
+                                            : fiThreadState.argBuffer;
+                        word = buffer[i - FI_GENERIC_ABI_N];
+                }
+                fintUniformSetValue(progInfoFmtPar(p)[i].type, args + i, word);
+        }
+        for (i = 0; i < argc; ++i)
+                argRefs[i] = &args[i];
+
+        // Snapshot new C/D payloads before a cold state-save allocation can
+        // collect or reenter Aldor and reuse the shared transfer area.
+        size_t  inputBytes = p->dataInputCount < 0 ? 0
+                                                   : size_t(p->dataInputCount) *
+                                                             2 * sizeof(FiWord);
+        FiWord *input = inputBytes ? (FiWord *) alloca(inputBytes) : NULL;
+        if (input) {
+                memset(input, 0, inputBytes);
+                fiDataBufferCapture(input, a0, p->dataInputCount);
+        }
+        saved = fintSaveState();
+        fiThreadState.interpreterContext = saved;
+        resultType = fintDoCallN(&closureValue, &result, argc, argRefs, &exit,
+                                 input);
+        fintRestoreState(saved);
+        if (exit.kind == FINT_EXIT_COMPILED_TAIL) {
+                if (exit.argc < 0 || !exit.closure || !exit.closure->prog ||
+                    (!exit.closure->prog->fcall &&
+                     !(exit.dataCall && exit.closure->prog->fun)) ||
+                    exit.resultCount != fintUniformResultCount(p)) {
+                        (void) fprintf(
+                                stderr,
+                                "invalid interpreter-to-compiled transfer descriptor\n");
+                        abort();
+                }
+                FiGenericEntry entryPoint =
+                        (FiGenericEntry) (exit.dataCall && exit.closure->prog
+                                                                   ->fun
+                                                  ? exit.closure->prog->fun
+                                                  : exit.closure->prog->fcall);
+                unsigned long spill = (unsigned long) std::max(
+                        std::max(0, exit.argc - FI_GENERIC_ABI_N),
+                        std::max(0, exit.resultCount - 1));
+                if (spill > FI_GENERIC_TRANSFER_WORDS &&
+                    !exit.exceptionalPublished)
+                        fiMustTailPrepareExtraBuffer(spill);
+                if (exit.argc > FI_GENERIC_ABI_N) {
+                        bool    exceptional = exit.argc - FI_GENERIC_ABI_N >
+                                              FI_GENERIC_TRANSFER_WORDS;
+                        FiWord *buffer =
+                                exceptional ? fiThreadState.exceptionalBuffer
+                                            : fiThreadState.argBuffer;
+                        if (!exceptional || !exit.exceptionalPublished)
+                                for (int i = FI_GENERIC_ABI_N; i < exit.argc;
+                                     ++i)
+                                        buffer[i - FI_GENERIC_ABI_N] =
+                                                exit.args
+                                                        ? exit.args[i].fiWord
+                                                        : exit.overflow
+                                                                  [i -
+                                                                   FI_GENERIC_ABI_N];
+                }
+                /* Exceptional transfer words were published by the tail
+                 * runner and capacity is reusable. No allocation occurs on
+                 * subsequent transfers of this size. */
+                *tailTarget = entryPoint;
+                // No pointer into this helper's dynamic workspace is used by
+                // the public entry after return. All arguments are now copied.
+                exit.args = NULL;
+                return 0;
+        }
+        if (resultType == FOAM_NOp && !voidResult) {
+                int count = fintUniformResultCount(p);
+                int format = progInfoMValFmt(p);
+                /* FOAM procedure returns carry the Values array directly in
+                 * the NOp union.  MFmt is a call-site wrapper, not the
+                 * runtime return object. */
+                DataObj values = result.ptr;
+                bool exceptional = count > FI_GENERIC_TRANSFER_WORDS + 1;
+                FiWord *fixedBuffer = fiThreadState.argBuffer;
+                /* Keep the stable pointer slot, not a backing-store address:
+                 * the specialized bridge reserve below may move or create it. */
+                FiWord **buffer =
+                        exceptional ? fiMustTailExtraBufferRef() : &fixedBuffer;
+                if (count < 0 || !values) {
+                        (void) fprintf(
+                                stderr,
+                                "interpreted closure returned an invalid multiple-result tuple: count=%d result=%p mfmt=%p mfmt-values=%p fmt=%d type=%ld\n",
+                                count, (void *) values, (void *) result.mFmt,
+                                result.mFmt ? (void *) result.mFmt->values
+                                            : NULL,
+                                format, (long) resultType);
+                        abort();
+                }
+                /* Materialize the complete tuple before the grow-only reserve.
+                 * No conversion or reentrant work intervenes in publication. */
+                FiWord *packed = exceptional
+                                         ? (FiWord *) alloca((size_t) count *
+                                                             sizeof(FiWord))
+                                         : NULL;
+                if (exceptional) {
+                        for (int i = 0; i < count; ++i)
+                                packed[i] = fintUniformWordValue(
+                                        fintResultFormatType(progInfoUnit(p),
+                                                             format, i),
+                                        values[i]);
+                        fiMustTailEnsureExceptionalBuffer(
+                                (unsigned long) (count - 1));
+                        for (int i = 1; i < count; ++i)
+                                (*buffer)[i - 1] = packed[i];
+                        return packed[0];
+                }
+                FiWord first =
+                        count ? fintUniformWordValue(
+                                        fintResultFormatType(progInfoUnit(p),
+                                                             format, 0),
+                                        values[0])
+                              : (FiWord) 0;
+                for (int i = 1; i < count; ++i)
+                        (*buffer)[i - 1] = fintUniformWordValue(
+                                fintResultFormatType(progInfoUnit(p), format,
+                                                     i),
+                                values[i]);
+                return first;
+        }
+        if (!voidResult && !fintUniformCarrierType(resultType)) {
+                (void) fprintf(
+                        stderr,
+                        "interpreted closure returned a non-Word result\n");
+                abort();
+        }
+        return voidResult ? (FiWord) 0
+                          : fintUniformWordValue(resultType, result);
+}
+
+ALDOR_C FiWord
+fintInterpreterEntry(FiEnv env, FiWord a0, FiWord a1, FiWord a2)
+{
+        FintInterpreterExit exit = {};
+        FiGenericEntry      target = NULL;
+        FiWord              result =
+                fintRunInterpreterEntry(env, a0, a1, a2, &exit, &target);
+        if (target) {
+#if FINT_BRIDGE_HAS_MUSTTAIL
+                FINT_BRIDGE_MUSTTAIL return target(exit.env, exit.physical[0],
+                                                   exit.physical[1],
+                                                   exit.physical[2]);
+#else
+                (void) fprintf(
+                        stderr,
+                        "-Qmusttail interpreted-to-compiled transfer requires compiler musttail support\n");
+                abort();
+#endif
+        }
+        return result;
+}
 
 /****************************************************************************
  *

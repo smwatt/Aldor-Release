@@ -21,7 +21,7 @@
  *
  * Defining:           Includes:
  * -------------       ---------
- * OS_UnixLike_Alloc   sbrk-style osAlloc
+ * OS_UnixLike_Alloc   low-level osAlloc
  * OS_UnixLike_MemMap  unix-style memory map
  * OS_Procfs_MemMap    /proc memory map
  */
@@ -238,8 +238,20 @@ osDate(void)
 int
 osPutEnv(MutString eqn)
 {
-        return putenv(eqn);
+        /* libc must not retain an unregistered managed String. setenv copies
+         * the bytes; no managed reference enters persistent foreign storage. */
+        const char *separator = strchr(eqn, '=');
+        if (!separator) return unsetenv(eqn);
+        size_t n = separator - eqn;
+        char *name = (char *)malloc(n + 1);
+        if (!name) { errno = ENOMEM; return -1; }
+        memcpy(name, eqn, n); name[n] = 0;
+        int result = setenv(name, separator + 1, 1);
+        free(name);
+        return result;
 }
+#define OS_Has_PutEnvIsKept
+CBool osPutEnvIsKept(void) { return false; }
 #endif /* OS_UNIX */
 
 /*****************************************************************************
@@ -478,6 +490,21 @@ osDirSwap(MutString dest, MutString orgbuf, Length orgsiz)
  * information in the pieces we pass on from the operating system.
  */
 
+static unsigned         alignHint = 0;
+
+void
+osAllocAlignHint(unsigned hint)
+{
+        alignHint = hint;
+}
+
+#if defined(OS_VM_ARENA)
+#include "os_vm_posix.c0"
+#include "os_vm_arena.c0"
+#if defined(OS_MAC_OSX)
+#include "os_macosx_vm.c0"
+#endif
+#else
 /*
  * The "osStore" list holds on to all pieces.  This keeps the program memory
  *   clean and contiguous.
@@ -509,34 +536,14 @@ struct osStore {
         struct osStore *next;   /* Canonical ptr to higher address piece. */
 };
 
-#if !defined(OS_MAC_OSX)
-/* The OS_MAC_OSX version does not use sbrk0
- * Making this code conditional avoids compiler warning messages.
- */
-static void *          sbrk0 = 0;
-#endif /* defined(OS_MAC_OSX) */
-
-static unsigned         alignHint = 0;
-
 static struct osStore   osStoreHd       = {0, 0, 0, 0, 0, 0};
 static struct osStore * osFreeList      = 0;
 
-#if !defined(OS_MAC_OSX)
-/* osFreeFrontier is not used by the OS_MAC_OSX version */
-static void *          osFreeFrontier  = 0;
-#endif /* !defined(OS_MAC_OSX) */
+static void *sbrk0 = 0;
+static void *osFreeFrontier = 0;
+local int  osAllocFreeList(void);
+local void osAllocLinkIn(struct osStore *);
 
-local  int              osAllocFreeList (void);
-local  void             osAllocLinkIn   (struct osStore *);
-
-
-void
-osAllocAlignHint(unsigned hint)
-{
-        alignHint = hint;
-}
-
-#if !defined(OS_MAC_OSX)
 void *
 osAlloc(ULong *pnbytes)
 {
@@ -732,9 +739,7 @@ osAllocShow(void)
         }
         printf("Delta sbrk  = %#lx\n", ptrDiff(sbrk(int0), sbrk0));
 }
-#else /* defined(OS_MAC_OSX) */
-#include "os_macosx_vm.c0"
-#endif
+#endif /* OS_VM_ARENA */
 
 #endif /* OS_UNIX || OS_UnixLike_Alloc */
 
@@ -1030,6 +1035,15 @@ struct osMemMap **osMemMap(int mask)
         mm->hi  = (void *)hi;
         mm++;
       }
+    }
+    /* Explicit own-image roots are clipped to actual writable/readable maps,
+       avoiding linker-alignment holes between text/data LOAD segments. */
+    else if ((mask & OSMEM_IDATA) && (void *)lo < OsEndInitData &&
+             (void *)hi > OsBegInitData) {
+      mm->use = OSMEM_IDATA;
+      mm->lo = (void *)lo < OsBegInitData ? OsBegInitData : (void *)lo;
+      mm->hi = (void *)hi > OsEndInitData ? OsEndInitData : (void *)hi;
+      mm++;
     }
     /* if we are not looking for data maps we are done */
     else if ( (mask & OSMEM_DDATA) == 0) ;

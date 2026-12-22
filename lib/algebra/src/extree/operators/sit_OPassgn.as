@@ -1,7 +1,7 @@
 ----------------------------   sit_OPassgn.as   ------------------------------
 -- Copyright (c) Manuel Bronstein 1995
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1995-97
 -----------------------------------------------------------------------------
 
@@ -14,16 +14,10 @@ macro {
 	SI   == MachineInteger;
 }
 
-#if ALDOC
-\thistype{ExpressionTreeAssign}
-\History{Manuel Bronstein}{26 November 95}{created}
-\Usage{import from \this}
-\Descr{\this is the assignment operator for expression trees.}
-\begin{exports}
-\category{\astype{ExpressionTreeOperator}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: ExpressionTreeAssign: Manuel Bronstein; 26 November 95;
+-- created.
++++: ExpressionTreeAssign is the assignment operator for expression trees.
 ExpressionTreeAssign: ExpressionTreeOperator == add {
 	import from String, TREE, ExpressionTreeOperatorTools;
 

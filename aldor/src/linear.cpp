@@ -24,6 +24,7 @@
  */
 
 # include "axlphase.h"
+# include <vector>
 
 bool    linDebug        = false;
 #define linDEBUG(s)     DEBUG_IF(linDebug, s)
@@ -149,6 +150,10 @@ local List<Token> lntToTokenList  (LNodeTree);
 local List<Token> lntToTokenList0 (LNodeTree, List<Token>);
 local List<Token> lntConsNL       (List<Token>);
 local LNodeTree lntFrTokenList  (List<Token>);
+
+static int linPreviousIndent;
+static int linForwardDocIndent;
+static bool linForwardDocCached;
 
 local LNodeTree lin2DRules      (LNodeTree);
 
@@ -592,6 +597,7 @@ lntFrTL_DoLine(List<Token> *ptl)
                  tl0);
 
         lnt  = lntFrTL_MakeLine(ll, in0, n, ntoks);
+        if (!linIsCom(lnt) && !linIsBlank(lnt)) linPreviousIndent = in0;
         *ptl = tl0;
         listFree<LNodeTree>(ll);
         return lnt;
@@ -731,6 +737,7 @@ lntFrTL_MakeLine(List<LNodeTree> ll, int in0, Length n, Length ntoks)
 
         if (n == 1) {
                 lnt = car(ll);
+                if (linIsCom(lnt) && !linIsBlank(lnt)) lnt->indent = in0;
         }
         else if (n == ntoks) {
                 /*
@@ -807,7 +814,7 @@ linCheckBalance0(List<Token> *ptl, Token lastOpener, int depth)
         Token           tok;
 
         linDEBUG(
-             fprintf(dbOut,"->> linCheckPile0: %d--\n",lastOpener.tag()););
+                fprintf(dbOut, "->> linCheckPile0: %d--\n", lastOpener.tag()););
 
         lastOpener.setExtra(LIN_OK);
 
@@ -893,6 +900,68 @@ linCheckBalance(List<Token> tl0)
  *
  ****************************************************************************/
 
+// The scanner keeps (: and :) together for layout. Split them after
+// layout so either end of a typed range may also be next to a comma.
+// In particular (::) is still the empty list and x::T is still coercion.
+static void
+linSplitTypedParens(List<Token> tl)
+{
+        for (auto p = tl; p; p = cdr(p)) {
+                Token t = car(p);
+                if (!t.is(KW_OCParen) && !t.is(KW_CCParen)) continue;
+                bool open = t.is(KW_OCParen);
+                SrcPos mid = t.position().offset(1);
+                Token first = Token::keyword(t.position(), mid, open ? KW_OParen : KW_Colon);
+                Token last = Token::keyword(mid, t.end(), open ? KW_Colon : KW_CParen);
+                setcar(p, first);
+                setcdr(p, listCons<Token>(last, cdr(p)));
+                t.free();
+                p = cdr(p);
+        }
+}
+
+// Keep each :...: range together, including in a longer comma list.
+// The grammar reduces the entire range to one typed expression. Only
+// an explicit splice can insert its results into an enclosing list.
+static List<Token>
+linTypedLists(List<Token> tl)
+{
+        linSplitTypedParens(tl);
+        std::vector<bool> typed(1, false);
+        bool start = true;
+        for (auto p = tl; p; p = cdr(p)) {
+                Token t = car(p);
+                Token next = cdr(p) ? car(cdr(p)) : Token::nil;
+
+                if (t.is(KW_Colon) && start && !typed.back()) {
+                        typed.back() = true;
+                        setcar(p, linKeyword(t, KW_OCParen));
+                        t.free();
+                        start = false;
+                }
+                else if (t.is(KW_Colon) && typed.back() &&
+                         (!next || next.isCloser() || next.is(KW_Comma) ||
+                          next.is(KW_Semicolon) || next.is(KW_BackSet) ||
+                          next.is(KW_BackTab))) {
+                        typed.back() = false;
+                        setcar(p, linKeyword(t, KW_CCParen));
+                        t.free();
+                        start = false;
+                }
+                else {
+                        if (t.isOpener() || t.is(KW_SetTab)) typed.push_back(false);
+                        else if ((t.isCloser() || t.is(KW_BackTab)) && typed.size() > 1)
+                                typed.pop_back();
+                        start = t.isOpener() || t.is(KW_Comma) || t.is(KW_Semicolon) ||
+                                t.is(KW_Ampersand) ||
+                                t.is(KW_SetTab) || t.is(KW_BackSet) || t.is(KW_Assign) ||
+                                t.is(KW_2EQ) || t.is(KW_Implies) || t.is(KW_Return) ||
+                                t.is(KW_Then) || t.is(KW_Else) || t.is(KW_Yield);
+                }
+        }
+        return tl;
+}
+
 List<Token>
 linearize(List<Token> tl)
 {
@@ -904,6 +973,8 @@ linearize(List<Token> tl)
                 fnewline(dbOut);
         });
 
+        linPreviousIndent = 0;
+        linForwardDocCached = false;
         tl  = linXComments(tl);
         tl  = linXBlankLines(tl);
 
@@ -941,7 +1012,7 @@ linearize(List<Token> tl)
                 fnewline(dbOut);
         });
 
-        tl = linUseNeededSep(tl);
+        tl = linTypedLists(linUseNeededSep(tl));
 
         linDEBUG({
                 fprintf(dbOut,"-------------- Leaving with ------------\n");
@@ -1093,7 +1164,8 @@ linXSep(List<Token> tl)
 
         /* Delete leading string ";". */
         while (tl && car(tl).is(DontPileSep))
-                tl = listFreeDeeplyTo<Token>(tl, cdr(tl), [](Token tok) { tok.free(); });
+                tl = listFreeDeeplyTo<Token>(tl, cdr(tl),
+                                             [](Token tok) { tok.free(); });
 
         /* Delete ";" before non-starters. */
         for (t = tl; t; t = cdr(t)) {
@@ -1103,7 +1175,9 @@ linXSep(List<Token> tl)
                 if (!car(tcdr).is(DontPileSep)) continue;
                 tcddr = cdr(tcdr);
                 if (!tcddr || tokIsNonStarter(car(tcddr)))
-                        setcdr(t, listFreeDeeplyTo<Token>(tcdr, tcddr, [](Token tok) { tok.free(); }));
+                        setcdr(t, listFreeDeeplyTo<Token>(
+                                          tcdr, tcddr,
+                                          [](Token tok) { tok.free(); }));
         }
 
         return tl;
@@ -1117,13 +1191,33 @@ linIndentation(List<Token> tl)
 {
         int     ind;
 
-        linDEBUG({if (tl) car(tl).print(dbOut);});
+        linDEBUG({
+                if (tl)
+                        car(tl).print(dbOut);
+        });
 
         if (tl && car(tl).is(KW_At)) {
                 /* Skip '@' and 'id' if there. */
                 tl = cdr(tl);
                 if (tl) tl = cdr(tl);
         }
+        if (tl && car(tl).is(TK_PreDoc)) {
+                if (!car(tl).documentationBlockStart() && linForwardDocCached)
+                        return linForwardDocIndent;
+                // Align forward documentary lines with the next program line.
+                // Their physical columns remain untouched for diagnostics.
+                linForwardDocIndent = linPreviousIndent;
+                linForwardDocCached = true;
+                for (auto next = tl; next; next = cdr(next)) {
+                        Token token = car(next);
+                        if (token.is(TK_PreDoc) || token.is(TK_PostDoc) || token.is(KW_NewLine)) continue;
+                        linForwardDocIndent = token.position().character();
+                        break;
+                }
+                return linForwardDocIndent;
+        }
+        linForwardDocCached = false;
+        if (tl && car(tl).is(TK_PostDoc)) return linPreviousIndent;
         ind = tl && !car(tl).is(KW_NewLine)
                 ? car(tl).position().character()
                 : MootIndentation;
@@ -1182,6 +1276,7 @@ lin2DRulesPile(LNodeTree lnt)
         LNodeTree       rnt;
 
         assert(lnt->kind == LN_DoPile);
+
 
         hasStarter = linIsArgKW(lnt, int0,        DoPileStart);
         hasEnder   = linIsArgKW(lnt, lnt->argc-1, DoPileEnd);
@@ -1396,15 +1491,23 @@ isBackSetRequired(LNodeTree context, LNodeTree lnt1, LNodeTree lnt2)
                 lntPrint(dbOut, lnt2);
                 fnewline(dbOut);
 
-                if (tok1){ fprintf(dbOut," with tok1 "); tok1.print(dbOut); }
+                if (tok1) {
+                        fprintf(dbOut, " with tok1 ");
+                        tok1.print(dbOut);
+                }
                 else {fprintf(dbOut,"No first token\n"); }
-                if (tok2){ fprintf(dbOut," with tok2 "); tok2.print(dbOut); }
+                if (tok2) {
+                        fprintf(dbOut, " with tok2 ");
+                        tok2.print(dbOut);
+                }
                 else {fprintf(dbOut,"No second token\n"); }
                 fnewline(dbOut);
         });
 
         /* Rule 1 */
-        if (linIsCom(lnt1) || linIsBlank(lnt1) || linIsBlank(lnt2))
+        if (tok2 && tok2.is(TK_PostDoc)) return false;
+        if ((linIsCom(lnt1) && (!tok1 || !tok1.is(TK_PostDoc))) ||
+            linIsBlank(lnt1) || linIsBlank(lnt2))
                 return false;
 
         if (!tok1 || !tok2)

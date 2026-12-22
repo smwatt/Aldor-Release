@@ -6,28 +6,25 @@
 
 #include "aldor"
 
-+++\begin{ardescription}{\arthis~provides functions for \Aldor's memory 
-+++management.}
++++ RuntimeStorage provides functions for Aldor's memory
++++ management.
 +++  This packages provides two functions. One function 
-+++  (\arname{printMemoryOverview}) is used to print an overview of the 
++++  (printMemoryOverview) is used to print an overview of the
 +++  used memory at runtime while the other function 
-+++  (\arname{invokeGarbageCollector}) is used to invoke \Aldor's Carbage 
++++  (invokeGarbageCollector) is used to invoke Aldor's Carbage
 +++  Collector explcitely.
-+++\end{ardescription}
 RuntimeStorage: with {
 
-    +++begin{ardescription}{invokes \Aldor's garbage collector explictely.}
-    +++  Calling \arname~forces collection of garbage. This function is used
-    +++  typically, when \Aldor by itself is too lazy to collect garbage.
-    +++\end{ardescription}
+    +++ invokes Aldor's garbage collector explictely.
+    +++  Calling invokeGarbageCollector forces collection of garbage. This function is used
+    +++  typically, when Aldor by itself is too lazy to collect garbage.
     invokeGarbageCollector: () -> ();
     
     
-    +++begin{ardescription}{prints an overview of currently allocated memory
-    +++to \arname[TextWriter]{stderr}.}
+    +++ prints an overview of currently allocated memory
+    +++ to stderr.
     +++  This overview contains detailed information about allocated pages of
     +++  memory and objects.
-    +++\end{ardescription}
     printMemoryOverview: () -> ();
 
 } == add {

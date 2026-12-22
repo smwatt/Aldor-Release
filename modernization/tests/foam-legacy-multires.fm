@@ -1,0 +1,30 @@
+; Adapted from the supplied Build 38 draft; see foam-legacy-corpus.py.
+(Unit
+ (DFmt
+  (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam))
+  (DDecl Consts (Decl Prog "smoke" -1 4))
+  (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+  (DDecl Multis (Decl SInt "q" -1 4) (Decl SInt "r" -1 4))
+  (DDecl Multis (Decl BInt "q" -1 4) (Decl BInt "r" -1 4)))
+ (DDef
+  (Def (Const 0)
+   (Prog 0 140 NOp 0 8192 0 0 0
+    (DDecl Params) (DDecl Locals (Decl SInt "q" -1 4) (Decl SInt "r" -1 4) (Decl BInt "Q" -1 4) (Decl BInt "R" -1 4)) (DFluid) (DEnv 4)
+    (Seq
+     (Set (Values (Loc 0) (Loc 1)) (MFmt 5 (BCall SIntDivide (SInt -13) (SInt 5))))
+(Set (Values (Loc 2) (Loc 3)) (MFmt 6 (BCall BIntDivide (BInt -13) (BInt 5))))
+; 1: SIntDivide quotient
+(If (BCall SIntEQ (Loc 0) (SInt -2)) 100)
+(BCall Halt (SInt 1)) (Label 100)
+; 2: SIntDivide remainder
+(If (BCall SIntEQ (Loc 1) (SInt -3)) 101)
+(BCall Halt (SInt 2)) (Label 101)
+; 3: BIntDivide quotient
+(If (BCall BIntEQ (Loc 2) (BInt -2)) 102)
+(BCall Halt (SInt 3)) (Label 102)
+; 4: BIntDivide remainder
+(If (BCall BIntEQ (Loc 3) (BInt -3)) 103)
+(BCall Halt (SInt 4)) (Label 103)
+     (Set (Glo 1) (SInt 42)) (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))
+  (Def (Glo 1) (SInt 0))))

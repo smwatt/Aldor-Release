@@ -417,7 +417,10 @@ loopIsInvariantExp(Foam foam, Loop loop)
         if (otIsMovableData(foam))      return LOOP_InvState_Valid;
         if (foamTag(foam) == FOAM_RRFmt) return LOOP_InvState_Valid;
 
+        // Dormant legacy invariant motion: do not move unfamiliar/trapping calls.
         if (foamTag(foam) == FOAM_BCall &&
+            foam->foamBCall.op >= FOAM_BVAL_START &&
+            foam->foamBCall.op < FOAM_BVAL_LIMIT &&
             !foamBValInfo(foam->foamBCall.op).hasSideFx)
                 return LOOP_InvState_Valid;
 

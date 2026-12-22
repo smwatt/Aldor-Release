@@ -22,7 +22,7 @@
   [Defi: h [Lamb: [Comm: ] [Appl: -> [Decl: b B] R] [Lamb: [Comm: [Decl: b B]] R r5]]]
   [Defi: h [Lamb: [Comm: [Decl: a A]] _ [Lamb: [Comm: [Decl: b B]] _ [Lamb: [Comm: ] _ r6]]]]
   [Defi: h [Lamb: [Comm: [Decl: a A]] [Appl: -> [Decl: b B] [Appl: -> [Decl: c C] R]] [Lamb: [Comm: [Decl: b B]] [Appl: -> [Decl: c C] R] [Lamb: [Comm: [Decl: c C]] R r7]]]]
-  [Defi: [Decl: + [Appl: -> [Comm: [Decl: a A] [Decl: b B]] [Appl: -> [Decl: c C] D]]] [Lamb: [Comm: [Decl: a A] [Decl: b B]] [Appl: -> [Decl: c C] D] [Lamb: [Comm: [Decl: c C]] D [Labe: + [Appl: * [Appl: + a b] c]]]]]
+  [Defi: [Decl: + [Appl: -> [Comm: [Decl: a A] [Decl: b B]] [Appl: -> [Decl: c C] D]]] [Lamb: [Comm: [Decl: a A] [Decl: b B]] [Appl: -> [Decl: c C] D] [Lamb: [Comm: [Decl: c C]] D [Labe: + [Appl: * [Pare: [Appl: + a b]] c]]]]]
   ]
   
 

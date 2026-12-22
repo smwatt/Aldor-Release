@@ -224,3 +224,10 @@ Lisp: with == add;
 
 Foreign(T: Type): with == add;
 
++++ DataType permits intrinsic value representations as in the AxlLib bootstrap.
+DataType: with == add;
+
+#if UseArrow
+((A: Tuple DataType) -> (R: Tuple DataType)): with == add;
+#endif
+

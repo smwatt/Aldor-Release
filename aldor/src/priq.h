@@ -22,18 +22,22 @@
 # include <type_traits>
 
 class PriQ {
-public:
-        using Key            = double;
-        using Element        = void *;
-        using ElementFreeFn  = void (*)(Element);
-        using MapFn          = void (*)(Key, Element);
+      public:
+        using Key = double;
+        using Element = void *;
+        using ElementFreeFn = void (*)(Element);
+        using MapFn = void (*)(Key, Element);
 
         PriQ() = default;
 
         static PriQ create(Length argcGuess);
 
-        bool    isNull() const noexcept { return rep_ == nullptr; }
-        Length  count() const noexcept;
+        bool
+        isNull() const noexcept
+        {
+                return rep_ == nullptr;
+        }
+        Length count() const noexcept;
 
         void    free();
         void    freeDeeply(ElementFreeFn);
@@ -46,14 +50,22 @@ public:
 
         static constexpr Key minKey = 0.0;
 
-        friend bool operator==(PriQ a, PriQ b) noexcept
-                { return a.rep_ == b.rep_; }
-        friend bool operator!=(PriQ a, PriQ b) noexcept
-                { return !(a == b); }
+        friend bool
+        operator==(PriQ a, PriQ b) noexcept
+        {
+                return a.rep_ == b.rep_;
+        }
+        friend bool
+        operator!=(PriQ a, PriQ b) noexcept
+        {
+                return !(a == b);
+        }
 
-private:
+      private:
         struct Rep;
-        explicit PriQ(Rep *rep) noexcept : rep_(rep) {}
+        explicit PriQ(Rep *rep) noexcept : rep_(rep)
+        {
+        }
         Rep *rep_;
 };
 

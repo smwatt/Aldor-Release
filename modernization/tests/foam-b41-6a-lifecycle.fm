@@ -1,0 +1,167 @@
+; B41.6a: 23 runtime assertions for lazy forcing, hashes/names and binding caches.
+; The template global is deliberately unpublished when the lazy wrapper is made.
+; Empty Array uses the preserved size/nvalues/values schema.
+; Runtime exports use Word carriers; logical results are explicitly read as Bool.
+(Unit
+ (DFmt
+  (DDecl
+   Globals
+   (GDecl Clos "smoke" -1 4 0 Init)
+   (GDecl Clos "runtime" -1 4 1 Init)
+   (GDecl Clos "categoryMake" -1 4 1 Foam)
+   (GDecl Clos "categoryBuild" -1 4 1 Foam)
+   (GDecl Clos "categoryName" -1 4 1 Foam)
+   (GDecl Clos "domainHash!" -1 4 1 Foam)
+   (GDecl Clos "domainMakeDummy" -1 4 1 Foam)
+   (GDecl Clos "domainTestExport!" -1 4 1 Foam)
+   (GDecl Clos "categoryAddParents!" -1 4 1 Foam)
+   (GDecl Clos "categoryAddExports!" -1 4 1 Foam)
+   (GDecl Clos "rtLazyCatFrInit" -1 4 1 Foam)
+   (GDecl Clos "categoryMakeDummy" -1 4 1 Foam)
+   (GDecl Word "template" -1 4 0 Foam)
+   (GDecl SInt "preparations" -1 4 0 Foam)
+   (GDecl SInt "forces" -1 4 0 Foam)
+   (GDecl Word "lastDomain" -1 4 0 Foam))
+  (DDecl
+   Consts
+   (Decl Prog "smoke" -1 4)
+   (Decl Prog "builder" -1 4)
+   (Decl Prog "hasher" -1 4)
+   (Decl Prog "namer" -1 4)
+   (Decl Prog "initializer" -1 4))
+  (DDecl
+   LocalEnv)
+  (DDecl
+   Fluids)
+  (DDecl
+   LocalEnv)
+  (DDecl
+   LocalEnv
+   (Decl SInt "size" -1 4)
+   (Decl SInt "nvalues" -1 4)
+   (Decl Arr "values" -1 4)))
+ (DDef
+  (Def (Const 0) (Prog 0 23 NOp 0 8192 0 0 0 (DDecl
+     Params) (DDecl
+     Locals
+     (Decl Word "lazy" -1 4)
+     (Decl Word "d1" -1 4)
+     (Decl Word "d2" -1 4)
+     (Decl Word "b1" -1 4)
+     (Decl Word "b1again" -1 4)
+     (Decl Word "b2" -1 4)) (DFluid) (DEnv 4) (Seq
+     (CCall NOp (Glo 1))
+     (Set (Loc 0) (CCall Word (Glo 10) (Clos (Env 0) (Const 4)) (SInt 0)))
+     (If (BCall SIntEQ (Glo 14) (SInt 0)) 0)
+     (BCall Halt (SInt 50))
+     (Label 0)
+     (Set (Glo 12) (CCall Word (Glo 2) (Clos (Env 0) (Const 1)) (Clos (Env 0) (Const 2)) (Clos (Env 0) (Const 3))))
+     (If (BCall SIntEQ (CCall SInt (Glo 5) (Loc 0)) (SInt 12345)) 1)
+     (BCall Halt (SInt 51))
+     (Label 1)
+     (If (BCall SIntEQ (Glo 14) (SInt 1)) 2)
+     (BCall Halt (SInt 52))
+     (Label 2)
+     (If (BCall SIntEQ (Cast SInt (CCall Word (Glo 4) (Loc 0))) (SInt 6789)) 3)
+     (BCall Halt (SInt 53))
+     (Label 3)
+     (If (BCall SIntEQ (Glo 13) (SInt 0)) 4)
+     (BCall Halt (SInt 54))
+     (Label 4)
+     (Set (Loc 1) (CCall Word (Glo 6)))
+     (Set (Loc 2) (CCall Word (Glo 6)))
+     (Set (Loc 3) (CCall Word (Glo 3) (Loc 0) (Loc 1)))
+     (Set (Loc 4) (CCall Word (Glo 3) (Loc 0) (Loc 1)))
+     (Set (Loc 5) (CCall Word (Glo 3) (Loc 0) (Loc 2)))
+     (If (BCall PtrEQ (Cast Ptr (Loc 3)) (Cast Ptr (Loc 4))) 5)
+     (BCall Halt (SInt 55))
+     (Label 5)
+     (If (BCall BoolNot (BCall PtrEQ (Cast Ptr (Loc 3)) (Cast Ptr (Loc 5)))) 6)
+     (BCall Halt (SInt 56))
+     (Label 6)
+     (If (BCall SIntEQ (Glo 13) (SInt 0)) 7)
+     (BCall Halt (SInt 57))
+     (Label 7)
+     (If (BCall BoolNot (Cast Bool (CCall Word (Glo 7) (Loc 3) (SInt 999) (SInt -1)))) 8)
+     (BCall Halt (SInt 58))
+     (Label 8)
+     (If (BCall SIntEQ (Glo 13) (SInt 1)) 9)
+     (BCall Halt (SInt 59))
+     (Label 9)
+     (If (BCall PtrEQ (Cast Ptr (Glo 15)) (Cast Ptr (Loc 1))) 10)
+     (BCall Halt (SInt 60))
+     (Label 10)
+     (If (BCall BoolNot (Cast Bool (CCall Word (Glo 7) (Loc 4) (SInt 999) (SInt -1)))) 11)
+     (BCall Halt (SInt 61))
+     (Label 11)
+     (If (BCall SIntEQ (Glo 13) (SInt 1)) 12)
+     (BCall Halt (SInt 62))
+     (Label 12)
+     (If (BCall PtrEQ (Cast Ptr (Glo 15)) (Cast Ptr (Loc 1))) 13)
+     (BCall Halt (SInt 63))
+     (Label 13)
+     (If (BCall BoolNot (Cast Bool (CCall Word (Glo 7) (Loc 5) (SInt 999) (SInt -1)))) 14)
+     (BCall Halt (SInt 64))
+     (Label 14)
+     (If (BCall SIntEQ (Glo 13) (SInt 2)) 15)
+     (BCall Halt (SInt 65))
+     (Label 15)
+     (If (BCall PtrEQ (Cast Ptr (Glo 15)) (Cast Ptr (Loc 2))) 16)
+     (BCall Halt (SInt 66))
+     (Label 16)
+     (If (BCall BoolNot (Cast Bool (CCall Word (Glo 7) (Loc 0) (SInt 999) (SInt -1)))) 17)
+     (BCall Halt (SInt 67))
+     (Label 17)
+     (If (BCall SIntEQ (Glo 13) (SInt 3)) 18)
+     (BCall Halt (SInt 68))
+     (Label 18)
+     (If (BCall PtrEQ (Cast Ptr (Glo 15)) (Cast Ptr (Loc 0))) 19)
+     (BCall Halt (SInt 69))
+     (Label 19)
+     (If (BCall BoolNot (Cast Bool (CCall Word (Glo 7) (Loc 0) (SInt 999) (SInt -1)))) 20)
+     (BCall Halt (SInt 70))
+     (Label 20)
+     (If (BCall SIntEQ (Glo 13) (SInt 3)) 21)
+     (BCall Halt (SInt 71))
+     (Label 21)
+     (If (BCall PtrEQ (Cast Ptr (Glo 15)) (Cast Ptr (Loc 0))) 22)
+     (BCall Halt (SInt 72))
+     (Label 22)
+     (Return (Values)))))
+  (Def (Const 1) (Prog 0 1 NOp 0 0 0 0 0 (DDecl
+     Params
+     (Decl Word "cat" -1 4)
+     (Decl Word "domain" -1 4)) (DDecl
+     Locals
+     (Decl Word "empty" -1 4)) (DFluid) (DEnv 4) (Seq
+     (Set (Loc 0) (Cast Word (RNew 5)))
+     (Set (RElt 5 (Cast Rec (Loc 0)) 0) (SInt 0))
+     (Set (RElt 5 (Cast Rec (Loc 0)) 1) (SInt 0))
+     (Set (RElt 5 (Cast Rec (Loc 0)) 2) (Cast Arr (Nil)))
+     (If (BCall BoolNot (BCall PtrIsNil (Cast Ptr (Par 1)))) 0)
+     (BCall Halt (SInt 91))
+     (Label 0)
+     (Set (Glo 13) (BCall SIntPlus (Glo 13) (SInt 1)))
+     (Set (Glo 15) (Par 1))
+     (CCall NOp (Glo 9) (Par 0) (Cast Word (Loc 0)) (Cast Word (Loc 0)) (Cast Word (Loc 0)))
+     (CCall NOp (Glo 8) (Par 0) (Cast Word (Loc 0)) (Glo 12))
+     (Return (Values)))))
+  (Def (Const 2) (Prog 0 0 Word 0 0 0 0 0 (DDecl
+     Params) (DDecl
+     Locals) (DFluid) (DEnv 4) (Seq
+     (Return (Cast Word (SInt 12345))))))
+  (Def (Const 3) (Prog 0 0 Word 0 0 0 0 0 (DDecl
+     Params) (DDecl
+     Locals) (DFluid) (DEnv 4) (Seq
+     (Return (Cast Word (SInt 6789))))))
+  (Def (Const 4) (Prog 0 0 Word 0 0 0 0 0 (DDecl
+     Params
+     (Decl SInt "index" -1 4)) (DDecl
+     Locals) (DFluid) (DEnv 4) (Seq
+     (Set (Glo 14) (BCall SIntPlus (Glo 14) (SInt 1)))
+     (Return (Glo 12)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))
+  (Def (Glo 13) (SInt 0))
+  (Def (Glo 14) (SInt 0))
+  (Def (Glo 12) (Cast Word (Nil)))
+  (Def (Glo 15) (Cast Word (Nil)))))

@@ -19,6 +19,7 @@
  */
 
 #include "fortran.h"
+#include "comsg.h"
 
 bool    fortranTypesDebug       = false;
 #define fortranTypesDEBUG(s)    DEBUG_IF(fortranTypesDebug, s)
@@ -81,6 +82,9 @@ ftnTypeFrDomTForm(TForm tf)
         Sefo    sefo;
         TForm   tfcat;
 
+        if (tfIsIntrinsicDomain(tf))
+                comsgFatal(tfGetExpr(tf), ALDOR_E_ExplicitMsg,
+                           "DataType values in Foreign Fortran signatures are not implemented");
 
         /* We hope that non-word-sized values don't need converting */
         if (gen0Type(tf, NULL) != FOAM_Word)

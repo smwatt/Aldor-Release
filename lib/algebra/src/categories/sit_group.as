@@ -6,34 +6,17 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{Group}
-\History{Manuel Bronstein}{24/3/99}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of groups, not necessarily commutative.}
-\begin{exports}
-\category{\astype{Monoid}}\\
-\asexp{/}: & (\%, \%) $\to$ \% & quotient\\
-\asexp{inv}: & \% $\to$ \% & inverse\\
-\end{exports}
-#endif
 
+-- Historical documentation: Group: Manuel Bronstein; 24/3/99; created.
++++: Groups, not necessarily commutative.
 define Group: Category == Monoid with {
+	+++: Returns $x y^{-1}$.
+	+++:
+	+++: $x,y$ denote elements of the group.
 	/: (%, %) -> %;
-#if ALDOC
-\aspage{/}
-\Usage{$x \name y$}
-\Signature{\%}{\%}
-\Params{ {\em x,y} & \% & Elements of the group\\ }
-\Retval{Returns $x y^{-1}$.}
-#endif
+	+++: Returns $x^{-1}$.
+	+++:
+	+++: $x$ denotes an element of the group.
 	inv: % -> %;
-#if ALDOC
-\aspage{inv}
-\Usage{\name~x}
-\Signature{\%}{\%}
-\Params{ {\em x} & \% & An element of the group\\ }
-\Retval{Returns $x^{-1}$.}
-#endif
 	default (x:%) / (y:%):% == x * inv y;
 }

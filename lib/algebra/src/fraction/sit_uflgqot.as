@@ -1,31 +1,21 @@
 ------------------------ sit_uflgqot.as ---------------------------
 -- Copyright (c) Manuel Bronstein 1996
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1996
 -----------------------------------------------------------------------------
 
 #include "algebra"
 
-#if ALDOC
-\thistype{UnivariateFreeRingOverFraction}
-\History{Manuel Bronstein}{25/4/96}{created}
-\Usage{import from \this(R, PR, Q, PQ)}
-\Params{
-{\em R} & \astype{IntegralDomain} & an integral domain\\
-{\em PR} & \astype{UnivariateFreeRing} R &
-a univariate free finite algebra type over R\\
-{\em Q} & \astype{FractionCategory} R & a fraction domain of R\\
-{\em PQ} & \astype{UnivariateFreeRing} R &
-a univariate free finite algebra type over Q\\
-}
-\Descr{\this(R, PR, Q, PQ) provides useful conversions between
-polynomials with integral and rational coefficients.}
-\begin{exports}
-\category{\astype{LinearCombinationFraction}(R, PR, Q, PQ)}\\
-\end{exports}
-#endif
 
+-- Historical documentation: UnivariateFreeRingOverFraction: Manuel Bronstein; 25/4/96;
+-- created.
++++: UnivariateFreeRingOverFraction(R, PR, Q, PQ) provides useful conversions between
++++: polynomials with integral and rational coefficients.
++++:
++++: $R$ denotes an integral domain. ${PR}$ denotes a univariate free finite
++++: algebra type over R. $Q$ denotes a fraction domain of R. ${PQ}$ denotes a
++++: univariate free finite algebra type over Q.
 UnivariateFreeRingOverFraction(R:IntegralDomain,
 	PR:UnivariateFreeRing R,
 	Q:FractionCategory R, PQ:UnivariateFreeRing Q):

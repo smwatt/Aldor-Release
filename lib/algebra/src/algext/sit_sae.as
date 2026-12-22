@@ -14,31 +14,21 @@ macro {
 	UPC0 == UnivariatePolynomialAlgebra0(%);
 }
 
-#if ALDOC
-\thistype{SimpleAlgebraicExtension}
-\History{Manuel Bronstein}{27/12/96}{created}
-\History{Manuel Bronstein}{1/7/2003}{changed Rep to UnivariatePolynomialModSqfr}
-\Usage{
-import from \this(R, Rx, p)\\
-import from \this(R, Rx, p, x)\\
-}
-\Params{
-{\em R} & \altype{IntegralDomain} & The coefficient ring of the polynomials\\
-{\em Rx} & \altype{UnivariatePolynomialAlgebra} R & The type of the modulus\\
-{\em p} & Rx & The modulus\\
-{\em x} & \altype{Symbol} & The generator name (optional)\\
-}
-\Descr{\this(R, Rx, p) implements the algebraic extension $Rx / (p)$,
-where $p$ is expected to be irreducible. It is possible to use this
-type with reducible $p$, but then
-divisions can throw the exception \altype{ReducibleModulusException}.
-Use \altype{UnivariatePolynomialMod} if you want to prevent divisions
-from being available.}
-\begin{exports}
-\category{\altype{SimpleAlgebraicExtensionCategory}(R, Rx)}\\
-\end{exports}
-#endif
 
+-- Historical documentation: SimpleAlgebraicExtension: Manuel Bronstein; 27/12/96; created.
+-- Historical documentation: SimpleAlgebraicExtension: Manuel Bronstein; 1/7/2003; changed
+-- Rep to UnivariatePolynomialModSqfr.
+-- Historical documentation: SimpleAlgebraicExtensionCategory: Manuel Bronstein; 27/12/96;
+-- created.
++++: SimpleAlgebraicExtension(R, Rx, p) implements the algebraic extension $Rx / (p)$,
++++: where $p$ is expected to be irreducible. It is possible to use this type with
++++: reducible $p$, but then divisions can throw the exception
++++: ReducibleModulusException. Use UnivariatePolynomialMod if you want to prevent
++++: divisions from being available.
++++:
++++: $R$ denotes the coefficient ring of the polynomials. ${Rx}$ denotes the type
++++: of the modulus. $p$ denotes the modulus. $x$ denotes the generator name
++++: (optional).
 SimpleAlgebraicExtension(R:IntegralDomain,
 	Rx: UnivariatePolynomialAlgebra0 R,
 	modulus:Rx,
@@ -47,38 +37,17 @@ SimpleAlgebraicExtension(R:IntegralDomain,
 }
 
 
-#if ALDOC
-\thistype{SimpleAlgebraicExtensionCategory}
-\History{Manuel Bronstein}{27/12/96}{created}
-\Usage{ \this(R, Rx):Category }
-\Params{
-{\em R} & \altype{IntegralDomain} & The coefficient ring of the polynomials\\
-{\em Rx} & \altype{UnivariatePolynomialAlgebra} R & The type of the modulus\\
-}
-\Descr{\this(R, Rx) is the category of extensions of $R$ of the form
-$Rx / (p)$ for some irreducible $p \in Rx$.
-Use \altype{UnivariatePolynomialQuotientSqfr} when \emph{p} is known to
-be reducible but squarefree, and
-\altype{UnivariatePolynomialQuotient} when \emph{p} is known to be
-reducible and not squarefree.}
-\Remarks{It is possible to use this category with a reducible modulus, but
-divisions can then throw the exception \altype{ReducibleModulusException}.}
-\begin{exports}
-\category{\altype{IntegralDomain}}\\
-\category{\altype{UnivariatePolynomialQuotientSqfr}(R, Rx)}\\
-\end{exports}
-\begin{exports}[if R has \altype{Field} then]
-\category{\altype{Field}}\\
-\end{exports}
-\begin{exports} [if R has \altype{Field} and R has \altype{CharacteristicZero}
-and R has \altype{FactorizationRing} then]
-\category{\altype{FactorizationRing}}\\
-\end{exports}
-\begin{exports}[if R has \altype{FiniteField} then]
-\category{\altype{FiniteField}}\\
-\end{exports}
-#endif
 
++++: SimpleAlgebraicExtensionCategory(R, Rx) is the category of extensions of $R$ of
++++: the form $Rx / (p)$ for some irreducible $p ∈ Rx$. Use
++++: UnivariatePolynomialQuotientSqfr when p is known to be reducible but squarefree, and
++++: UnivariatePolynomialQuotient when p is known to be reducible and not squarefree.
++++:
++++: It is possible to use this category with a reducible modulus, but divisions can then
++++: throw the exception ReducibleModulusException.
++++:
++++: $R$ denotes the coefficient ring of the polynomials. ${Rx}$ denotes the type
++++: of the modulus.
 define SimpleAlgebraicExtensionCategory(R:IntegralDomain,
 	Rx: UnivariatePolynomialAlgebra0 R): Category ==
 	Join(IntegralDomain, UnivariatePolynomialQuotientSqfr(R, Rx)) with {

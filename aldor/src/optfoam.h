@@ -27,12 +27,26 @@ extern bool     optIsCcOptimizeWanted   (void);
 extern bool     optIsCcFNonStdWanted    (void);
 extern bool     optIsFloatFoldWanted    (void);
 extern bool     optIsDeadVarWanted      (void);
+extern bool     optIsSelfTailWanted     (void);
+extern bool     optIsMustTailWanted     (void);
+extern bool     optIsScalarEmitWanted   (void);
+namespace aldor::scalar { struct Target; }
+extern bool     optIsNewConstantFolderWanted(void);
+extern bool     optIsNewPeepholeWanted(void);
+extern bool     optIsMemoryScheduleWanted(void);
+extern bool     optIsNativeChainWanted(void);
+extern bool     optIsNativeLoopChainWanted(void);
+extern bool     optIsArithmeticCoalesceWanted(void);
+extern aldor::scalar::Target optScalarTarget(void);
 extern bool     optIsMaxLevel           (void);
 extern bool     optIsIgnoreAssertsWanted(void);
 extern bool     optIsKillPointersWanted (void);
 extern bool     optIsCleanStackWanted   (void);
 
-extern Foam     optimizeFoam            (Foam);
+/* Internal compile-time observer, also used by direct pass acceptance. */
+typedef void (*FoamOptimizerObserver)(const char *, Foam, void *);
+extern Foam     optimizeFoam            (Foam, FoamOptimizerObserver = nullptr, void * = nullptr);
+extern Foam     optimizeFoamForC        (Foam);
 
 #define OPT_CPROP               (1 << 0)
 #define OPT_JFLOW               (1 << 1)

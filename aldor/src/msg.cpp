@@ -179,7 +179,10 @@ useDefaults:
                         if (d->msgno == msgno && d->setno == setno)
                                 return d->text;
         }
-        { static char notFound[] = "[Message not found]"; return notFound; }
+        {
+                static char notFound[] = "[Message not found]";
+                return notFound;
+        }
 }
 
 void

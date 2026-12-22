@@ -54,7 +54,7 @@ testBtree(void)
         for (i = (int) maxk - 20; i < (int) maxk + 5; i++) {
                 BTree x;
                 int xi;
-                long expected = -1;
+                long  expected = -1;
 
                 for (j = 0; j < BTREE_TEST_ITERS; j++)
                         if (key[j] >= i && (expected < 0 || key[j] < expected))

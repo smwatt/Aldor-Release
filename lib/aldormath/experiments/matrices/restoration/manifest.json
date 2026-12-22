@@ -1,0 +1,16 @@
+{
+  "scope": "Unexecuted source-only intended general-Type Matrix consumers; current Ring restriction remains.",
+  "files": {
+    "README.md": "616db883e0122c2a6599bcb215ffd6a0e5e17d6861f332c0af49cb04cef99688",
+    "mrgeneric.as": "8765d63ebbe2ffd4b420a847900b1bebcb811e540cbc8e05b7a33ad766bd100c",
+    "mrnat.as": "520fb07c23a1ba75415692518eb75bf6f08dd18488bf38b1924dbac7e448235c",
+    "mrnoring.as": "f872d6972688d5a4ae1333157c5f68911341a62e2264199b9ccafa7c63fe3cc9",
+    "mrstring.as": "a7867c64f21089465acc9147c7bce2f0868c23ae02e70d62ed267568f9a22b8d",
+    "mrtrans.as": "ddc0edb2988b4bc62a5c35b9bcfea625766c2e2e08c2085837a97647468b4584"
+  },
+  "executed": false,
+  "newPassingCases": 0,
+  "providerRestorationStillPending": true,
+  "ownerMessage": "OWNER-LANG-BROADBERY-20261214-01",
+  "laterDocumentation": "README now records subsequent Ring-only new(coefficient) implementation; five AS consumers remain byte-identical/unexecuted from98cc. Original handoff98cc hashes/ACK retain that immutable revision."
+}

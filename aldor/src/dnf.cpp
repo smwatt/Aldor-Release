@@ -19,19 +19,27 @@ bool    dnfDebug        = false;
 #define dnfDEBUG(s)     DEBUG_IF(dnfDebug, s)
 
 struct DNF_AndRep {
-        Length          argc;
-        DNF_Atom        argv[NARY];
+        Length   argc;
+        DNF_Atom argv[NARY];
 };
 using DNF_And = DNF_AndRep *;
 
 struct DNF_Rep {
-        int             argc;
-        DNF_And         argv[NARY];
+        int     argc;
+        DNF_And argv[NARY];
 };
 
 struct DNF_Access {
-        static DNF_Rep *rep(DNF dnf) noexcept { return dnf.rep_; }
-        static DNF make(DNF_Rep *rep) noexcept { return DNF(rep); }
+        static DNF_Rep *
+        rep(DNF dnf) noexcept
+        {
+                return dnf.rep_;
+        }
+        static DNF
+        make(DNF_Rep *rep) noexcept
+        {
+                return DNF(rep);
+        }
 };
 
 /*****************************************************************************

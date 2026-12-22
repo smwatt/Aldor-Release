@@ -6,16 +6,8 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{AbelianGroup}
-\History{Manuel Bronstein}{24/3/99}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of commutative groups.}
-\begin{exports}
-\category{\altype{AdditiveType}}\\
-\category{\altype{AbelianMonoid}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: AbelianGroup: Manuel Bronstein; 24/3/99; created.
++++: Commutative groups.
 define AbelianGroup: Category == Join(AdditiveType, AbelianMonoid);
 

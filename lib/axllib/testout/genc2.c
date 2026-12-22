@@ -37,6 +37,7 @@ static FiClos *pG_NQYQM_noOperation;
 static FiClos *pG_XIPRL_runtime;
 static FiWord *pG_C26T4_integer__Integer__244;
 static FiClos *pG_KK8CX_rtLazyDomFrInit;
+static FiClos *pG_QMH1R_domainWithLayout;
 static FiClos *pG_QRAZA_rtDelayedGetExport;
 static FiClos *pG_ZZZKG_stdGetWordRetWord0;
 static FiWord *pG_Z4122_textwrit__TextWriter;
@@ -53,8 +54,9 @@ static FiClos *pG_WJ27Y_integer;
 static void
 CF0_genc2(FiEnv e1)
 {
-        FiWord T0_j, T4, T5;
-        FiClos T1, T2, T3;
+        FiWord T0_j, T4, T11, T12, T13;
+        struct _FiClos  T6, T8, T10;
+        FiClos T1, T2, T3, T5, T7, T9;
         PFmt5 l0;
         FiEnv e0;
         l0 = fi0New(struct Fmt5 , CENSUS_EnvLevel);
@@ -67,16 +69,18 @@ CF0_genc2(FiEnv e1)
         l0->X14 = 0L;
         l0->X15 = 0L;
         l0->X16 = 0L;
-        l0->X0_Integer = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T1, 
-        	0L);
+        T4 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T1, 0L);
+        l0->X0_Integer = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T4, 
+        	((FiWord)UINT64_C(1288)));
         l0->X11_dom = l0->X0_Integer;
         T4 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X11_dom, 
         	477900237L, 128860016L);
         l0->X6_integer = fiCall(FiClos, (*pG_ZZZKG_stdGetWordRetWord0), 
         	T4);
         T0_j = fiCall(FiWord, l0->X6_integer, (FiWord) "2");
-        l0->X2_TextWriter = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T2, 0L);
+        T4 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T2, 0L);
+        l0->X2_TextWriter = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T4, ((FiWord)UINT64_C(1288)));
         l0->X12_dom = l0->X2_TextWriter;
         l0->X5_print = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), 
         	l0->X12_dom, 828947258L, 182752316L);
@@ -94,8 +98,9 @@ CF0_genc2(FiEnv e1)
         	200086L, 2104366580L);
         l0->X10__MINUS_ = fiCall(FiClos, (*
         	pG_DLXW8_stdGetWordWordRetWord), T4);
-        l0->X1_Character = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), 
-        	T3, 0L);
+        T4 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T3, 0L);
+        l0->X1_Character = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), 
+        	T4, ((FiWord)UINT64_C(1288)));
         l0->X13_dom = l0->X1_Character;
         l0->X4_newline = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), 
         	l0->X13_dom, 493486801L, 803414590L);
@@ -103,15 +108,30 @@ CF0_genc2(FiEnv e1)
         	51492426L, 936629095L);
         l0->X3__LT__LT_ = fiCall(FiClos, (*
         	pG_DLXW8_stdGetWordWordRetWord), T4);
+        T5 = l0->X3__LT__LT_;
+        T6 = *T5;
+        T5 = &T6;
+        T7 = l0->X7__LT__LT_;
+        T8 = *T7;
+        T7 = &T8;
+        T9 = l0->X7__LT__LT_;
+        T10 = *T9;
+        T9 = &T10;
         T4 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X5_print);
-        T5 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X8_0);
-        T5 = fiCall(FiWord, l0->X9__PLUS_, T0_j, T5);
-        T4 = fiCall(FiWord, l0->X7__LT__LT_, T4, T5);
-        T5 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X8_0);
-        T5 = fiCall(FiWord, l0->X10__MINUS_, T0_j, T5);
-        T4 = fiCall(FiWord, l0->X7__LT__LT_, T4, T5);
-        T5 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X4_newline);
-        fiCall(FiWord, l0->X3__LT__LT_, T4, T5);
+        T11 = T4;
+        T12 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X8_0);
+        T12 = fiCall(FiWord, l0->X9__PLUS_, T0_j, T12);
+        T13 = T12;
+        T4 = fiCall(FiWord, T9, T11, T13);
+        T11 = T4;
+        T12 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X8_0);
+        T12 = fiCall(FiWord, l0->X10__MINUS_, T0_j, T12);
+        T13 = T12;
+        T4 = fiCall(FiWord, T7, T11, T13);
+        T11 = T4;
+        T12 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l0->X4_newline);
+        T13 = T12;
+        fiCall(FiWord, T5, T11, T13);
         return ;
 }
 
@@ -203,6 +223,8 @@ INIT__0_genc2(void)
         fiImportGlobal("G_C26T4_integer__Integer__2448", 
         	pG_C26T4_integer__Integer__244);
         fiImportGlobal("G_KK8CX_rtLazyDomFrInit", pG_KK8CX_rtLazyDomFrInit);
+        fiImportGlobal("G_QMH1R_domainWithLayout_BANG_", 
+        	pG_QMH1R_domainWithLayout);
         fiImportGlobal("G_QRAZA_rtDelayedGetExport", 
         	pG_QRAZA_rtDelayedGetExport);
         fiImportGlobal("G_ZZZKG_stdGetWordRetWord0", 

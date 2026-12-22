@@ -1,0 +1,335 @@
+{
+  "schema": "aldor-build43-4-output-contract-v1",
+  "scope": "Build43.4b: all38 selected outputs justified; compilation/generation and independent executable controls explicitly separated; optional external integrations remain qualified",
+  "cases": [
+    {
+      "output": "session6.shR",
+      "source": "session6.sh",
+      "kind": "script",
+      "options": [],
+      "accepted": true
+    },
+    {
+      "output": "bug1200.fm",
+      "source": "bug1200.as",
+      "kind": "fm",
+      "options": [],
+      "accepted": true
+    },
+    {
+      "output": "builtin1.c",
+      "source": "builtin1.as",
+      "kind": "c",
+      "options": [],
+      "accepted": true
+    },
+    {
+      "output": "default9.fm",
+      "source": "default9.as",
+      "kind": "fm",
+      "options": [],
+      "accepted": true
+    },
+    {
+      "output": "domain1.lsp",
+      "source": "domain1.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true,
+      "acceptance_evidence": "Build43.4a: all 8 original hosted executions with native output and explicit modern/historical lowering"
+    },
+    {
+      "output": "exptoc2.c",
+      "source": "exptoc2.as",
+      "kind": "c",
+      "options": [],
+      "accepted": true
+    },
+    {
+      "output": "flow0.lsp",
+      "source": "flow0.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true
+    },
+    {
+      "output": "forn3.c",
+      "source": "forn3.as",
+      "kind": "c",
+      "options": [
+        "-O"
+      ],
+      "accepted": true
+    },
+    {
+      "output": "forn4.c",
+      "source": "forn4.as",
+      "kind": "c",
+      "options": [],
+      "accepted": true,
+      "acceptance_contract": "native-execution",
+      "acceptance_evidence": "Build43.4b: original directives, deterministic bytes, audited serialized FOAM, Clang21/GCC15 C99 and case-specific definition/executable controls"
+    },
+    {
+      "output": "forn4.lsp",
+      "source": "forn4.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true,
+      "acceptance_contract": "generation",
+      "acceptance_evidence": "Build43.4b: original directives, deterministic bytes, audited serialized FOAM, Clang21/GCC15 C99 and case-specific definition/executable controls"
+    },
+    {
+      "output": "forn5.c",
+      "source": "forn5.as",
+      "kind": "c",
+      "options": [
+        "-Nsys=fortran-cmplx-void",
+        "-laxllib"
+      ],
+      "accepted": true
+    },
+    {
+      "output": "forn5o.c",
+      "source": "forn5o.as",
+      "kind": "c",
+      "options": [
+        "-O",
+        "-Nsys=fortran-cmplx-void"
+      ],
+      "accepted": true
+    },
+    {
+      "output": "forn6o.c",
+      "source": "forn6o.as",
+      "kind": "c",
+      "options": [
+        "-O",
+        "-Nsys=fortran-cmplx-void"
+      ],
+      "accepted": true
+    },
+    {
+      "output": "hilbert.c",
+      "source": "hilbert.as",
+      "kind": "c",
+      "options": [],
+      "accepted": true
+    },
+    {
+      "output": "hilbert0.lsp",
+      "source": "hilbert0.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true,
+      "acceptance_contract": "generation",
+      "acceptance_evidence": "Build43.4b: original directives, deterministic bytes, audited serialized FOAM, Clang21/GCC15 C99 and case-specific definition/executable controls"
+    },
+    {
+      "output": "l00p.lsp",
+      "source": "l00p.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true,
+      "acceptance_evidence": "Build43.4a: all 8 original hosted executions with native output and explicit modern/historical lowering"
+    },
+    {
+      "output": "loop0.lsp",
+      "source": "loop0.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true,
+      "acceptance_evidence": "Build43.4a: all 8 original hosted executions with native output and explicit modern/historical lowering"
+    },
+    {
+      "output": "loop1.lsp",
+      "source": "loop1.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true,
+      "acceptance_evidence": "Build43.4a: all 8 original hosted executions with native output and explicit modern/historical lowering"
+    },
+    {
+      "output": "mandel_t.lsp",
+      "source": "mandel_t.as",
+      "kind": "lsp",
+      "options": [
+        "-O"
+      ],
+      "accepted": true,
+      "acceptance_evidence": "Build43.4a: all 8 original hosted executions with native output and explicit modern/historical lowering"
+    },
+    {
+      "output": "mandel_t.c",
+      "source": "mandel_t.as",
+      "kind": "c",
+      "options": [
+        "-O"
+      ],
+      "accepted": true
+    },
+    {
+      "output": "mandel.lsp",
+      "source": "mandel.as",
+      "kind": "lsp",
+      "options": [
+        "-Q3",
+        "-Qinline-limit=10"
+      ],
+      "accepted": true,
+      "acceptance_evidence": "Build43.4a: all 8 original hosted executions with native output and explicit modern/historical lowering"
+    },
+    {
+      "output": "mandel.c",
+      "source": "mandel.as",
+      "kind": "c",
+      "options": [
+        "-Q3",
+        "-Qinline-limit=10"
+      ],
+      "accepted": true
+    },
+    {
+      "output": "matops.lsp",
+      "source": "matops.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true,
+      "acceptance_contract": "generation",
+      "acceptance_evidence": "Build43.4b: original directives, deterministic bytes, audited serialized FOAM, Clang21/GCC15 C99 and case-specific definition/executable controls"
+    },
+    {
+      "output": "pack0.fm",
+      "source": "pack0.as",
+      "kind": "fm",
+      "options": [
+        "-Q3",
+        "-W",
+        "floatrep"
+      ],
+      "accepted": true
+    },
+    {
+      "output": "pack1.fm",
+      "source": "pack1.as",
+      "kind": "fm",
+      "options": [
+        "-Q3"
+      ],
+      "accepted": true
+    },
+    {
+      "output": "pack2.fm",
+      "source": "pack2.as",
+      "kind": "fm",
+      "options": [
+        "-Q3"
+      ],
+      "accepted": true
+    },
+    {
+      "output": "pack3.fm",
+      "source": "pack3.as",
+      "kind": "fm",
+      "options": [
+        "-Q3"
+      ],
+      "accepted": true
+    },
+    {
+      "output": "t1024.c",
+      "source": "t1024.as",
+      "kind": "c",
+      "options": [],
+      "accepted": true,
+      "acceptance_contract": "generation",
+      "acceptance_evidence": "Build43.4b: original directives, deterministic bytes, audited serialized FOAM, Clang21/GCC15 C99 and case-specific definition/executable controls"
+    },
+    {
+      "output": "t1088.c",
+      "source": "t1088.as",
+      "kind": "c",
+      "options": [
+        "-q2"
+      ],
+      "accepted": true
+    },
+    {
+      "output": "t1142.c",
+      "source": "t1142.as",
+      "kind": "c",
+      "options": [
+        "-O"
+      ],
+      "accepted": true,
+      "acceptance_contract": "generation",
+      "acceptance_evidence": "Build43.4b: original directives, deterministic bytes, audited serialized FOAM, Clang21/GCC15 C99 and case-specific definition/executable controls",
+      "expected_diagnostics": "build43-4b-t1142-diagnostics.json (two exact domain-valued getter advisories)"
+    },
+    {
+      "output": "t619.lsp",
+      "source": "t619.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true,
+      "acceptance_contract": "generation",
+      "acceptance_evidence": "Build43.4b: original directives, deterministic bytes, audited serialized FOAM, Clang21/GCC15 C99 and case-specific definition/executable controls"
+    },
+    {
+      "output": "t934.c",
+      "source": "t934.as",
+      "kind": "c",
+      "options": [
+        "-O"
+      ],
+      "accepted": true,
+      "acceptance_contract": "generation",
+      "acceptance_evidence": "Build43.4b: original directives, deterministic bytes, audited serialized FOAM, Clang21/GCC15 C99 and case-specific definition/executable controls"
+    },
+    {
+      "output": "t947.c",
+      "source": "t947.as",
+      "kind": "c",
+      "options": [
+        "-O"
+      ],
+      "accepted": true
+    },
+    {
+      "output": "triv3.lsp",
+      "source": "triv3.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true
+    },
+    {
+      "output": "triv3ai.lsp",
+      "source": "triv3ai.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true
+    },
+    {
+      "output": "triv5.lsp",
+      "source": "triv5.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true
+    },
+    {
+      "output": "tuple2.lsp",
+      "source": "tuple2.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true
+    },
+    {
+      "output": "where0.lsp",
+      "source": "where0.as",
+      "kind": "lsp",
+      "options": [],
+      "accepted": true,
+      "acceptance_evidence": "Build43.4a: all 8 original hosted executions with native output and explicit modern/historical lowering"
+    }
+  ]
+}

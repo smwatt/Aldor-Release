@@ -11,12 +11,14 @@
 
 #ifdef __cplusplus
 
-struct FintAbort final { };
-struct WinAldorExit final { };
+struct FintAbort final {};
+struct WinAldorExit final {};
 
 struct SExprReadAbort final {
         int error;
-        explicit SExprReadAbort(int n) : error(n) {}
+        explicit SExprReadAbort(int n) : error(n)
+        {
+        }
 };
 
 #endif

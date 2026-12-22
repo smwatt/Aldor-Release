@@ -1,0 +1,37 @@
+{
+  "snapshotOriginalFilesChangedSinceCapture": [
+    "libdev/STATUS.md",
+    "libdev/bench/replacement-bench.c",
+    "libdev/bench/replacement-bench.py",
+    "libdev/doc/Integer.md",
+    "libdev/doc/L1.11-integration.md",
+    "libdev/doc/L1.11-validation.md"
+  ],
+  "stableAndGmpHashesUnchanged": true,
+  "handwrittenWhitespaceErrors": [],
+  "gitDiffCheckExit": 2,
+  "measurements": {
+    "measurements": {
+      "configurations": 2106,
+      "samples": 18954
+    },
+    "four-measurements": {
+      "configurations": 2106,
+      "samples": 18954
+    },
+    "masked-four-measurements": {
+      "configurations": 2106,
+      "samples": 18954
+    },
+    "karatsuba-measurements": {
+      "configurations": 2970,
+      "samples": 20790
+    },
+    "gmp-controls": {
+      "configurations": 240,
+      "samples": 2160
+    }
+  },
+  "taskWriteRoot": "/Users/smwatt/Dropbox/+++ Projects/Aldor Spin/Versions/Aldor-Staging/libdev/experiments/classical-multiplication",
+  "scope": "Task source, copies, temporary products, code generation, executables, measurements, reports and manifests are confined to this directory. No Git mutation, existing source edit, installation change, or production integration was performed."
+}

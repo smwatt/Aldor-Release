@@ -6,18 +6,10 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{RRing}
-\History{Manuel Bronstein}{17/11/2004}{created}
-\Usage{\this~R:Category}
-\Params{{\em R} & \altype{Ring} & The coefficient ring\\}
-\Descr{\this~R is the category of R-rings, \ie~rings that are also R-modules.}
-\begin{exports}
-\category{\altype{LinearArithmeticType} R}\\
-\category{\altype{Module} R}\\
-\category{\altype{Ring}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: RRing: Manuel Bronstein; 17/11/2004; created.
++++: RRing R is the category of R-rings, i.e. rings that are also R-modules.
++++:
++++: $R$ denotes the coefficient ring.
 define RRing(R:Ring):Category == Join(Ring, Module R, LinearArithmeticType R);
 

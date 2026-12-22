@@ -148,8 +148,8 @@ DomainName: with {
 	}
 
 	fullName(nm):List String == {
-		type nm = ID    => [name nm];
-		type nm = OTHER => ["??"];
+		type nm = ID    => [name nm]$List(String);
+		type nm = OTHER => ["??"]$List(String);
 		isTuple := type nm = TUPLE;
 		lst := if isTuple then tuple nm else args nm;
 		res := empty()$List(String);

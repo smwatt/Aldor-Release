@@ -7,28 +7,20 @@
 #include "algebra"
 
 
-#if ALDOC
-\thistype{SparseUnivariatePolynomial1}
-\History{Marc Moreno Maza}{13/05/2002}{created}
-\History{Marc Moreno Maza}{21/06/2002}{last update}
-\Usage{ import from \this~R\\ import from \this(R, x) }
-\Params{
-{\em R} & \altype{ExpressionType} & The coefficient domain\\
-        & \altype{ArithmeticType} &\\
-{\em x} & \altype{Symbol} & The variable name (optional)\\
-}
-\Descr{\this(R, x) implements sparse univariate polynomials with coefficients
-in R.}
-\begin{exports}
-\category{\altype{UnivariatePolynomialRing} R}\\
-\end{exports}
-#endif
 
 macro {
 	Z == Integer;
 	NNI == Integer;
 	}
 
+-- Historical documentation: SparseUnivariatePolynomial1: Marc Moreno Maza; 13/05/2002;
+-- created.
+-- Historical documentation: SparseUnivariatePolynomial1: Marc Moreno Maza; 21/06/2002;
+-- last update.
++++: SparseUnivariatePolynomial1(R, x) implements sparse univariate polynomials with
++++: coefficients in R.
++++:
++++: $R$ denotes the coefficient domain. $x$ denotes the variable name (optional).
 SparseUnivariatePolynomial1(R:Join(ArithmeticType, ExpressionType),
 	avar:Symbol == new()): UnivariatePolynomialRing(R) == SparseUnivariatePolynomial0(R,avar) add {
 

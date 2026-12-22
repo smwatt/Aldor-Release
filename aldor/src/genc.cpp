@@ -20,9 +20,36 @@
 #include "optfoam.h"
 #include "of_killp.h"
 #include "of_rrfmt.h"
+#include "of_schedule.h"
+#include "of_chain.h"
+#include "of_util.h"
+#define FOAM_BOX_NO_LEGACY_TYPE_ALIAS 1
+#include "foam_box.h"
+#undef FOAM_BOX_NO_LEGACY_TYPE_ALIAS
+#include "foam_c0.h"
 
 #include <string>
+#include <vector>
+#include <set>
+#include <map>
+#include "foamop.h"
+#include "foamscalarsem.h"
 
+#if FOAM_BOX_REP == FOAM_BOX_LOBOX
+# define BOX_CFN_BOX(name)   "fiBox" #name "_LoBox"
+# define BOX_CFN_UNBOX(name) "fiUnbox" #name "_LoBox"
+# define BOX_CFN_IS(name)    "fiIsBox" #name "_LoBox"
+# define PAIR_CFN(name)      "fi" #name "_LoBox"
+# define ARRBOX_CFN(name)    "fi" #name "_LoBox"
+# define GARBOX_CFN(name)    "fi" #name "_LoBox"
+#else
+# define BOX_CFN_BOX(name)   "fiBox" #name "_NanBoxU48"
+# define BOX_CFN_UNBOX(name) "fiUnbox" #name "_NanBoxU48"
+# define BOX_CFN_IS(name)    "fiIsBox" #name "_NanBoxU48"
+# define PAIR_CFN(name)      "fi" #name "_NanBoxU48"
+# define ARRBOX_CFN(name)    "fi" #name "_NanBoxU48"
+# define GARBOX_CFN(name)    "fi" #name "_NanBoxU48"
+#endif
 
 /*
  * The following naming conventions are used in this file:
@@ -106,6 +133,20 @@ extern bool ccFortran; /* See ccomp.c */
  ****************************************************************************/
 
 static Foam     gcvProg;                /* Prog being translated */
+static Foam     gcvDataCapture;
+static CCode    gcvDataInput;
+static Foam     gcvDataCall;
+static int
+gc0DataCaptureCount(Foam capture)
+{
+        Foam count = capture->foamBCall.argv[1];
+        if (foamTag(count) != FOAM_SInt || count->foamSInt.SIntData < 0 ||
+            count->foamSInt.SIntData > INT_MAX / 2)
+                comsgFatal(
+                        NULL, ALDOR_E_ExplicitMsg,
+                        "DataType entry capture requires a fixed nonnegative argument count");
+        return count->foamSInt.SIntData;
+}
 static int      gcvLvl;                 /* Unit/Prog depth */
 static Foam     gcvGlo;                 /* Unit globals */
 static Foam     gcvConst;               /* Unit constants */
@@ -116,6 +157,9 @@ static Foam     gcvParams;              /* Unit parameters */
 #endif
 static Foam     gcvPar;                 /* Prog parameters */
 static Foam     gcvLoc;                 /* Prog locals */
+static const std::set<int> *gcvRootLocs = nullptr, *gcvRootPars = nullptr;
+static StoRootVector<CCode> *gcvResultRoots = nullptr;
+static bool     gcvMayCollect = true;
 static Foam     gcvLocFluids;           /* Prog fluids */
 static List<AInt> gcvFluidList;           /* Fluids used */
 static Foam     gcvLFmtStk;             /* Prog lexical format stack */
@@ -128,19 +172,30 @@ static int      gcvNLocs  = 0;          /* Number of locals */
 static int      gcvNStmts = 0;          /* Number of statements */
 static int      gcvNBInts = 0;          /* Counter for global big ints */
 static int      gcvNRRFmt = 0;          /* Counter for global RRFmts */
+static bool     gcvHasInlineBox = false; // Native Box primitives need a module ABI anchor.
+static bool     gcvHasNonAssoc = false; // Association policy for every split C module.
 static int      gcvisInitConst = 0;     /* True if prog is constant 0 */
 static int      gcvisStmtFCall = 0;     /* True if stmt is a function call */
 static GcNesting gcvCallNesting;        /* Depth of nesting of foam-level calls*/
 static List<CCode> gcvNestUsed;           /* Vars used in nesting */
 static List<CCode> gcvNestFree;           /* Vars used in nesting */
 static CCode     gcvSpec;               /* Prog name specifier */
+static NativeSchedules *gcvSchedules = nullptr;
+static NativeChainPlans *gcvNativeStates = nullptr;
+using NativeStateVariables =
+        std::map<unsigned, CCode, std::less<unsigned>,
+                 StoRootAllocator<std::pair<const unsigned, CCode>>>;
+static NativeStateVariables *gcvNativeStateVars = nullptr;
+static Foam                  gcvChainReadScope = nullptr;
 static Cstmts    gcvStmts;              /* List of statements in a C prog */
 static Ldecls    gcvNewLocs;            /* Lists of locals by type */
 struct Clocals  *gcvLocals = 0;         /* List of locals declared in a prog */
 static List<CCode> gcvGloCC;              /* List of global C variables */
 static List<CCode> gcvPreProcCC;          /* List of C preprocessor statements */
 static List<CCode> gcvCallMacroCC;         /* TU-local closure call macros */
-static bool     gcvCallMacroArity[65];      /* Generic arities defined in TU */
+static std::set<int> gcvCallMacroArity;     /* Generic arities defined in TU */
+static std::set<int> gcvUniformMacroArity;  /* Uniform closure dispatch macros */
+static std::set<std::string> gcvUniformResultMacro;
 static int      gcvNSpecialCall;            /* TU-local special call counter */
 
 /* Used in the inizialization */
@@ -198,11 +253,52 @@ local   CCode   gccIRElt        (Foam); /* Element of a trailing array */
 local   CCode   gccTRElt        (Foam); /* Element of a trailing array */
 local   CCode   gccAElt         (Foam); /* Element of an array */
 local   CCode   gccReturn       (Foam); /* Create a function return call */
+local   bool    gccMustTailEligible(Foam);
+local   bool    gc0UniformEligible(Foam);
+local   bool    gc0UniformCarrierType(int);
+local   bool    gc0UniformNeedsDecode(int);
+local   CCode   gc0UniformPack(int,CCode);
+local   CCode   gc0UniformUnpack(int,CCode);
+local   bool    gc0ProgIsPackedMap(Foam);
+local   bool    gc0CallNeedsTypedAbi(Foam);
+local   int     gc0UniformResultCount(Foam);
+local   bool    gc0UniformClosureCall(Foam,bool multi=false,int resultFmt=0);
+local   bool    gc0UniformMultiTailEligible(Foam,int);
+local   int     gc0UniformFormatResultCount(int);
+local   bool    gc0HasUnwindFrame(Foam);
+local   void    gc0RequireUniformCallMacro(int);
+local   std::string gc0UniformTypedCallMacro(int,int,FoamTag *);
+local   void    gc0RequireUniformTypedCallMacro(int,int,FoamTag *);
+local   void    gc0RequireUniformResultMacro(int,int,bool,int);
+local   CCode   gc0UniformResultType(int,int);
+local   void    gc0EnsureExceptionalTransfer(int, bool resultPublication=false);
+local   void    gc0StoreOverflowArg(int, CCode, bool exceptional=false);
+local   CCode   gc0TransferWordAt(int, bool exceptional);
+local   CCode   gccProgIdUniform(Foam);
+local   CCode   gc0UniformParam(Foam, Foam);
+local   CCode   gc0UniformParamDecl(Foam, CCode, CCode);
+local   void    gc0StorageRoots(Foam, std::set<int> &, std::set<int> &);
+local   bool    gc0MayCollect(Foam);
+local   bool    gc0EntryMayCollect(Foam);
+local   bool    gc0StorageRootsCrossCollection(Foam,const std::set<int> &,const std::set<int> &);
+local   CCode   gc0RootId(Foam);
+local   CCode   gc0RootStore(Foam);
+local   CCode   gc0RootsRestore();
+local   CCode   gc0RootedBody(CCode, CCode, bool);
+local   CCode   gc0RetainResult(CCode, Foam, CCode);
+local   CCode   gc0UniformClosureReturn(Foam,int);
+local   CCode   gc0SpecialCall(FoamTag,int,FoamTag *,CCode,int,int);
+local   CCode   gc0ScheduleBlock(const ScheduledRegion &);
 local   CCode   gccSeq          (Foam); /* Return a sequence of statements */
+local   CCode   gccBuiltinOp     (Foam,bool multi=false);
+local   bool    gc0ScalarUnsequenced(Foam);
+local   void    gc0BuiltinResultFormat(Foam,int);
 local   CCode   gccMFmt         (Foam); /* Generate multi-value call */
 local   CCode   gccReturnValues (Foam); /* Return multiple values */
 local   CCode   gccValues       (Foam); /* Generate multiple values */
 local   CCode   gccIf           (Foam); /* Generate an if statement */
+local   CCode   gc0ReductionBranch(Foam,Foam);
+local   CCode   gc0ConditionalCorrection(Foam,int,int &);
 local   CCode   gccSelect       (Foam); /* Generate a switch statement */
 local   CCode   gccBInt         (Foam); /* Generate a big integer */
 local   CCode   gccPushEnv      (Foam); /* Push environment onto the stack */
@@ -229,6 +325,11 @@ local   CCode   gc0FluidDecl    (int);
 local   void    gc0LexDecl      (int);
 local   void    gc0LFmtDecl     (int, Foam);
 local   void    gc0LFmtDef      (int);
+local   bool    gc0EnvFmtWordOnly(int);
+local   bool    gc0UseStackEnv   (int);
+local   void    gc0FindCapturedEnvFormats(void);
+local   void    gc0EnvFmtDecl   (int, Foam);
+local   void    gc0EnvFmtDef    (int);
 
 local   CCode   gc0GetterDecl   (MutString);
 local   CCode   gc0ArgcDecl     (void);
@@ -238,6 +339,7 @@ local   CCode   gc0MainDef      (MutString);
 local   void    gc0AddExtraModules (void);
 local   CCode   gc0ClosInit     (Foam, Foam);
 local   CCode   gc0Set          (Foam, Foam);
+local   CCode   gc0Set0         (Foam, Foam);
 local   CCode   gc0SetValues    (Foam, Foam);
 local   CCode   gc0FortranSet   (Foam, Foam, FoamTag, FoamTag);
 local   CCode   gc0SetCatch     (Foam, Foam);
@@ -254,14 +356,13 @@ local   CCode   gc0ExportFtnString(CCode, bool, List<CCode> *, List<CCode> *,
 local   List<CCode>       gc0ExportInit   (MutString, Foam, int);
 local   CCode   gc0FunFoamCall  (Foam, int, int);
 local   CCode   gc0FunCCall0    (Foam, int, int);
-local   CCode   gc0FunOCall0    (Foam, int, int);
+local   CCode   gc0FunOCall0    (Foam, int, int, bool rawWordResult=false);
 local   CCode   gc0FunPCall0    (Foam, int, int);
 local   CCode   gc0FiCFun       (FoamTag, int, FoamTag *, CCode, int);
 local   std::string gc0CallTypeName          (AInt, AInt);
 local   void    gc0AddCallMacro              (const std::string &);
 local   void    gc0RequireGenericCallMacro   (int);
-local   CCode   gc0SpecialCall               (FoamTag, int, FoamTag *,
-                                               CCode, int, int);
+local CCode         gc0SpecialCall(FoamTag, int, FoamTag *, CCode, int, int);
 local   CCode   gc0UnNestCall   (CCode, CCode);
 local   CCode   gc0GetTmp       (CCode);
 local   CCode   gc0FunBCall     (Foam, int, int);
@@ -280,6 +381,8 @@ local   CCode   gc0TypeId       (AInt, AInt);
 local   CCode   gc0IdDecl       (Foam, FoamTag, Foam, int, int);
 local   CCode   gc0IdCDecl      (Foam, CCode);
 local   void    gc0IdFortranDecl(Foam, CCode *, CCode *);
+local   CCode   gc0FortranResultType(Foam, FoamTag);
+local   CCode   gc0FortranArgs(Foam, bool);
 local   CCode   gc0GloIdDecl    (Foam, int);
 local   CCode   gc0FluidSet     (Foam, Foam);
 local   CCode   gc0FluidRef     (Foam);
@@ -292,15 +395,18 @@ local   CCode   gc0VarId        (String, int);
 
 local   CCode   gc0RRFmt        (CCode, Foam);
 
-local   List<CCode> gc0Levels     (int, int, int, int);
+local   List<CCode> gc0Levels     (int, int, int, int, bool);
 local   CCode   gc0LexRef       (int, int);
 local   CCode   gc0EnvNext      (int, int);
-local   CCode   gc0EnvMake      (int);
-local   CCode   gc0EnvPush      (int);
+local   CCode   gc0EnvMake      (int, bool);
+local   CCode   gc0EnvPush      (int, bool);
 local   CCode   gc0EnvLevel     (int, int);
 local   CCode   gc0EnvRef       (int);
 local   CCode   gc0EEltNext     (Foam, int);
 local   CCode   gc0EEnv         (CCode, int);
+local   CCode   gc0EnvCellAccess(CCode, CCode, int, int);
+local   int     gc0EnvFormatAtLevel(int);
+local   String  gc0EnvCellMember(int);
 
 local   CCode   gc0GenModuleInitFun     (MutString, bool, int);
 local   CCode   gc0DeclModuleInitFun    (MutString, int);
@@ -324,6 +430,7 @@ local   void    gc0InitSpecialChars     (void);
 local   void    gc0AddDecl              (CCode, int);
 local   void    gc0AddLocal             (CCode, int, int);
 local   void    gc0CreateGloList        (MutString);
+local   void    gc0PersistentRoot       (CCode);
 local   void    gc0CreateLocList        (Foam);
 local   void    gc0AddUnSortedLocal     (CCode);
 local   void    gc0NewStmtInit          (void);
@@ -361,7 +468,7 @@ local   void            gc0FtnExFunPar(MutString, Foam, Foam, AInt, AInt);
 local   FtnFunParam     gc0FtnFunParam(MutString, AInt);
 local   CCode           gc0FtnFunClosDeclare(FtnFunParam);
 local   CCode           gc0FtnFunClosDefine(FtnFunParam);
-local   CCode           gc0FtnFunDeclare(FtnFunParam, CCode);
+local   CCode           gc0FtnFunDeclare(FtnFunParam, CCode, Foam);
 local   void            ftnFunParamInit(void);
 local   void            ftnFunParamFinish(void);
 local   Hash            ftnFunParamHash(FtnFunParam);
@@ -408,6 +515,11 @@ local   Foam            gc0AddExplicitReturn(Foam);
 #define gcFmtName "Fmt"
 #define gcTFmtName "TFmt"
 #define gcFmtType "PFmt"
+#define gcEnvFmtName "EnvFmt"
+#define gcEnvFmtType "PEnvFmt"
+#define gcFiEnvCell "FiEnvCell"
+
+static std::vector<bool> gc0CapturedEnvFormats;
 #define gcFiInitModulePrefix    "INIT_"
 #define gcFiTRTail      "tail"
 
@@ -423,7 +535,7 @@ local   Foam            gc0AddExplicitReturn(Foam);
 #define gcFi0RecNew(s,f,t)      ccoFCall(ccoIdOf("fi0RecNew"), \
         ccoMany2(ccoStructRef(gc0VarId(s,f)), ccoIdOf(t)))
 
-#define gcFiNARYNew(s1, s2,f,n)      ccoFCall(ccoIdOf("fiNARYNew"), \
+#define gcFiNARYNew(s1, s2,f,n,scalar) ccoFCall(ccoIdOf((scalar) ? "fiNARYNewScalar" : "fiNARYNew"), \
                                               ccoMany3(ccoStructRef(gc0VarId(s1,f)), \
                                                        ccoStructRef(gc0VarId(s2,f)), \
                                                        n))
@@ -539,10 +651,44 @@ gencTraceFuns(void)
 List<CCode>
 genC(Foam foam, MutString name)
 {
+        foamRejectInternalExecution(foam);
+        foamRejectBuiltinExecution(foam,"C99");
         List<CCode>       ccode;
 
         gc0CheckBVals();
 
+        foam = optimizeFoamForC(foam);
+
+        // Scheduling needs native lvalue addresses and sizeof, which belong to
+        // this backend. Keep its guarded plans and entry resets on a private
+        // copy: AO and hosted output retain the ordinary, unscheduled program.
+        NativeSchedules schedules;
+        Fluid           bindingSchedules(gcvSchedules);
+        gcvSchedules = nullptr;
+        bool scheduling=optIsMemoryScheduleWanted() && !optIsKillPointersWanted();
+        bool nativeStates=optIsNativeChainWanted() && !optIsKillPointersWanted();
+        if (scheduling || nativeStates)
+                foam = foamCopy(foam);
+        if (scheduling) {
+                scheduleNativeUnit(foam, optScalarTarget(),
+                                   optIsArithmeticCoalesceWanted(), schedules,
+                                   optIsNativeChainWanted(),
+                                   optIsNativeLoopChainWanted());
+                gcvSchedules = &schedules;
+        }
+        NativeChainPlans statePlans;
+        Fluid            bindStatePlans(gcvNativeStates);
+        gcvNativeStates = nullptr;
+        if (nativeStates) {
+                unsigned firstId = 1;
+                for (const auto &plan : schedules.regions) {
+                        firstId = std::max(firstId, chainNextId(plan.ordered));
+                        firstId = std::max(firstId, chainNextId(plan.original));
+                }
+                statePlans.build(foam, optScalarTarget(),
+                                 optIsNativeLoopChainWanted(), firstId);
+                gcvNativeStates = &statePlans;
+        }
         ccode = gccUnit(foam, name);
 
         return ccode;
@@ -560,6 +706,13 @@ gccUnit(Foam foam, MutString name)
         List<CCode>       ccode;
 
         assert(foamTag(foam) == FOAM_Unit);
+        gcvHasNonAssoc = foamHasNonAssoc(foam);
+        unsigned profile = foamRequireBoxProfile(foam);
+        if (profile && profile != FOAM_BOX_REP)
+                comsgFatal(
+                        NULL, ALDOR_E_ExplicitMsg,
+                        "FOAM Box representation profile is unsupported by this native C backend");
+        gcvHasInlineBox = profile != 0;
 
         gcvLvl    = 0;
         gcvGlo    = foamUnitGlobals(foam);
@@ -574,10 +727,71 @@ gccUnit(Foam foam, MutString name)
         gc0InitSpecialChars();
         gcvDefs = foam->foamUnit.defs;
         assert(foamTag(gcvDefs) == FOAM_DDef);
+        gc0FindCapturedEnvFormats();
 
         ccode = gc0ExternDecls(name);
 
         return ccode;
+}
+
+// emitTheC prints foam_c.h before ordinary CCode. Emit this conditional
+// policy first so every split module and its inline helpers share the contract.
+void
+genCWriteNonAssocPolicy(FILE *out)
+{
+        if (!gcvHasNonAssoc)
+                return;
+        fputs("#ifdef __FAST_MATH__\n"
+              "#error NonAssoc requires host floating association semantics without fast-math\n"
+              "#endif\n"
+              "#if defined(__clang__)\n"
+              "#pragma clang fp reassociate(off)\n"
+              "#pragma clang fp contract(off)\n"
+              "#elif defined(__GNUC__)\n"
+              "#pragma GCC optimize (\"no-associative-math\", \"fp-contract=off\")\n"
+              "#else\n"
+              "#error NonAssoc association enforcement is not established for this C compiler\n"
+              "#endif\n",
+              out);
+}
+
+// A compiler-selected encoding must govern visible Box helpers even when the
+// downstream compiler is invoked without an explicit representation define.
+void
+genCWriteRuntimeInclude(FILE *out)
+{
+        if (gcvHasInlineBox)
+                fprintf(out,
+                        "#ifndef FOAM_BOX_REP\n#define FOAM_BOX_REP %d\n#endif\n",
+                        FOAM_BOX_REP);
+        fputs("#include \"foam_c.h\"", out);
+        // Check after the header defines the symbolic LoBox/NanBox constants.
+        if (gcvHasInlineBox)
+                fprintf(out,
+                        "\n#if FOAM_BOX_REP != %d\n"
+                        "#error Generated Box encoding does not match FOAM_BOX_REP\n"
+                        "#endif\n",
+                        FOAM_BOX_REP);
+#if FOAM_BOX_REP == FOAM_BOX_NANBOX
+        if (gcvHasInlineBox)
+                fprintf(out,
+                        "#if FOAM_BOX_REP_ID != 0x%08xU\n"
+                        "#error Generated NanBox pointer ABI mismatch\n"
+                        "#endif\n", (unsigned) FOAM_BOX_REP_ID);
+#endif
+}
+
+void
+genCWriteMustTailPolicy(FILE *out)
+{
+        if (!optIsMustTailWanted())
+                return;
+        fputs("#ifndef __has_attribute\n"
+              "#error -Qmusttail requires a compiler with C musttail attribute support\n"
+              "#elif !__has_attribute(musttail)\n"
+              "#error -Qmusttail requires a compiler with C musttail attribute support\n"
+              "#endif\n",
+              out);
 }
 
 /*****************************************************************************
@@ -607,7 +821,9 @@ gc0ExternDecls(MutString name)
         gcvGloCC        = listNil<CCode>;
         gcvPreProcCC    = listNil<CCode>;
         gcvCallMacroCC  = listNil<CCode>;
-        memset(gcvCallMacroArity, 0, sizeof(gcvCallMacroArity));
+        gcvCallMacroArity.clear();
+        gcvUniformMacroArity.clear();
+        gcvUniformResultMacro.clear();
         gcvDefCC        = listNil<CCode>;
         gcvBIntCC       = listNil<CCode>;
         gcvRRFmtCC      = listNil<CCode>;
@@ -678,6 +894,18 @@ gc0ExternDecls(MutString name)
                   default:
                         gc0LFmtDecl(i, foamArgv(gcvFmt)[i].code);
                 }
+        }
+
+        /* Canonical word-sized lexical levels use FiEnvCell slots, whose
+         * stride/alignment match the interpreter's dataObj array. Keep the
+         * ordinary Fmt types intact because FOAM records also use them. */
+        if (optIsMustTailWanted()) {
+                for (i = FOAM_FORMAT_START; i < FOAM_FORMAT_START + nLFmts; i++)
+                        if (gc0EnvFmtWordOnly(i))
+                                gc0EnvFmtDef(i);
+                for (i = FOAM_FORMAT_START; i < FOAM_FORMAT_START + nLFmts; i++)
+                        if (gc0EnvFmtWordOnly(i))
+                                gc0EnvFmtDecl(i, foamArgv(gcvFmt)[i].code);
         }
 
         /* Declare all constants */
@@ -849,6 +1077,8 @@ gc0AddExtraModules()
 CCode
 genAXLmainC(MutString name)
 {
+        gcvHasNonAssoc = false;
+        gcvHasInlineBox = false;
         CCode           ccode;
         List<CCode>       code = listNil<CCode>;
 
@@ -936,13 +1166,27 @@ gc0GenModuleInitFun(MutString name, bool main, int n)
                 code = impGloInitCC;
                 gc0AddLine(gcvInitFunCalls0CC,
                            ccoStat(ccoFCall(ccoIdOf("fiFileInitializer"),
-                                            ccoStringVal(Symbol::intern("<children>")))));
+                                            ccoStringVal(Symbol::intern(
+                                                    "<children>")))));
                 /* Here I need to know the name of the file */
 
                 gc0AddLine(gcvInitFunCalls1CC,
                            ccoStat(ccoFCall(gc0ModuleInitFun(name, modNum),
                            CCode(nullptr))));
         }
+
+        /* This one-time per-module reference prevents -Qmusttail objects from
+         * silently linking against a runtime with a different generic ABI. */
+        if (optIsMustTailWanted())
+                gc0AddLine(code, ccoStat(ccoFCall(
+                                         ccoIdOf(FI_GENERIC_ABI_GUARD_STRING),
+                                         ccoMany0())));
+
+        // Keep the existing LoBox/NanBox link check after exposing Int32 helpers.
+        // Boxing zero has no allocation, lookup, or initialization dependency.
+        if (gcvHasInlineBox)
+                gc0AddLine(code, ccoStat(ccoFCall(ccoIdOf(BOX_CFN_BOX(Int32)),
+                                                          ccoIntOf(0))));
 
         gc0AddLine(code,
                    ccoComment(ccoStringOf("---------------------------")));
@@ -1110,11 +1354,15 @@ gc0CreateGloList(MutString name)
                 if (gc0IsGloExported(i) &&
                     (gdecl->foamGDecl.protocol == FOAM_Proto_C ||
                      gdecl->foamGDecl.protocol == FOAM_Proto_Fortran)) {
-                        gc0AddLine(gcvGloCC,
-                                   ccoDecl(ccoType(ccoExtern(), ccoIdOf("int")),
-                                           ccoFCall(gc0MultVarId(gcFiInitModulePrefix,
-                                                                int0, name),
-                                                    ccoParam(CCode(nullptr), ccoVoid(), CCode(nullptr)))));
+                        gc0AddLine(
+                                gcvGloCC,
+                                ccoDecl(ccoType(ccoExtern(), ccoIdOf("int")),
+                                        ccoFCall(gc0MultVarId(
+                                                         gcFiInitModulePrefix,
+                                                         int0, name),
+                                                 ccoParam(CCode(nullptr),
+                                                          ccoVoid(),
+                                                          CCode(nullptr)))));
                         break;
                 }
         }
@@ -1383,6 +1631,23 @@ gc0ConstDecl(int idx)
         gc0AddLine(gc0DeclStmts, ccoDecl(ccType, ccName));
         gc0AddLine(gc0DeclStmts, ccoDecl(ccoType(ccClass, gc0TypeId(val->foamProg.retType, val->foamProg.format)), ccProto));
 #endif
+        if (optIsMustTailWanted() && gc0UniformEligible(val)) {
+                ccProto = ccoFCall(
+                        gccProgIdUniform(progDef->foamDef.lhs),
+                        gc0UniformParam(val,
+#ifdef NEW_FORMATS
+                                        gcvParams->foamDDecl
+                                                .argv[val->foamProg.params - 1]
+#else
+                                        val->foamProg.params
+#endif
+                                        ));
+                gc0AddLine(
+                        gc0DeclStmts,
+                        ccoDecl(ccoType(ccoCopy(ccClass),
+                                        gc0TypeId(FOAM_Word, emptyFormatSlot)),
+                                ccProto));
+        }
 }
 
 local void
@@ -1469,7 +1734,170 @@ gc0LFmtDef(int idx)
                            ccoPreStar(gc0VarId(gcFmtType, idx))));
 }
 
+local bool
+gc0EnvFmtWordOnly(int idx)
+{
+        /* Invocation transport must never select a different FOAM layout.
+         * Both local and imported levels use the canonical typed Fmt. */
+        (void) idx;
+        return false;
+}
 
+/* A procedure's own lexical level is an activation record.  If no nested
+ * procedure captures it, an experimental uniform generic procedure can keep
+ * it in its C frame instead of allocating it in the FOAM heap. */
+/* Elided DEnv formats do not prove that the chain link cannot escape.
+ * Any explicit use of Env 0 can publish it, even through a callee or a closure
+ * whose own DEnv elides this level. Keep such links in the FOAM heap. */
+local bool
+gc0UsesOwnEnv(Foam foam)
+{
+        if (!foam)
+                return false;
+        if (foamTag(foam) == FOAM_Env && foam->foamEnv.level == 0)
+                return true;
+        bool found = false;
+        foamIter(foam, arg, if (!found) found = gc0UsesOwnEnv(*arg));
+        return found;
+}
+
+local bool
+gc0UseStackEnv(int idx)
+{
+        if (gc0UsesOwnEnv(gcvProg->foamProg.body) || !optIsMustTailWanted() ||
+            !gc0UniformEligible(gcvProg) || idx != foamProgIndex(gcvProg) ||
+            idx < FOAM_FORMAT_START ||
+            idx >= (int) gc0CapturedEnvFormats.size() ||
+            gc0CapturedEnvFormats[(size_t) idx] ||
+            foamArgc(gcvProg->foamProg.fluids) != 0 ||
+            foamProgUsesFluids(gcvProg) || gc0HasUnwindFrame(gcvProg))
+                return false;
+        Foam ddecl = foamArgv(gcvFmt)[idx].code;
+        return ddecl && foamTag(ddecl) == FOAM_DDecl &&
+               foamDDeclArgc(ddecl) != 0 &&
+               ddecl->foamDDecl.usage != FOAM_DDecl_TrailingArray;
+}
+
+/* Only lexical levels actually referenced from an enclosing procedure need
+ * the shared compiled/interpreted slot layout.  Formats used solely for a
+ * procedure's own temporary/local level remain the compact typed Fmt layout;
+ * this avoids doubling heap environment allocations on every tail transfer
+ * in noncapturing functions. */
+local void
+gc0FindCapturedEnvFormats(void)
+{
+        gc0CapturedEnvFormats.assign((size_t) foamArgc(gcvFmt), false);
+        for (int i = 0; i < foamArgc(gcvDefs); ++i) {
+                Foam def = gcvDefs->foamDDef.argv[i];
+                Foam prog = def->foamDef.rhs;
+                if (!prog || foamTag(prog) != FOAM_Prog ||
+                    !prog->foamProg.levels)
+                        continue;
+                Foam levels = prog->foamProg.levels;
+                for (int level = 1; level < foamArgc(levels); ++level) {
+                        int fmt = levels->foamDEnv.argv[level];
+                        if (fmt >= FOAM_FORMAT_START && fmt < foamArgc(gcvFmt))
+                                gc0CapturedEnvFormats[(size_t) fmt] = true;
+                }
+        }
+}
+
+local void
+gc0EnvFmtDef(int idx)
+{
+        gc0AddLine(gc0DeclStmts,
+                   ccoDecl(ccoType(ccoTypedef(),
+                                   ccoStructRef(gc0VarId(gcEnvFmtName, idx))),
+                           ccoPreStar(gc0VarId(gcEnvFmtType, idx))));
+}
+
+local void
+gc0EnvFmtDecl(int idx, Foam ddecl)
+{
+        List<CCode> fields = listNil<CCode>;
+        /* gc0AddLine prepends to the declaration list.  Walk backwards so
+         * physical field order remains FOAM lexical index order, matching
+         * the interpreter's DataObj[i] environment slots. */
+        for (int i = foamDDeclArgc(ddecl) - 1; i >= 0; --i) {
+                Foam  decl = ddecl->foamDDecl.argv[i];
+                CCode name = gc0MultVarId("X", i, decl->foamDecl.id);
+                gc0AddLine(fields, ccoDecl(ccoTypeIdOf(gcFiEnvCell), name));
+        }
+        gc0AddLine(gc0DeclStmts,
+                   ccoStat(ccoStructDef(gc0VarId(gcEnvFmtName, idx),
+                                        gc0ListOf(CCO_Many, fields))));
+        listFree<CCode>(fields);
+}
+
+local String
+gc0EnvCellMember(int type)
+{
+        int width = foamFixedBitWidth(type);
+        switch (width) {
+        case 1:
+                return "fiBits1";
+        case 2:
+                return "fiBits2";
+        case 4:
+                return "fiBits4";
+        case 8:
+                return "fiBits8";
+        case 16:
+                return "fiBits16";
+        case 32:
+                return "fiBits32";
+        case 64:
+                return "fiBits64";
+        case 128:
+                return "fiBits128";
+        }
+        switch (type) {
+        case FOAM_Nil:
+                return "_fiNil";
+        case FOAM_Word:
+                return "fiWord";
+        case FOAM_Box:
+                return "fiBox";
+        case FOAM_Arb:
+                return "fiArb";
+        case FOAM_Bool:
+                return "fiBool";
+        case FOAM_Byte:
+                return "fiByte";
+        case FOAM_Char:
+                return "fiChar";
+        case FOAM_HInt:
+                return "fiHInt";
+        case FOAM_SInt:
+                return "fiSInt";
+        case FOAM_SFlo:
+                return "fiSFlo";
+        case FOAM_DFlo:
+                return "fiDFlo";
+        case FOAM_BInt:
+                return "fiBInt";
+        case FOAM_Clos:
+                return "fiClos";
+        case FOAM_Arr:
+                return "fiArr";
+        case FOAM_TR:
+                return "fiTR";
+        case FOAM_Ptr:
+                return "fiPtr";
+        case FOAM_RRec:
+                return "fiRec";
+        case FOAM_Env:
+                return "fiEnv";
+        case FOAM_CEnv:
+                return "fiEnv";
+        case FOAM_Prog:
+                return "fiProgPos";
+        case FOAM_CProg:
+                return "fiProgPos";
+        default:
+                return NULL;
+        }
+}
 
 local List<CCode>
 gc0DeclList(int n, Foam *argv)
@@ -1729,7 +2157,7 @@ gc0ExportToFortran(MutString name, Foam gdecl, Foam argsformat,
 
 
         /* Temporary for return value */
-        (void)sprintf(num, "%d", ntmps++);
+        (void)snprintf(num, sizeof num, "%d", ntmps++);
         varname  = strConcat("T", num);
         ccResTmp = ccoIdOf(varname);
         strFree(varname);
@@ -1739,7 +2167,7 @@ gc0ExportToFortran(MutString name, Foam gdecl, Foam argsformat,
         if (fnpar)
         {
                 /* Function being passed as parameter to Fortran */
-                ccName = gc0FtnFunDeclare(fnpar, ccType);
+                ccName = gc0FtnFunDeclare(fnpar, ccType, argsformat);
                 ccClos = gc0FtnFunClosure(fnpar);
                 fndefexecs = listNil<CCode>;
         }
@@ -1853,7 +2281,8 @@ gc0ExportToFortran(MutString name, Foam gdecl, Foam argsformat,
         fndefchrlenparams = listNReverse<CCode>(fndefchrlenparams);
         fndefmainparams = listNReverse<CCode>(fndefmainparams);
         fndefparams = listNConcat<CCode>(fndefmainparams, fndefchrlenparams);
-        ccParams = gc0ListOf(CCO_Many, fndefparams);
+        ccParams = fndefparams ? gc0ListOf(CCO_Many, fndefparams) :
+                ccoMany1(ccoParam(CCode(nullptr), ccoVoid(), CCode(nullptr)));
         listFree<CCode>(fndefmainparams);
 
         if (hasReturn)
@@ -2016,7 +2445,7 @@ gc0ExportFtnString(CCode ccArg, bool mod,
 
 
         /* Get the name of the string length argument */
-        (void)sprintf(num, "%d", *nchrargs);
+        (void)snprintf(num, sizeof num, "%d", *nchrargs);
         *nchrargs   = *nchrargs + 1;
         varname     = strConcat("CHRLEN", num);
         ccChrLenArg = ccoIdOf(varname);
@@ -2024,7 +2453,7 @@ gc0ExportFtnString(CCode ccArg, bool mod,
 
 
         /* Declare the the string temporary variable */
-        (void)sprintf(num, "%d", *ntmps);
+        (void)snprintf(num, sizeof num, "%d", *ntmps);
         *ntmps      = *ntmps + 1;
         varname     = strConcat("T", num);
         ccStringTmp = ccoIdOf(varname);
@@ -2205,6 +2634,7 @@ gc0FtnFunClosDeclare(FtnFunParam info)
         CCode           dtype = ccoType(ccoCopy(class_), ccoCopy(ctype));
 
         gc0AddLine(gcvGloCC, ccoDecl(dtype, ccoCopy(name)));
+        gc0PersistentRoot(name);
         return ccoCopy(name);
 }
 
@@ -2227,12 +2657,12 @@ gc0FtnFunClosDefine(FtnFunParam info)
 }
 
 local CCode
-gc0FtnFunDeclare(FtnFunParam info, CCode type)
+gc0FtnFunDeclare(FtnFunParam info, CCode type, Foam signature)
 {
         CCode   class_ = gc0FtnFunClass(info);
         CCode   name  = gc0FtnFunName(info);
         CCode   dtype = ccoType(ccoCopy(class_), ccoCopy(type));
-        CCode   dname = ccoFCall(ccoCopy(name), CCode(nullptr));
+        CCode   dname = ccoFCall(ccoCopy(name), gc0FortranArgs(signature, false));
 
         gc0AddLine(gcvGloCC, ccoDecl(dtype, dname));
         return ccoCopy(name);
@@ -2365,7 +2795,7 @@ gccDef(Foam foam)
 local CCode
 gc0Prog(Foam ref, Foam foam)
 {
-        int             type, progFmt;
+        int             type, progFmt, i;
         Foam            params, locals, lexicals, body;
         Foam            fluids;
         CCode           ccBody, ccParams, ccLeft, ccRight;
@@ -2377,8 +2807,17 @@ gc0Prog(Foam ref, Foam foam)
         Fluid fluidBinding_gcvPar(gcvPar);
         Fluid fluidBinding_gcvLoc(gcvLoc);
         Fluid fluidBinding_gcvLFmtStk(gcvLFmtStk);
+        Fluid fluidBinding_gcvDataCapture(gcvDataCapture);
+        Fluid fluidBinding_gcvDataInput(gcvDataInput);
         Foam            decl = gc0GetDecl(ref);
+        std::set<int>        rootLocs, rootPars;
+        StoRootVector<CCode> resultRoots;
+        Fluid                bindingResultRoots(gcvResultRoots);
+        Fluid                bindingRootLocs(gcvRootLocs);
+        Fluid                bindingRootPars(gcvRootPars);
+        Fluid                bindingMayCollect(gcvMayCollect);
         CCode           retval;
+        bool            uniform;
 
         assert(foamTag(foam) == FOAM_Prog);
 
@@ -2402,6 +2841,7 @@ gc0Prog(Foam ref, Foam foam)
         lexicals = foamArgv(gcvFmt)[progFmt].code;
         fluids   = foam->foamProg.fluids;
         body     = foam->foamProg.body;
+        uniform  = gc0UniformEligible(foam);
 
         gcvProg    = foam;
         gcvLvl     = gcvLvl+1;
@@ -2420,17 +2860,134 @@ gc0Prog(Foam ref, Foam foam)
                 gcvSpec   = ccoType(ccoStatic(), gc0TypeId(type, format));
                 ccSpec    = ccoType(ccoStatic(), ccoTypeIdOf(gcFiProg));
         }
-        ccParams  = gc0Param(foam, params);
+        gcvMayCollect = gc0MayCollect(foam);
+        if (gcvMayCollect) {
+                gc0StorageRoots(body, rootLocs, rootPars);
+                if (!gc0StorageRootsCrossCollection(foam,rootLocs,rootPars)) {
+                        rootLocs.clear();
+                        rootPars.clear();
+                }
+        }
+        gcvResultRoots = &resultRoots;
+        gcvRootLocs = &rootLocs;
+        gcvRootPars = &rootPars;
+        ccParams  = uniform ? gc0UniformParam(foam, params)
+                            : gc0Param(foam, params);
         gcvIsLeaf = foamProgIsLeaf(foam);
+        Foam capture = foamDataEntryCapture(foam);
+        gcvDataCapture = capture ? capture->foamSet.rhs : NULL;
+        gcvDataInput = NULL;
+        CCode inputStorage = NULL, inputCopy = NULL;
+        if (gcvDataCapture) {
+                int count = gc0DataCaptureCount(gcvDataCapture);
+                inputStorage =
+                        ccoDecl(ccoTypeIdOf("FiWord"),
+                                ccoARef(ccoIdOf("dataInputWords"),
+                                        ccoIntOf(std::max(1, count * 2))));
+                inputCopy = ccoStat(ccoFCall(
+                        ccoIdOf("fiDataBufferCapture"),
+                        ccoMany3(ccoIdOf("dataInputWords"),
+                                 gccExpr(gcvDataCapture->foamBCall.argv[0]),
+                                 ccoIntOf(count))));
+                gcvDataInput = ccoIdOf("dataInputWords");
+        }
         ccBody    = ccoCompound(gc0Compound(locals, body, ref, progFmt,
                                             gcvIsLeaf));
+        if (capture)
+                ccBody = ccoCompound(ccoMany3(inputStorage, inputCopy, ccBody));
+        /* Keep stack-backed activation storage in the function's outer C
+         * scope.  Argument-unpack prologues can wrap the FOAM body in another
+         * block; declaring the storage only inside that generated block made
+         * some compound-return lowerings refer to an out-of-scope object. */
+        if (!gcvIsLeaf && gc0UseStackEnv(progFmt)) {
+                CCode wrapped = ccoNewNode(CCO_Many, 3);
+                ccoArgv(wrapped)[0] = ccoStat(
+                        ccoDecl(ccoStructRef(gc0VarId(gcFmtName, progFmt)),
+                                ccoIdOf("localEnvStorage")));
+                ccoArgv(wrapped)[1] =
+                        ccoStat(ccoDecl(ccoStructRef(ccoIdOf("_FiEnv")),
+                                        ccoIdOf("localEnvLink")));
+                ccoArgv(wrapped)[2] = ccBody;
+                ccBody = ccoCompound(wrapped);
+        }
+        if (uniform && foamDDeclArgc(params) > FI_GENERIC_ABI_N) {
+                int n = foamDDeclArgc(params) - FI_GENERIC_ABI_N;
+                int decodedParams = 0;
+                int sequenceIndex = 0;
+                for (i = 0; i < foamDDeclArgc(params) && i < FI_GENERIC_ABI_N;
+                     ++i)
+                        if (gc0UniformNeedsDecode(
+                                    params->foamDDecl.argv[i]->foamDecl.type))
+                                ++decodedParams;
+                CCode sequence = ccoNewNode(CCO_Many, n + decodedParams + 1);
+                for (i = 0; i < foamDDeclArgc(params) && i < FI_GENERIC_ABI_N;
+                     ++i) {
+                        Foam p = params->foamDDecl.argv[i];
+                        if (!gc0UniformNeedsDecode(p->foamDecl.type))
+                                continue;
+                        CCode logical = gc0MultVarId("P", i, p->foamDecl.id);
+                        CCode physical = gc0MultVarId("U", i, "carrier");
+                        ccoArgv(sequence)[sequenceIndex++] =
+                                gc0UniformParamDecl(
+                                        p, logical,
+                                        gc0UniformUnpack(p->foamDecl.type,
+                                                         physical));
+                }
+                for (i = FI_GENERIC_ABI_N; i < foamDDeclArgc(params); ++i) {
+                        Foam  p = params->foamDDecl.argv[i];
+                        CCode name = gc0MultVarId("P", i, p->foamDecl.id);
+                        CCode value = gc0TransferWordAt(
+                                i - 3,
+                                foamDDeclArgc(params) >
+                                        FI_GENERIC_ABI_N +
+                                                FI_GENERIC_TRANSFER_WORDS);
+                        if (gc0UniformNeedsDecode(p->foamDecl.type))
+                                value = gc0UniformUnpack(p->foamDecl.type,
+                                                         value);
+                        ccoArgv(sequence)[sequenceIndex++] =
+                                gc0UniformParamDecl(p, name, value);
+                }
+                ccoArgv(sequence)[sequenceIndex] = ccBody;
+                ccBody = ccoCompound(sequence);
+        }
+        else if (uniform) {
+                int decodedParams = 0;
+                int sequenceIndex = 0;
+                for (i = 0; i < foamDDeclArgc(params); ++i)
+                        if (gc0UniformNeedsDecode(
+                                    params->foamDDecl.argv[i]->foamDecl.type))
+                                ++decodedParams;
+                if (decodedParams) {
+                        CCode sequence =
+                                ccoNewNode(CCO_Many, decodedParams + 1);
+                        for (i = 0; i < foamDDeclArgc(params); ++i) {
+                                Foam p = params->foamDDecl.argv[i];
+                                if (!gc0UniformNeedsDecode(p->foamDecl.type))
+                                        continue;
+                                CCode logical =
+                                        gc0MultVarId("P", i, p->foamDecl.id);
+                                CCode physical =
+                                        gc0MultVarId("U", i, "carrier");
+                                ccoArgv(sequence)[sequenceIndex++] =
+                                        gc0UniformParamDecl(
+                                                p, logical,
+                                                gc0UniformUnpack(
+                                                        p->foamDecl.type,
+                                                        physical));
+                        }
+                        ccoArgv(sequence)[sequenceIndex] = ccBody;
+                        ccBody = ccoCompound(sequence);
+                }
+        }
 
         listFreeCons<Foam>(gcvLexStk);
 
         ccLeft = gc0MultVarId("tmp", ref->foamConst.index, decl->foamDecl.id);
         ccRight = ccoInit(ccoMany4(ccoCast(ccoIdOf("FiFun"),
                                                 gccProgId(ref)),
-                                        ccoIntOf(int0),
+                                        uniform ? ccoCast(ccoIdOf("FiFun"),
+                                                           gccProgIdUniform(ref))
+                                                : ccoIntOf(int0),
                                         ccoIntOf(int0),
                                         ccoIntOf(int0)));
 
@@ -2443,10 +3000,105 @@ gc0Prog(Foam ref, Foam foam)
         gc0AddLine(gcvInitProgCC,  ccoStat(ccoAsst(gccId(ref),
                                                    ccoPreAnd(ccoCopy(ccLeft)))));
 
-
-
-        retval = ccoMany2(ccoFDef(gcvSpec, gccProgId(ref), ccParams, ccBody),
-                        gc0ListOf(CCO_Many, codeProg));
+        if (uniform) {
+                CCode wrapperArgs = ccoNewNode(CCO_Many, FI_GENERIC_ABI_N + 1);
+                CCode wrapperCall, wrapperBody, wrapper;
+                int   nOverflow =
+                        foamDDeclArgc(params) > FI_GENERIC_ABI_N
+                                ? foamDDeclArgc(params) - FI_GENERIC_ABI_N
+                                : 0;
+                int nResults =
+                        type == FOAM_NOp ? gc0UniformResultCount(foam) : 0;
+                int wrapperResults =
+                        type == FOAM_NOp && nResults == 0 ? 1 : nResults;
+                int   wrapperSpill = std::max(nOverflow, nResults - 1);
+                CCode wrapperSeq = ccoNewNode(
+                        CCO_Many,
+                        nOverflow + wrapperResults + 1 +
+                                (wrapperSpill > FI_GENERIC_TRANSFER_WORDS ? 1
+                                                                          : 0));
+                if (wrapperSpill > FI_GENERIC_TRANSFER_WORDS)
+                        ccoArgv(wrapperSeq)[0] = ccoStat(ccoFCall(
+                                ccoIdOf("fiMustTailPrepareExtraBuffer"),
+                                ccoMany1(ccoIntOf((long) wrapperSpill))));
+                int wrapperStart =
+                        wrapperSpill > FI_GENERIC_TRANSFER_WORDS ? 1 : 0;
+                ccoArgv(wrapperArgs)[0] = ccoIdOf("e1");
+                for (i = 0; i < FI_GENERIC_ABI_N; ++i) {
+                        if (i < foamDDeclArgc(params)) {
+                                Foam  p = params->foamDDecl.argv[i];
+                                CCode pName =
+                                        gc0MultVarId("P", i, p->foamDecl.id);
+                                ccoArgv(wrapperArgs)[i + 1] = gc0UniformPack(
+                                        p->foamDecl.type, ccoCopy(pName));
+                        }
+                        else
+                                ccoArgv(wrapperArgs)[i + 1] = ccoIntOf(int0);
+                }
+                wrapperCall = ccoFCall(gccProgIdUniform(ref), wrapperArgs);
+                for (i = FI_GENERIC_ABI_N; i < foamDDeclArgc(params); ++i) {
+                        Foam  p = params->foamDDecl.argv[i];
+                        CCode pName = gc0MultVarId("P", i, p->foamDecl.id);
+                        ccoArgv(wrapperSeq)[wrapperStart + i - 3] = ccoStat(
+                                ccoAsst(gc0TransferWordAt(
+                                                i - FI_GENERIC_ABI_N,
+                                                nOverflow >
+                                                        FI_GENERIC_TRANSFER_WORDS),
+                                        gc0UniformPack(p->foamDecl.type,
+                                                       ccoCopy(pName))));
+                }
+                if (type == FOAM_NOp) {
+                        CCode result0 =
+                                nResults ? ccoStat(ccoAsst(
+                                                   ccoPreStar(gc0MultVarId(
+                                                           "R", 0, "")),
+                                                   gc0UniformUnpack(
+                                                           gcvFmt->foamDFmt
+                                                                   .argv[format]
+                                                                   ->foamDDecl
+                                                                   .argv[0]
+                                                                   ->foamDecl
+                                                                   .type,
+                                                           wrapperCall)))
+                                         : ccoStat(wrapperCall);
+                        ccoArgv(wrapperSeq)[wrapperStart + nOverflow] = result0;
+                        for (i = 1; i < nResults; ++i)
+                                ccoArgv(wrapperSeq)[wrapperStart + nOverflow +
+                                                    i] =
+                                        ccoStat(ccoAsst(
+                                                ccoPreStar(gc0MultVarId("R", i,
+                                                                        "")),
+                                                gc0UniformUnpack(
+                                                        gcvFmt->foamDFmt
+                                                                .argv[format]
+                                                                ->foamDDecl
+                                                                .argv[i]
+                                                                ->foamDecl.type,
+                                                        gc0TransferWordAt(
+                                                                i - 1,
+                                                                nResults >
+                                                                        FI_GENERIC_TRANSFER_WORDS +
+                                                                                1))));
+                        ccoArgv(wrapperSeq)[wrapperStart + nOverflow +
+                                            (nResults ? nResults : 1)] =
+                                ccoNewNode(CCO_Return, int0);
+                }
+                else {
+                        ccoArgv(wrapperSeq)[wrapperStart + nOverflow] =
+                                ccoReturn(gc0UniformUnpack(type, wrapperCall));
+                }
+                wrapperBody = ccoCompound(gc0RootedBody(
+                        wrapperSeq, gc0TypeId(type, format), false));
+                wrapper = ccoFDef(gc0TypeId(type, format), gccProgId(ref),
+                                  gc0Param(foam, params), wrapperBody);
+                retval = ccoMany3(ccoFDef(gc0TypeId(FOAM_Word, emptyFormatSlot),
+                                          gccProgIdUniform(ref), ccParams,
+                                          ccBody),
+                                  wrapper, gc0ListOf(CCO_Many, codeProg));
+        }
+        else
+                retval = ccoMany2(ccoFDef(gcvSpec, gccProgId(ref), ccParams, ccBody),
+                                  gc0ListOf(CCO_Many, codeProg));
 
         return retval;
 }
@@ -2457,6 +3109,528 @@ gc0Prog(Foam ref, Foam foam)
  *    using the Foam parameters list 'params'.
  *
  ****************************************************************************/
+
+/* Entry work is shared by collection classification and the owner-lifetime
+ * proof below. Unknown environment/trace/fluid/exceptional transport work keeps
+ * the existing mirrors even when the visible FOAM body is call-free. */
+local bool
+gc0EntryMayCollect(Foam foam)
+{
+        if (foam != gcvProg || gcvisInitConst || gencTraceFuns() ||
+            !foamProgIsLeaf(foam) || foamArgc(foam->foamProg.fluids))
+                return true;
+        return gc0UniformEligible(foam) &&
+               (foamDDeclArgc(gcvPar) >
+                        FI_GENERIC_ABI_N + FI_GENERIC_TRANSFER_WORDS ||
+                (foam->foamProg.retType == FOAM_NOp &&
+                 gc0UniformResultCount(foam) > FI_GENERIC_TRANSFER_WORDS + 1));
+}
+
+/* This is a native collection test, not a purity or call-graph inference.
+ * Unknown operations retain roots. Inspect every branch, and include entry
+ * work introduced by C generation: environments, fluids and exceptional TLS
+ * transport. IB_LEAF describes environment use; it alone says nothing about GC.
+ * The existing Store contract is synchronous, non-concurrent native execution. */
+local bool
+gc0MayCollect(Foam foam)
+{
+        int tag = foamTag(foam);
+        if (foamIsScalarLiteralTag(tag))
+                return false;
+        switch (tag) {
+        case FOAM_Prog:
+                return gc0EntryMayCollect(foam) ||
+                       gc0MayCollect(foam->foamProg.body);
+        case FOAM_Cast:
+                /* gc0Cast boxes DFlo through FI_ALLOC, except for the explicit
+                 * Bits/RepCell bit transports. SFlo and uniform packing do not. */
+                if (gc0ExprType(foam->foamCast.expr) == FOAM_DFlo &&
+                    foam->foamCast.type != FOAM_DFlo &&
+                    foam->foamCast.type != FOAM_RepCell &&
+                    foam->foamCast.type != FOAM_Box &&
+                    !foamIsFixedBitType(foam->foamCast.type))
+                        return true;
+                break;
+        case FOAM_BCall:
+        case FOAM_BVal: {
+                unsigned op = tag == FOAM_BCall ? foam->foamBCall.op
+                                                : foam->foamBVal.builtinTag;
+                if (foamOpLegacy(op)) {
+                        if (op < FOAM_BVAL_START || op >= FOAM_BVAL_LIMIT ||
+                            ccBValCFun(op) == CCO_FCall || ccBValMacro(op))
+                                return true;
+                }
+                else {
+                        FoamOpInfo info{};
+                        if (foamOpFamily(FoamOp(op)) > FOAM_OP_SCALAR_LAST ||
+                            !foamOpInfo(op, info) || info.hasSideEffects() ||
+                            info.exceptions() != FoamOpException::CannotRaise ||
+                            info.support(FoamOpBackend::C99) !=
+                                    FoamOpSupport::Implemented)
+                                return true;
+                }
+                break;
+        }
+        case FOAM_Env:
+                /* gccId can push a heap environment even with lost usage info. */
+                if (foam->foamEnv.level == 0)
+                        return true;
+                break;
+        case FOAM_Arr:
+        case FOAM_NOp:
+        case FOAM_Loc:
+        case FOAM_Par:
+        case FOAM_Glo:
+        case FOAM_Const:
+        case FOAM_Lex:
+        case FOAM_EElt:
+        case FOAM_EEnv:
+        case FOAM_EInfo:
+        case FOAM_CEnv:
+        case FOAM_CProg:
+        case FOAM_PRef:
+        case FOAM_Ptr:
+        case FOAM_AElt:
+        case FOAM_RElt:
+        case FOAM_RRElt:
+        case FOAM_IRElt:
+        case FOAM_TRElt:
+        case FOAM_Seq:
+        case FOAM_Set:
+        case FOAM_Def:
+        case FOAM_Return:
+        case FOAM_Values:
+        case FOAM_MFmt:
+        case FOAM_NonAssoc:
+        case FOAM_If:
+        case FOAM_Select:
+        case FOAM_Goto:
+        case FOAM_Label:
+        case FOAM_Loose:
+        case FOAM_PopEnv:
+                break;
+        default:
+                return true;
+        }
+        foamIter(foam, arg, {
+                if (gc0MayCollect(*arg))
+                        return true;
+        });
+        return false;
+}
+
+// The existing collection classifier remains authoritative. This procedure
+// proves dead-owner paths; it does not assert a new noncollecting builtin.
+local bool
+gc0StorageRootsCrossCollection(Foam program, const std::set<int> &rootLocals,
+                               const std::set<int> &rootParams)
+{
+        if (rootLocals.empty() && rootParams.empty())
+                return false;
+        if (gc0EntryMayCollect(program))
+                return true;
+        Foam body = program->foamProg.body;
+        if (foamTag(body) != FOAM_Seq)
+                return true;
+        int                           count = foamArgc(body);
+        std::map<int, int>            labels;
+        std::vector<std::vector<int>> successors(count);
+        std::vector<bool>             collecting(count, false);
+        std::set<int>                 locals = rootLocals, params = rootParams;
+        auto mentions = [&](Foam value, auto &&self) -> bool {
+                if (foamTag(value) == FOAM_Loc &&
+                    locals.count(value->foamLoc.index))
+                        return true;
+                if (foamTag(value) == FOAM_Par &&
+                    params.count(value->foamPar.index))
+                        return true;
+                foamIter(value, arg, {
+                        if (self(*arg, self))
+                                return true;
+                });
+                return false;
+        };
+        // Unsupported nested control retains the old root policy. The whitelist
+        // describes syntax, not allocation/representation/boxing effects.
+        auto expression = [&](Foam value, auto &&self) -> bool {
+                if (foamIsScalarLiteralTag(foamTag(value)))
+                        return true;
+                switch (foamTag(value)) {
+                case FOAM_Loc:
+                case FOAM_Par:
+                case FOAM_Lex:
+                case FOAM_Glo:
+                case FOAM_Const:
+                case FOAM_Nil:
+                case FOAM_NOp:
+                case FOAM_Arr:
+                case FOAM_Env:
+                case FOAM_Cast:
+                case FOAM_NonAssoc:
+                case FOAM_Values:
+                case FOAM_MFmt:
+                case FOAM_AElt:
+                case FOAM_RElt:
+                case FOAM_IRElt:
+                case FOAM_RRElt:
+                case FOAM_TRElt:
+                case FOAM_EElt:
+                case FOAM_EEnv:
+                case FOAM_EInfo:
+                case FOAM_CEnv:
+                case FOAM_CProg:
+                case FOAM_PRef:
+                case FOAM_Ptr:
+                case FOAM_BCall:
+                case FOAM_BVal:
+                case FOAM_CCall:
+                case FOAM_OCall:
+                case FOAM_PCall:
+                        break;
+                default:
+                        return false;
+                }
+                foamIter(value, arg, {
+                        if (!self(*arg, self))
+                                return false;
+                });
+                return true;
+        };
+        for (int i = 0; i < count; ++i) {
+                Foam statement = body->foamSeq.argv[i];
+                if (foamTag(statement) == FOAM_Label &&
+                    !labels.emplace(statement->foamLabel.label, i).second)
+                        return true;
+        }
+        for (int i = 0; i < count; ++i) {
+                Foam statement = body->foamSeq.argv[i];
+                auto edge = [&](int label) -> bool {
+                        auto found = labels.find(label);
+                        if (found == labels.end())
+                                return false;
+                        successors[i].push_back(found->second);
+                        return true;
+                };
+                switch (foamTag(statement)) {
+                case FOAM_If:
+                        if (!expression(statement->foamIf.test, expression) ||
+                            !edge(statement->foamIf.label))
+                                return true;
+                        break;
+                case FOAM_Goto:
+                        if (!edge(statement->foamGoto.label))
+                                return true;
+                        continue;
+                case FOAM_Label:
+                        break;
+                case FOAM_Return:
+                        if (!expression(statement->foamReturn.value,
+                                        expression))
+                                return true;
+                        collecting[i] = gc0MayCollect(statement);
+                        continue;
+                case FOAM_Set:
+                case FOAM_Def:
+                        foamIter(statement, arg, {
+                                if (!expression(*arg, expression))
+                                        return true;
+                        });
+                        break;
+                default:
+                        if (!expression(statement, expression))
+                                return true;
+                        break;
+                }
+                collecting[i] = gc0MayCollect(statement);
+                if (i + 1 < count)
+                        successors[i].push_back(i + 1);
+        }
+        auto define = [&](Foam lhs, auto &&self) -> bool {
+                if (foamTag(lhs) == FOAM_Loc)
+                        return locals.insert(lhs->foamLoc.index).second;
+                if (foamTag(lhs) == FOAM_Par)
+                        return params.insert(lhs->foamPar.index).second;
+                bool changed=false;
+                if (foamTag(lhs) == FOAM_Values)
+                        foamIter(lhs, arg,
+                                 { changed = self(*arg, self) || changed; });
+                return changed;
+        };
+        // Include transitive local aliases and derived values of every carrier.
+        // This deliberately overapproximates liveness, including scalar results;
+        // returning/passing/capturing an alias is never mistaken for dead storage.
+        bool changed;
+        do {
+                changed = false;
+                for (int i = 0; i < count; ++i) {
+                        Foam statement = body->foamSeq.argv[i];
+                        if (foamTag(statement) == FOAM_Set ||
+                            foamTag(statement) == FOAM_Def) {
+                                Foam lhs = foamTag(statement) == FOAM_Set
+                                                   ? statement->foamSet.lhs
+                                                   : statement->foamDef.lhs;
+                                Foam rhs = foamTag(statement) == FOAM_Set
+                                                   ? statement->foamSet.rhs
+                                                   : statement->foamDef.rhs;
+                                if (mentions(rhs, mentions))
+                                        changed =
+                                                define(lhs, define) || changed;
+                        }
+                }
+        } while (changed);
+        // Local taint cannot prove an escaped owner/derivative dead. Stores to
+        // globals, fields, arrays or other nonlocal destinations retain the old
+        // policy, even before the first collecting statement. All carriers are
+        // conservative here; numeric-looking Word values are not pointer proofs.
+        auto localTargets = [&](Foam value, auto &&self) -> bool {
+                if (foamTag(value) == FOAM_Loc || foamTag(value) == FOAM_Par)
+                        return true;
+                if (foamTag(value) != FOAM_Values)
+                        return false;
+                foamIter(value, arg, {
+                        if (!self(*arg, self))
+                                return false;
+                });
+                return true;
+        };
+        for (int i = 0; i < count; ++i) {
+                Foam statement = body->foamSeq.argv[i];
+                if (foamTag(statement) == FOAM_Set ||
+                    foamTag(statement) == FOAM_Def) {
+                        Foam lhs = foamTag(statement) == FOAM_Set
+                                           ? statement->foamSet.lhs
+                                           : statement->foamDef.lhs;
+                        Foam rhs = foamTag(statement) == FOAM_Set
+                                           ? statement->foamSet.rhs
+                                           : statement->foamDef.rhs;
+                        if (mentions(rhs, mentions) &&
+                            !localTargets(lhs, localTargets))
+                                return true;
+                }
+        }
+        std::vector<bool> reached(count, false);
+        std::vector<int>  work;
+        for (int i = 0; i < count; ++i)
+                if (collecting[i]) {
+                        // Operands can allocate before other operands are consumed.
+                        // Keep mirrors for any owner-derived use in the same statement.
+                        if (mentions(body->foamSeq.argv[i], mentions))
+                                return true;
+                        for (int next : successors[i])
+                                work.push_back(next);
+                }
+        while (!work.empty()) {
+                int at = work.back();
+                work.pop_back();
+                if (reached[at])
+                        continue;
+                reached[at] = true;
+                if (mentions(body->foamSeq.argv[at], mentions))
+                        return true;
+                for (int next : successors[at])
+                        work.push_back(next);
+        }
+        return false;
+}
+
+/* Preserve storage owners separately from optimizable access values. A root
+ * slot is initialized before any allocation, updated at reference assignment,
+ * and consumed after ordinary return evaluation (before mandatory transfer).
+ * Projection chains identify owners, not arbitrary Word/Ptr/Type values. */
+local Foam
+gc0StorageBase(Foam foam)
+{
+        switch (foamTag(foam)) {
+        case FOAM_Cast:
+                return foam->foamCast.expr;
+        case FOAM_NonAssoc:
+                return foam->foamNonAssoc.expr;
+        case FOAM_AElt:
+                return foam->foamAElt.expr;
+        case FOAM_RElt:
+                return foam->foamRElt.expr;
+        case FOAM_IRElt:
+                return foam->foamIRElt.expr;
+        case FOAM_TRElt:
+                return foam->foamTRElt.expr;
+        case FOAM_RRElt:
+                return foam->foamRRElt.data;
+        default:
+                return nullptr;
+        }
+}
+
+local void
+gc0StorageRoots(Foam foam, std::set<int> &locals, std::set<int> &params)
+{
+        if (foamTag(foam) == FOAM_Prog)
+                return;
+        int tag = foamTag(foam);
+        if (tag == FOAM_AElt || tag == FOAM_RElt || tag == FOAM_IRElt ||
+            tag == FOAM_TRElt || tag == FOAM_RRElt) {
+                Foam base = foam, next;
+                while ((next = gc0StorageBase(base)))
+                        base = next;
+                if (foamTag(base) == FOAM_Loc || foamTag(base) == FOAM_Par) {
+                        int type = gc0GetDecl(base)->foamDecl.type;
+                        if (type == FOAM_Word || foamIsReferenceCarrier(type)) {
+                                if (foamTag(base) == FOAM_Loc)
+                                        locals.insert(base->foamLoc.index);
+                                else
+                                        params.insert(base->foamPar.index);
+                        }
+                }
+        }
+        foamIter(foam, arg, gc0StorageRoots(*arg, locals, params));
+}
+
+local CCode
+gc0RootId(Foam ref)
+{
+        while (foamTag(ref) == FOAM_Cast || foamTag(ref) == FOAM_NonAssoc)
+                ref = gc0StorageBase(ref);
+        if (foamTag(ref) == FOAM_Loc && gcvRootLocs &&
+            gcvRootLocs->count(ref->foamLoc.index))
+                return gc0VarId("gcRootL", ref->foamLoc.index);
+        if (foamTag(ref) == FOAM_Par && gcvRootPars &&
+            gcvRootPars->count(ref->foamPar.index))
+                return gc0VarId("gcRootP", ref->foamPar.index);
+        return nullptr;
+}
+
+local CCode
+gc0RootStore(Foam ref)
+{
+        while (foamTag(ref) == FOAM_Cast || foamTag(ref) == FOAM_NonAssoc)
+                ref = gc0StorageBase(ref);
+        CCode root = gc0RootId(ref);
+        return root ? ccoAsst(root, gccRef(ref)) : nullptr;
+}
+
+/* longjmp can invalidate modified ordinary locals. The volatile slot retains
+ * the current reference; restore access values before cleanup or catch use. */
+local CCode
+gc0RootsRestore()
+{
+        List<CCode> code = listNil<CCode>;
+        if (gcvRootLocs)
+                for (int i : *gcvRootLocs) {
+                        Foam ref = foamNewLoc(i);
+                        gc0AddLine(code, ccoStat(ccoAsst(gccRef(ref),
+                                                         gc0RootId(ref))));
+                        foamFree(ref);
+                }
+        if (gcvRootPars)
+                for (int i : *gcvRootPars) {
+                        Foam ref = foamNewPar(i);
+                        gc0AddLine(code, ccoStat(ccoAsst(gccRef(ref),
+                                                         gc0RootId(ref))));
+                        foamFree(ref);
+                }
+        code = listNReverse<CCode>(code);
+        CCode result = gc0ListOf(CCO_Many, code);
+        listFree<CCode>(code);
+        return result;
+}
+
+local CCode
+gc0RootReturns(CCode code, CCode type, const StoRootVector<CCode> &roots)
+{
+        if (!code || ccoIsToken(code))
+                return code;
+        if (ccoTag(code) == CCO_Return || ccoTag(code) == CCO_MustTailReturn) {
+                bool tail = ccoTag(code) == CCO_MustTailReturn;
+                bool value = !tail && ccoArgc(code) && ccoArgv(code)[0];
+                CCode sequence = ccoNewNode(CCO_Many, roots.size() + 1 + value);
+                if (value) {
+                        CCode name = ccoIdOf("gcRootResult");
+                        ccoArgv(sequence)[0] = ccoDecl(
+                                ccoCopy(type),
+                                ccoAsst(ccoCopy(name), ccoArgv(code)[0]));
+                        ccoArgv(code)[0] = name;
+                }
+                for (unsigned i = 0; i < roots.size(); ++i)
+                        ccoArgv(sequence)[i + value] =
+                                ccoStat(ccoCast(ccoVoid(), ccoCopy(roots[i])));
+                ccoArgv(sequence)[ccoArgc(sequence) - 1] = code;
+                return ccoCompound(sequence);
+        }
+        for (int i = 0; i < ccoArgc(code); ++i)
+                ccoArgv(code)[i] =
+                        gc0RootReturns(ccoArgv(code)[i], type, roots);
+        return code;
+}
+
+/* Multiple results can allocate while later values are evaluated. Keep
+ * opaque Word/Box and reference transport bits until the whole tuple is out,
+ * even when native inlining removes a producer's ordinary activation. This is
+ * transport lifetime, not a classification of arbitrary Word locals as owners. */
+local CCode
+gc0RetainResult(CCode value, Foam expression, CCode physicalType)
+{
+        if (!gcvMayCollect)
+                return value;
+        Foam shape = foamSkipNonAssoc(expression);
+        if (foamIsScalarLiteralTag(foamTag(shape)) ||
+            foamTag(shape) == FOAM_Nil)
+                return value;
+        int type = gc0ExprType(expression);
+        if (type != FOAM_Word && type != FOAM_Arb && type != FOAM_Box &&
+            !foamIsReferenceCarrier(type))
+                return value;
+        CCode root = gc0VarId("gcRootV", gcvResultRoots->size());
+        gcvResultRoots->push_back(
+                ccoDecl(ccoQual(ccoVolatile(), ccoTypeIdOf(gcFiWord)),
+                        ccoAsst(ccoCopy(root), ccoIntOf(0))));
+        return ccoCast(physicalType,
+                       ccoAsst(root, ccoCast(ccoTypeIdOf(gcFiWord), value)));
+}
+
+local CCode
+gc0RootedBody(CCode body, CCode resultType, bool locals)
+{
+        List<CCode>          code = listNil<CCode>;
+        StoRootVector<CCode> roots;
+        auto                 declare = [&](FoamTag tag, int i) {
+                Foam  ref = tag == FOAM_Loc ? foamNewLoc(i) : foamNewPar(i);
+                Foam  decl = gc0GetDecl(ref);
+                CCode root = gc0RootId(ref), cc = gc0Decl(decl, ccoCopy(root));
+                roots.push_back(root);
+                if (decl->foamDecl.type == FOAM_Arr) {
+                        CCode pointer = ccoArgv(cc)[1];
+                        assert(ccoTag(pointer) == CCO_PreStar);
+                        ccoArgv(pointer)[0] =
+                                ccoQual(ccoVolatile(), ccoArgv(pointer)[0]);
+                }
+                else
+                        ccoArgv(cc)[0] = ccoQual(ccoVolatile(), ccoArgv(cc)[0]);
+                ccoArgv(cc)[1] =
+                        ccoAsst(ccoArgv(cc)[1],
+                                tag == FOAM_Par ? gccRef(ref) : ccoIntOf(0));
+                gc0AddLine(code, cc);
+                foamFree(ref);
+        };
+        if (locals && gcvRootLocs)
+                for (int i : *gcvRootLocs)
+                        declare(FOAM_Loc, i);
+        if (gcvRootPars)
+                for (int i : *gcvRootPars)
+                        declare(FOAM_Par, i);
+        if (locals && gcvResultRoots)
+                for (CCode decl : *gcvResultRoots) {
+                        roots.push_back(ccoArgv(ccoArgv(decl)[1])[0]);
+                        gc0AddLine(code, decl);
+                }
+        if (roots.empty())
+                return body;
+        /* Uniform tail arguments are already staged by existing call lowering;
+         * their root reads precede the terminal node, never follow it. */
+        gc0AddLine(code, gc0RootReturns(body, resultType, roots));
+        code = listNReverse<CCode>(code);
+        CCode result = gc0ListOf(CCO_Many, code);
+        listFree<CCode>(code);
+        return result;
+}
 
 local CCode
 gc0Param(Foam foam, Foam params)
@@ -2511,6 +3685,834 @@ gc0Param(Foam foam, Foam params)
         return ccParams;
 }
 
+local CCode
+gc0UniformParamDecl(Foam param, CCode name, CCode value)
+{
+        /* Match the logical declaration used by the typed entry and gccAElt.
+         * In particular Arr's element pointer is part of its declarator;
+         * gc0TypeId alone treats format 4 as an unformatted void pointer. */
+        CCode decl = gc0Decl(param, name);
+        ccoArgv(decl)[1] = ccoAsst(ccoArgv(decl)[1], value);
+        return decl;
+}
+
+local CCode
+gc0UniformParam(Foam foam, Foam params)
+{
+        CCode list = ccoNewNode(CCO_Many, FI_GENERIC_ABI_N + 1);
+        ccoArgv(list)[0] = gccEnvParam();
+        for (int i = 0; i < FI_GENERIC_ABI_N; ++i) {
+                CCode name;
+                if (i < foamDDeclArgc(params)) {
+                        Foam decl = params->foamDDecl.argv[i];
+                        name = gc0UniformNeedsDecode(decl->foamDecl.type)
+                                       ? gc0MultVarId("U", i, "carrier")
+                                       : gc0MultVarId("P", i,
+                                                      decl->foamDecl.id);
+                }
+                else
+                        name = gc0MultVarId("U", i, "tail");
+                CCode type = ccoTypeIdOf(gcFiWord);
+                ccoArgv(list)[i + 1] = ccoParam(name, type, ccoCopy(name));
+        }
+        return list;
+}
+
+local bool
+gc0ProgIsPackedMap(Foam prog)
+{
+        Syme progSyme = foamSyme(prog);
+        if (progSyme && tfIsPackedMap(symeType(progSyme)))
+                return true;
+        if (!gcvDefs)
+                return false;
+        for (int i = 0; i < foamArgc(gcvDefs); ++i) {
+                Foam def = foamArgv(gcvDefs)[i].code;
+                if (foamTag(def) == FOAM_Def && def->foamDef.rhs == prog) {
+                        Syme syme = foamSyme(def->foamDef.lhs);
+                        return syme && tfIsPackedMap(symeType(syme));
+                }
+        }
+        return false;
+}
+
+local bool
+gc0CallNeedsTypedAbi(Foam call)
+{
+        Foam op;
+        Syme syme;
+        if (foamTag(call) == FOAM_CCall)
+                op = call->foamCCall.op;
+        else if (foamTag(call) == FOAM_OCall)
+                op = call->foamOCall.op;
+        else
+                return false;
+
+        syme = foamSyme(op);
+        if (!syme && foamTag(op) == FOAM_Par && gcvPar &&
+            op->foamPar.index < foamDDeclArgc(gcvPar))
+                syme = foamSyme(gcvPar->foamDDecl.argv[op->foamPar.index]);
+        if (!syme && foamTag(op) == FOAM_Loc && gcvLoc &&
+            op->foamLoc.index < foamDDeclArgc(gcvLoc))
+                syme = foamSyme(gcvLoc->foamDDecl.argv[op->foamLoc.index]);
+        if (!syme && foamTag(op) == FOAM_Lex && gcvLFmtStk && gcvFmt &&
+            op->foamLex.level < foamArgc(gcvLFmtStk)) {
+                int format = gcvLFmtStk->foamDEnv.argv[op->foamLex.level];
+                if (format >= 0 && format < foamArgc(gcvFmt)) {
+                        Foam decls = gcvFmt->foamDFmt.argv[format];
+                        if (op->foamLex.index < foamDDeclArgc(decls))
+                                syme = foamSyme(
+                                        decls->foamDDecl
+                                                .argv[op->foamLex.index]);
+                }
+        }
+        /* Inlined library FOAM can retain a lazy import after its exporter's
+         * type-checking context has gone away.  Do not reconstruct that type
+         * merely to select a C entry.  Its existing typed entry is valid for
+         * both ordinary and packed maps; use it conservatively when the map
+         * kind is unavailable.  Resolved ordinary calls keep uniform dispatch.
+         */
+        return syme && (symeIsLazy(syme) || tfIsPackedMap(symeType(syme)));
+}
+
+local bool
+gc0UniformCarrierType(int type)
+{
+        int width = foamFixedBitWidth(type);
+        if (width >= 1 && width <= FI_GENERIC_ABI_WORD_BITS)
+                return true;
+        switch (type) {
+        case FOAM_Nil:
+        case FOAM_Char:
+        case FOAM_Bool:
+        case FOAM_Byte:
+        case FOAM_HInt:
+        case FOAM_SInt:
+        case FOAM_SFlo:
+        case FOAM_DFlo:
+        case FOAM_Word:
+        case FOAM_Box:
+        case FOAM_Arb:
+        case FOAM_BInt:
+        case FOAM_Clos:
+        case FOAM_Arr:
+        case FOAM_TR:
+        case FOAM_Ptr:
+        case FOAM_RRec:
+        case FOAM_Env:
+        case FOAM_CEnv:
+        case FOAM_Prog:
+        case FOAM_CProg:
+                return true;
+        default:
+                return false;
+        }
+}
+
+local bool
+gc0UniformNeedsDecode(int type)
+{
+        return type != FOAM_Word && gc0UniformCarrierType(type);
+}
+
+/* Uniform transfer words carry the representation bits, not a numeric
+ * conversion. Float helpers are byte-copy bitcasts; signed values use the
+ * runtime's defined two's-complement adapter on supported LP64 targets. */
+local CCode
+gc0UniformPack(int type, CCode value)
+{
+        int width = foamFixedBitWidth(type);
+        if (width == 1 || width == 2 || width == 4)
+                return ccoCast(ccoTypeIdOf(gcFiWord),
+                               ccoFCall(ccoIdOf(width == 1   ? "fiBits1Value"
+                                                : width == 2 ? "fiBits2Value"
+                                                             : "fiBits4Value"),
+                                        ccoMany1(value)));
+        if (type == FOAM_SFlo)
+                value = ccoFCall(ccoIdOf("fiBits32FromSFlo"), ccoMany1(value));
+        else if (type == FOAM_DFlo)
+                value = ccoFCall(ccoIdOf("fiBits64FromDFlo"), ccoMany1(value));
+        return ccoCast(ccoTypeIdOf(gcFiWord), value);
+}
+
+local CCode
+gc0UniformUnpack(int type, CCode value)
+{
+        int   width = foamFixedBitWidth(type);
+        CCode word = ccoCast(ccoTypeIdOf(gcFiWord), value);
+        if (type == FOAM_SFlo)
+                return ccoFCall(
+                        ccoIdOf("fiSFloFromBits32"),
+                        ccoMany1(ccoCast(ccoTypeIdOf("FiBits32"), word)));
+        if (type == FOAM_DFlo)
+                return ccoFCall(
+                        ccoIdOf("fiDFloFromBits64"),
+                        ccoMany1(ccoCast(ccoTypeIdOf("FiBits64"), word)));
+        if (type == FOAM_SInt || type == FOAM_Arb || type == FOAM_Bool)
+                return ccoCast(
+                        gc0TypeId(type, emptyFormatSlot),
+                        ccoFCall(ccoIdOf("fiBitsToSInt"),
+                                 ccoMany1(ccoCast(ccoTypeIdOf("uint64_t"),
+                                                  word))));
+        if (type == FOAM_HInt)
+                return ccoFCall(
+                        ccoIdOf("fiBitsToHInt"),
+                        ccoMany1(ccoCast(ccoTypeIdOf("uint64_t"), word)));
+        if (width == 1 || width == 2 || width == 4)
+                return ccoCast(
+                        gc0TypeId(type, emptyFormatSlot),
+                        ccoFCall(ccoIdOf(width == 1   ? "fiBits1Value"
+                                         : width == 2 ? "fiBits2Value"
+                                                      : "fiBits4Value"),
+                                 ccoMany1(ccoCast(ccoTypeIdOf("uint64_t"),
+                                                  word))));
+        return ccoCast(gc0TypeId(type, emptyFormatSlot), word);
+}
+
+local bool
+gc0UniformEligible(Foam foam)
+{
+        Foam params;
+        if (!optIsMustTailWanted() || foamTag(foam) != FOAM_Prog ||
+            gc0ProgIsPackedMap(foam) ||
+            (!gc0UniformCarrierType(foam->foamProg.retType) &&
+             foam->foamProg.retType != FOAM_NOp))
+                return false;
+#ifdef NEW_FORMATS
+        params = gcvParams->foamDDecl.argv[foam->foamProg.params - 1];
+#else
+        params = foam->foamProg.params;
+#endif
+        for (int i = 0; i < foamDDeclArgc(params); ++i) {
+                Foam param = params->foamDDecl.argv[i];
+                Syme paramSyme = foamSyme(param);
+                if (!gc0UniformCarrierType(
+                            params->foamDDecl.argv[i]->foamDecl.type) ||
+                    params->foamDDecl.argv[i]->foamDecl.format !=
+                            emptyFormatSlot ||
+                    (paramSyme && tfIsPackedMap(symeType(paramSyme))))
+                        return false;
+        }
+        if (foam->foamProg.retType == FOAM_NOp) {
+                int  n = gc0UniformResultCount(foam);
+                Foam results = gcvFmt->foamDFmt.argv[foam->foamProg.format];
+                for (int i = 0; i < n; ++i) {
+                        Foam result = results->foamDDecl.argv[i];
+                        if (!gc0UniformCarrierType(result->foamDecl.type) ||
+                            result->foamDecl.format != emptyFormatSlot)
+                                return false;
+                }
+        }
+        return true;
+}
+
+local int
+gc0UniformResultCount(Foam foam)
+{
+        if (foam->foamProg.format == emptyFormatSlot ||
+            foam->foamProg.format == 0)
+                return 0;
+        return foamDDeclArgc(gcvFmt->foamDFmt.argv[foam->foamProg.format]);
+}
+
+local int
+gc0UniformFormatResultCount(int format)
+{
+        if (format == emptyFormatSlot || format == 0)
+                return -1;
+        Foam results = gcvFmt->foamDFmt.argv[format];
+        int  n = foamDDeclArgc(results);
+        /* An explicit empty MFmt is a complete zero-result contract, too. */
+        for (int i = 0; i < n; ++i) {
+                Foam result = results->foamDDecl.argv[i];
+                if (!gc0UniformCarrierType(result->foamDecl.type) ||
+                    result->foamDecl.format != emptyFormatSlot)
+                        return -1;
+        }
+        return n;
+}
+
+local bool
+gc0UniformMultiTailEligible(Foam call, int resultFmt)
+{
+        Foam callee = NULL;
+        int  callerCount, calleeCount;
+        if (!gc0UniformEligible(gcvProg) ||
+            gcvProg->foamProg.retType != FOAM_NOp ||
+            /* Fluid use alone does not create a cleanup obligation. A
+             * caller-owned DFluid binding does, and must survive the call. */
+            foamArgc(gcvLocFluids) != 0 || gc0HasUnwindFrame(gcvProg) ||
+            resultFmt == emptyFormatSlot || resultFmt == 0)
+                return false;
+        callerCount = gc0UniformResultCount(gcvProg);
+        calleeCount = foamDDeclArgc(gcvFmt->foamDFmt.argv[resultFmt]);
+        if (callerCount != calleeCount)
+                return false;
+        for (int i = 0; i < callerCount; ++i) {
+                Foam a = gcvFmt->foamDFmt.argv[gcvProg->foamProg.format]
+                                 ->foamDDecl.argv[i];
+                Foam b = gcvFmt->foamDFmt.argv[resultFmt]->foamDDecl.argv[i];
+                if (a->foamDecl.type != b->foamDecl.type ||
+                    !gc0UniformCarrierType(a->foamDecl.type) ||
+                    a->foamDecl.format != emptyFormatSlot ||
+                    b->foamDecl.format != emptyFormatSlot)
+                        return false;
+        }
+        if (foamTag(call) == FOAM_OCall) {
+                int idx = call->foamOCall.op->foamConst.index;
+                callee = gcvDefs->foamDDef.argv[idx]->foamDef.rhs;
+                return gc0UniformEligible(callee) &&
+                       callee->foamProg.retType == FOAM_NOp &&
+                       gc0UniformResultCount(callee) == calleeCount && [&]() {
+                               Foam callerFmt =
+                                       gcvFmt->foamDFmt
+                                               .argv[gcvProg->foamProg.format];
+                               Foam calleeFmt =
+                                       gcvFmt->foamDFmt
+                                               .argv[callee->foamProg.format];
+                               for (int i = 0; i < callerCount; ++i)
+                                       if (callerFmt->foamDDecl.argv[i]
+                                                           ->foamDecl.type !=
+                                                   calleeFmt->foamDDecl.argv[i]
+                                                           ->foamDecl.type ||
+                                           callerFmt->foamDDecl.argv[i]
+                                                           ->foamDecl.format !=
+                                                   emptyFormatSlot ||
+                                           calleeFmt->foamDDecl.argv[i]
+                                                           ->foamDecl.format !=
+                                                   emptyFormatSlot)
+                                               return false;
+                               return true;
+                       }();
+        }
+        return foamTag(call) == FOAM_CCall &&
+               call->foamCCall.type == FOAM_NOp &&
+               gc0UniformClosureCall(call, true, resultFmt);
+}
+
+local bool
+gc0UniformClosureCall(Foam call, bool multi, int resultFmt)
+{
+        int argc;
+        /* Keep the legacy typed dispatcher at non-uniform procedure
+         * boundaries. FOAM does not retain a separate raw-map bit on CCall;
+         * requiring a uniform caller prevents raw/foreign-shaped procedures
+         * from acquiring the new call ABI solely because the target descriptor
+         * also has an optional uniform entry. */
+        if (!optIsMustTailWanted() || !gc0UniformEligible(gcvProg) ||
+            gc0CallNeedsTypedAbi(call) || foamTag(call) != FOAM_CCall ||
+            (multi ? call->foamCCall.type != FOAM_NOp
+                   : !gc0UniformCarrierType(call->foamCCall.type)))
+                return false;
+        /* MFmt may wrap a scalar-typed CCall whose primary value and
+         * additional outputs form a logical result tuple.  In that shape
+         * `call->foamCCall.type` describes only the physical primary value;
+         * resultFmt is the complete logical result contract.  Validate every
+         * supplied result format regardless of the CCall's primary tag. */
+        if (resultFmt != emptyFormatSlot && resultFmt != 0 &&
+            gc0UniformFormatResultCount(resultFmt) < 0)
+                return false;
+        argc = foamArgc(call) - 2;
+        if (argc < 0)
+                return false;
+        for (int i = 0; i < argc; ++i) {
+                if (!gc0UniformCarrierType(
+                            gc0ExprType(call->foamCCall.argv[i])))
+                        return false;
+        }
+        /* CCall is an indirect closure call. The runtime fcall field decides
+         * at execution whether this descriptor has the uniform entry; null
+         * legacy entries retain the typed fallback in the generated macro. */
+        return true;
+}
+
+/* Catch and Protect lower to fiBlock/fiProtect with a jmp_buf stored in
+ * this C activation. A musttail transfer would remove that activation while
+ * fiGlobStates could still name it as a future longjmp target. Conservatively
+ * exclude every call from such a procedure. */
+local bool
+gc0HasUnwindFrame(Foam foam)
+{
+        bool found = foamTag(foam) == FOAM_Catch || foamTag(foam) == FOAM_Protect;
+        if (!found)
+                foamIter(foam, arg,
+                         if (!found) found = gc0HasUnwindFrame(*arg));
+        return found;
+}
+
+local CCode
+gc0TransferWordAt(int index, bool exceptional)
+{
+        CCode buffer = exceptional
+                               ? ccoPreStar(ccoFCall(
+                                         ccoIdOf("fiMustTailExtraBufferRef"),
+                                         ccoMany0()))
+                               : ccoIdOf("fiThreadState.argBuffer");
+        return ccoARef(buffer, ccoIntOf(index));
+}
+
+local CCode
+gc0UniformResultType(int format, int index)
+{
+        Foam decl = gcvFmt->foamDFmt.argv[format]->foamDDecl.argv[index];
+        return gc0TypeId(decl->foamDecl.type, decl->foamDecl.format);
+}
+
+local void
+gc0EnsureExceptionalTransfer(int words, bool resultPublication)
+{
+        if (words <= FI_GENERIC_TRANSFER_WORDS)
+                return;
+        gc0AddTopLevelStmt(
+                gcvStmts,
+                ccoStat(ccoFCall(
+                        ccoIdOf(resultPublication
+                                        ? "fiMustTailEnsureExceptionalBuffer"
+                                        : "fiMustTailPrepareExtraBuffer"),
+                        ccoMany1(ccoIntOf((long) words)))));
+}
+
+local void
+gc0StoreOverflowArg(int index, CCode value, bool exceptional)
+{
+        gc0AddTopLevelStmt(
+                gcvStmts,
+                ccoStat(ccoAsst(gc0TransferWordAt(index, exceptional),
+                                ccoCast(ccoTypeIdOf(gcFiWord), value))));
+}
+
+local void
+gc0RequireUniformCallMacro(int argc)
+{
+        std::string macro;
+        if (argc <= FI_GENERIC_ABI_N ||
+            !gcvUniformMacroArity.insert(argc).second)
+                return;
+        if (argc > 10)
+                gc0RequireGenericCallMacro(argc);
+        macro = "fiCallUniform3_" + std::to_string(argc) + "(t,fn";
+        for (int i = 0; i < argc; ++i)
+                macro += ",a" + std::to_string(i);
+        macro +=
+                ") ((fn)->prog->fcall ? (t)fiCallUniform3(FiWord,fn,a0,a1,a2) : fiCall_" +
+                std::to_string(argc) + "(t,fn";
+        for (int i = 0; i < argc; ++i)
+                macro += ",a" + std::to_string(i);
+        macro += "))";
+        gc0AddCallMacro(macro);
+}
+
+/* The uniform closure entry transports every scalar through FiWord.  Its
+ * legacy .fun entry does not: floating arguments and results still use the C
+ * floating-point registers.  Generate a signature-specific fallback which
+ * bitcasts the carrier words at that boundary. */
+local std::string
+gc0UniformTypedCallMacro(int argc, int resultType, FoamTag *argTypes)
+{
+        std::string name = "fiCallUniform3Typed_" + std::to_string(argc) + "_" +
+                           std::to_string(resultType);
+        for (int i = 0; i < argc; ++i)
+                name += "_" + std::to_string((int) argTypes[i]);
+        return name;
+}
+
+local void
+gc0RequireUniformTypedCallMacro(int argc, int resultType, FoamTag *argTypes)
+{
+        std::string key =
+                "typed:" + gc0UniformTypedCallMacro(argc, resultType, argTypes);
+        if (!gcvUniformResultMacro.insert(key).second)
+                return;
+
+        auto decode = [](FoamTag type, const std::string &word) {
+                std::string typeName = gc0CallTypeName(type, emptyFormatSlot);
+                if (type == FOAM_DFlo)
+                        return "fiDFloFromBits64((FiBits64)(" + word + "))";
+                if (type == FOAM_SFlo)
+                        return "fiSFloFromBits32((FiBits32)(" + word + "))";
+                int width = foamFixedBitWidth(type);
+                if (width == 1 || width == 2 || width == 4)
+                        return "(" + typeName + ")fiBits" +
+                               std::to_string(width) + "Value((uint64_t)(" +
+                               word + "))";
+                if (type == FOAM_SInt || type == FOAM_Arb || type == FOAM_Bool)
+                        return "(" + typeName + ")fiBitsToSInt((uint64_t)(" +
+                               word + "))";
+                if (type == FOAM_HInt)
+                        return "fiBitsToHInt((uint64_t)(" + word + "))";
+                return "(" + typeName + ")( " + word + " )";
+        };
+        auto encode = [](FoamTag type, const std::string &value) {
+                if (type == FOAM_DFlo)
+                        return "(FiWord)fiBits64FromDFlo(" + value + ")";
+                if (type == FOAM_SFlo)
+                        return "(FiWord)fiBits32FromSFlo(" + value + ")";
+                int width = foamFixedBitWidth(type);
+                if (width == 1 || width == 2 || width == 4)
+                        return "(FiWord)fiBits" + std::to_string(width) +
+                               "Value(" + value + ")";
+                return "(FiWord)(" + value + ")";
+        };
+
+        std::string params =
+                gc0UniformTypedCallMacro(argc, resultType, argTypes) + "(fn";
+        for (int i = 0; i < argc; ++i)
+                params += ",a" + std::to_string(i);
+        params += ") ";
+
+        std::string uniformArgs;
+        for (int i = 0; i < FI_GENERIC_ABI_N; ++i) {
+                if (i)
+                        uniformArgs += ",";
+                int forwarded = argc ? std::min(i, argc - 1) : -1;
+                uniformArgs +=
+                        forwarded >= 0
+                                ? "(FiWord)(a" + std::to_string(forwarded) + ")"
+                                : "(FiWord)0";
+        }
+
+        std::string legacyTypes = "FiEnv";
+        std::string legacyArgs = "(fn)->env";
+        for (int i = 0; i < argc; ++i) {
+                legacyTypes +=
+                        "," + gc0CallTypeName(argTypes[i], emptyFormatSlot);
+                legacyArgs +=
+                        "," + decode(argTypes[i], "a" + std::to_string(i));
+        }
+        std::string legacyCall =
+                "fiProtoCFun(" + gc0CallTypeName(resultType, emptyFormatSlot) +
+                ",( " + legacyTypes + "),fn)(" + legacyArgs + ")";
+        std::string legacyValue = encode((FoamTag) resultType, legacyCall);
+        std::string macro = params +
+                            "((fn)->prog->fcall ? "
+                            "(FiWord)fiCallUniform3(FiWord,fn," +
+                            uniformArgs + ") : " + legacyValue + ")";
+        gc0AddCallMacro(macro);
+}
+
+/* Result pointers are a C-lowering convenience only.  The uniform callee has
+ * no output-pointer parameters; its first result is physical and the rest are
+ * read immediately from the shared transfer area. */
+local void
+gc0RequireUniformResultMacro(int argc, int nresults, bool direct, int resultFmt)
+{
+        std::string macro, params, physical, legacyTypes, legacyActual;
+        auto        unpack = [](int type, const std::string &word,
+                                const std::string &typeName) {
+                if (type == FOAM_SFlo)
+                        return "fiSFloFromBits32((FiBits32)(" + word + "))";
+                if (type == FOAM_DFlo)
+                        return "fiDFloFromBits64((FiBits64)(" + word + "))";
+                if (type == FOAM_SInt || type == FOAM_Arb || type == FOAM_Bool)
+                        return "(" + typeName + ")fiBitsToSInt((uint64_t)(" +
+                               word + "))";
+                if (type == FOAM_HInt)
+                        return "fiBitsToHInt((uint64_t)(" + word + "))";
+                int width = foamFixedBitWidth(type);
+                if (width == 1 || width == 2 || width == 4)
+                        return "(" + typeName + ")fiBits" +
+                               std::to_string(width) + "Value((uint64_t)(" +
+                               word + "))";
+                return "(" + typeName + ")( " + word + " )";
+        };
+        std::string name =
+                direct ? "fiCallUniform3Direct_" : "fiCallUniform3Multi_";
+        int         macroKind = direct ? 1 : 0;
+        std::string key = std::to_string(macroKind) + ":" +
+                          std::to_string(argc) + ":" + std::to_string(nresults);
+        if (argc < 0 || nresults < 0 ||
+            !gcvUniformResultMacro.insert(key).second)
+                return;
+        (void) resultFmt;
+        name += std::to_string(argc) + "_" + std::to_string(nresults);
+        params = name + "(fn";
+        if (direct)
+                params += ",env";
+        for (int i = 0; i < argc; ++i)
+                params += ",a" + std::to_string(i);
+        for (int i = 0; i < nresults; ++i)
+                params += ",t" + std::to_string(i);
+        for (int i = 0; i < nresults; ++i)
+                params += ",r" + std::to_string(i);
+        params += ") ";
+
+        physical = "(";
+        for (int i = 0; i < FI_GENERIC_ABI_N; ++i) {
+                if (i)
+                        physical += ",";
+                int forwarded = argc ? std::min(i, argc - 1) : -1;
+                physical +=
+                        forwarded >= 0
+                                ? "(FiWord)(a" + std::to_string(forwarded) + ")"
+                                : "(FiWord)0";
+        }
+        physical += ")";
+
+        legacyTypes = "FiEnv";
+        legacyActual = direct ? "(env)" : "(fn)->env";
+        for (int i = 0; i < argc; ++i) {
+                legacyTypes += ",FiWord";
+                legacyActual += ",(FiWord)(a" + std::to_string(i) + ")";
+        }
+        for (int i = 0; i < nresults; ++i) {
+                legacyTypes += ",t" + std::to_string(i) + " *";
+                legacyActual += ",r" + std::to_string(i);
+        }
+        std::string legacy = "fiProtoCFun(void,(" + legacyTypes + ")";
+        if (!direct)
+                legacy += ",fn";
+        else
+                legacy += ",(FiFun)(fn)";
+        legacy += ")( " + legacyActual + ")";
+
+        if (direct) {
+                macro = params + "(";
+                if (nresults == 0) {
+                        macro += "(void)(fn((env)," +
+                                 physical.substr(1, physical.size() - 2) +
+                                 ")),(FiWord)0)";
+                }
+                else {
+                        int type0 = gcvFmt->foamDFmt.argv[resultFmt]
+                                            ->foamDDecl.argv[0]
+                                            ->foamDecl.type;
+                        macro +=
+                                "(*(t0 *)(r0)=" +
+                                unpack(type0,
+                                       "(fn)((env)," +
+                                               physical.substr(
+                                                       1, physical.size() - 2) +
+                                               ")",
+                                       "t0") +
+                                ")";
+                        for (int i = 1; i < nresults; ++i) {
+                                int type = gcvFmt->foamDFmt.argv[resultFmt]
+                                                   ->foamDDecl.argv[i]
+                                                   ->foamDecl.type;
+                                macro +=
+                                        ",(*(t" + std::to_string(i) + " *)(r" +
+                                        std::to_string(i) + ")=" +
+                                        unpack(type,
+                                               (nresults > FI_GENERIC_TRANSFER_WORDS +
+                                                                        1
+                                                        ? "(*fiMustTailExtraBufferRef())["
+                                                        : "fiThreadState.argBuffer[") +
+                                                       std::to_string(i - 1) +
+                                                       "]",
+                                               "t" + std::to_string(i));
+                                macro += ")";
+                        }
+                        macro += ",(FiWord)0)";
+                }
+        }
+        else {
+                macro = params + "((fn)->prog->fcall ? ";
+                if (nresults == 0)
+                        macro += "((void)fiCallUniform3(FiWord,fn," +
+                                 physical.substr(1, physical.size() - 2) +
+                                 "),(FiWord)0)";
+                else {
+                        int type0 = gcvFmt->foamDFmt.argv[resultFmt]
+                                            ->foamDDecl.argv[0]
+                                            ->foamDecl.type;
+                        macro +=
+                                "(*(t0 *)(r0)=" +
+                                unpack(type0,
+                                       "fiCallUniform3(FiWord,fn," +
+                                               physical.substr(
+                                                       1, physical.size() - 2) +
+                                               ")",
+                                       "t0") +
+                                ")";
+                        for (int i = 1; i < nresults; ++i) {
+                                int type = gcvFmt->foamDFmt.argv[resultFmt]
+                                                   ->foamDDecl.argv[i]
+                                                   ->foamDecl.type;
+                                macro +=
+                                        ",(*(t" + std::to_string(i) + " *)(r" +
+                                        std::to_string(i) + ")=" +
+                                        unpack(type,
+                                               (nresults > FI_GENERIC_TRANSFER_WORDS +
+                                                                        1
+                                                        ? "(*fiMustTailExtraBufferRef())["
+                                                        : "fiThreadState.argBuffer[") +
+                                                       std::to_string(i - 1) +
+                                                       "]",
+                                               "t" + std::to_string(i));
+                                macro += ")";
+                        }
+                        macro += ",(FiWord)0";
+                }
+                macro += " : (" + legacy + ",(FiWord)0))";
+        }
+        gc0AddCallMacro(macro);
+}
+
+/* The closure's program/environment are selected before its argument
+ * computations, as in the interpreter and hosted CCall contracts. Only an
+ * effectful argument can change those fields while preparing the call. */
+local CCode
+gc0ClosureOperand(Foam call)
+{
+        CCode value = gccExpr(call->foamCCall.op);
+        if (gc0ExprType(call->foamCCall.op) != FOAM_Clos)
+                value = ccoCast(ccoTypeIdOf(gcFiClos), value);
+        CCode closure = gc0UnNestCall(ccoTypeIdOf(gcFiClos), value);
+        bool effects = false;
+        for (int i = 0; i < foamArgc(call) - 2; ++i)
+                effects = effects || foamHasSideEffect(call->foamCCall.argv[i]);
+        if (effects) {
+                /* An automatic copy of the existing two-field representation;
+                 * it never escapes or changes the source closure's identity. */
+                CCode selected = gc0UnNestCall(ccoStructRef(ccoIdOf("_FiClos")),
+                                               ccoPreStar(ccoCopy(closure)));
+                gc0AddTopLevelStmt(gcvStmts,
+                                   ccoStat(ccoAsst(ccoCopy(closure),
+                                                   ccoPreAnd(selected))));
+        }
+        return closure;
+}
+
+local CCode
+gc0UniformClosureReturn(Foam call, int resultFmt)
+{
+        int argc = foamArgc(call) - 2;
+        int nresults = call->foamCCall.type == FOAM_NOp &&
+                                       resultFmt != emptyFormatSlot &&
+                                       resultFmt != 0
+                               ? foamDDeclArgc(gcvFmt->foamDFmt.argv[resultFmt])
+                               : 0;
+        CCode closure = gc0ClosureOperand(call);
+        CCode uniformArgs = ccoNewNode(CCO_Many, 5);
+        CCode legacyArgs = ccoNewNode(CCO_Many, argc + nresults + 2);
+        CCode uniformReturn, legacyReturn, test;
+        StoRootVector<CCode> argValues(argc);
+        StoRootVector<CCode> resultValues(nresults);
+        std::vector<FoamTag> argTypes(argc, FOAM_Word);
+        std::string          legacyName;
+
+        ccoArgv(uniformArgs)[0] = ccoTypeIdOf(gcFiWord);
+        ccoArgv(uniformArgs)[1] = ccoCopy(closure);
+        ccoArgv(legacyArgs)[0] =
+                gc0TypeId(call->foamCCall.type, emptyFormatSlot);
+        ccoArgv(legacyArgs)[1] = ccoCopy(closure);
+        for (int i = 0; i < argc; ++i) {
+                argTypes[i] = gc0ExprType(call->foamCCall.argv[i]);
+                CCode arg = gc0GetTmp(gc0TypeId(argTypes[i], emptyFormatSlot));
+                gc0AddTopLevelStmt(
+                        gcvStmts,
+                        ccoStat(ccoAsst(ccoCopy(arg),
+                                        gccExpr(call->foamCCall.argv[i]))));
+                argValues[i] = arg;
+                ccoArgv(legacyArgs)[i + 2] = ccoCopy(arg);
+                if (i < FI_GENERIC_ABI_N)
+                        ccoArgv(uniformArgs)[i + 2] =
+                                gc0UniformPack(argTypes[i], ccoCopy(arg));
+        }
+        for (int i = argc; i < FI_GENERIC_ABI_N; ++i)
+                ccoArgv(uniformArgs)[i + 2] =
+                        argc ? ccoCopy(argValues[argc - 1]) : ccoIntOf(int0);
+        if (nresults > 1 || call->foamCCall.type == FOAM_NOp) {
+                for (int i = 0; i < nresults; ++i) {
+                        Foam resultDecl = gcvFmt->foamDFmt.argv[resultFmt]
+                                                  ->foamDDecl.argv[i];
+                        resultValues[i] = gc0GetTmp(
+                                gc0TypeId(resultDecl->foamDecl.type,
+                                          resultDecl->foamDecl.format));
+                        ccoArgv(legacyArgs)[argc + 2 + i] =
+                                ccoPreAnd(ccoCopy(resultValues[i]));
+                }
+                gc0EnsureExceptionalTransfer(
+                        std::max(argc - FI_GENERIC_ABI_N, nresults - 1));
+                for (int i = FI_GENERIC_ABI_N; i < argc; ++i)
+                        gc0StoreOverflowArg(
+                                i - FI_GENERIC_ABI_N,
+                                gc0UniformPack(argTypes[i],
+                                               ccoCopy(argValues[i])),
+                                argc > FI_GENERIC_ABI_N +
+                                                FI_GENERIC_TRANSFER_WORDS);
+                uniformReturn = ccoNewNodeT(
+                        CCO_MustTailReturn, 1,
+                        ccoFCall(ccoIdOf("fiCallUniform3"), uniformArgs));
+                CCode legacyCall =
+                        nresults ? gc0SpecialCall(FOAM_NOp, argc,
+                                                  argTypes.data(), legacyArgs,
+                                                  resultFmt, nresults)
+                                 : gc0FiCFun(FOAM_NOp, argc, argTypes.data(),
+                                             legacyArgs, emptyFormatSlot);
+                CCode seq = ccoNewNode(
+                        CCO_Many,
+                        nresults
+                                ? nresults + 1 +
+                                          (nresults > FI_GENERIC_TRANSFER_WORDS +
+                                                                   1
+                                                   ? 1
+                                                   : 0)
+                                : 2);
+                ccoArgv(seq)[0] = ccoStat(legacyCall);
+                if (nresults > FI_GENERIC_TRANSFER_WORDS + 1)
+                        ccoArgv(seq)[1] = ccoStat(ccoFCall(
+                                ccoIdOf("fiMustTailEnsureExceptionalBuffer"),
+                                ccoMany1(ccoIntOf((long) (nresults - 1)))));
+                int resultStart =
+                        nresults > FI_GENERIC_TRANSFER_WORDS + 1 ? 2 : 1;
+                for (int i = 1; i < nresults; ++i)
+                        ccoArgv(seq)[resultStart + i - 1] = ccoStat(ccoAsst(
+                                gc0TransferWordAt(
+                                        i - 1,
+                                        nresults >
+                                                FI_GENERIC_TRANSFER_WORDS + 1),
+                                gc0UniformPack(gcvFmt->foamDFmt.argv[resultFmt]
+                                                       ->foamDDecl.argv[i]
+                                                       ->foamDecl.type,
+                                               ccoCopy(resultValues[i]))));
+                ccoArgv(seq)[nresults ? resultStart + nresults - 1 : 1] =
+                        ccoReturn(nresults
+                                          ? gc0UniformPack(
+                                                    gcvFmt->foamDFmt
+                                                            .argv[resultFmt]
+                                                            ->foamDDecl.argv[0]
+                                                            ->foamDecl.type,
+                                                    ccoCopy(resultValues[0]))
+                                          : ccoIntOf(int0));
+                legacyReturn = ccoCompound(seq);
+                test = ccoNE(ccoPointsTo(ccoPointsTo(ccoCopy(closure),
+                                                     ccoIdOf("prog")),
+                                         ccoIdOf("fcall")),
+                             ccoIntOf(int0));
+                return ccoIf(test, uniformReturn, legacyReturn);
+        }
+        gc0EnsureExceptionalTransfer(
+                std::max(argc - FI_GENERIC_ABI_N, nresults - 1));
+        for (int i = FI_GENERIC_ABI_N; i < argc; ++i)
+                gc0StoreOverflowArg(i - FI_GENERIC_ABI_N, ccoCopy(argValues[i]),
+                                    argc > FI_GENERIC_ABI_N +
+                                                    FI_GENERIC_TRANSFER_WORDS);
+        if (argc > 64)
+                gc0RequireGenericCallMacro(argc);
+
+        uniformReturn =
+                ccoNewNodeT(CCO_MustTailReturn, 1,
+                            ccoFCall(ccoIdOf("fiCallUniform3"), uniformArgs));
+        if (argc > 64) {
+                gc0RequireGenericCallMacro(argc);
+                legacyName = "fiCall_" + std::to_string(argc);
+                legacyReturn = ccoReturn(
+                        ccoFCall(ccoIdOf(legacyName.c_str()), legacyArgs));
+        }
+        else {
+                CCode legacyCall =
+                        gc0FiCFun((FoamTag) call->foamCCall.type, argc,
+                                  argTypes.data(), legacyArgs, emptyFormatSlot);
+                legacyReturn = ccoReturn(
+                        gc0UniformPack(call->foamCCall.type, legacyCall));
+        }
+        test = ccoNE(ccoPointsTo(ccoPointsTo(ccoCopy(closure), ccoIdOf("prog")),
+                                 ccoIdOf("fcall")),
+                     ccoIntOf(int0));
+        return ccoIf(test, uniformReturn, legacyReturn);
+}
+
 /*****************************************************************************
  *
  * :: Create the declaration for the parent environment parameter.
@@ -2548,10 +4550,9 @@ gc0NumVals(Foam body)
 
         for (i = 0; i < argc; i++) {
                 Foam    foam = argv[i];
-                if (foamTag(foam) == FOAM_Return) {
-                        assert(foamTag(foam->foamReturn.value) == FOAM_Values);
+                if (foamTag(foam) == FOAM_Return &&
+                    foamTag(foam->foamReturn.value) == FOAM_Values)
                         return foamArgc(foam->foamReturn.value);
-                }
         }
         return 0;
 }
@@ -2574,7 +4575,10 @@ gc0Compound(Foam locals, Foam body, Foam ref, int fmt, int leaf)
         struct Clocals  *locList;
         List<AInt>        fl;
         int             i, numLexs, maxLevel;
+        bool            stackEnv;
         Foam            nbody;
+        CCode rootResultType = gc0UniformEligible(gcvProg) ? ccoTypeIdOf(gcFiWord)
+                  : gc0TypeId(gcvProg->foamProg.retType, gcvProg->foamProg.format);
 
         gcvNLocs = 0;
         gcvLocals = NULL;
@@ -2584,6 +4588,10 @@ gc0Compound(Foam locals, Foam body, Foam ref, int fmt, int leaf)
         gcvNestFree = listNil<CCode>;
         gcvNestUsed = listNil<CCode>;
         gcvCallNesting = GC_NoCall;
+
+        /* Freeze this decision before expression lowering can temporarily
+         * change the current program while visiting nested FOAM. */
+        stackEnv = !leaf && gc0UseStackEnv(fmt);
 
         gc0CreateLocList(locals);
         assert(foamDDeclArgc(locals) == gcvNLocs);
@@ -2595,7 +4603,19 @@ gc0Compound(Foam locals, Foam body, Foam ref, int fmt, int leaf)
         nbody = gc0AddExplicitReturn(body);
 
         gc0NewStmtInit();
+        // The same FOAM program can emit more than one callable body. Native
+        // cache declarations belong to this C frame, not the unit-wide plan.
+        NativeStateVariables stateVars;
+        Fluid                bindStateVars(gcvNativeStateVars);
+        gcvNativeStateVars = &stateVars;
         gccCmd(nbody);
+        /* Cell accesses do not use Fluid expressions, but DFluid still needs
+         * the existing entry bindings and normal-return restoration. */
+        for (i = 0; i < foamArgc(gcvLocFluids); ++i) {
+                AInt fluid = gcvLocFluids->foamDFluid.argv[i];
+                if (!listMemq<AInt>(gcvFluidList, fluid))
+                        gcvFluidList = listCons<AInt>(fluid, gcvFluidList);
+        }
 
         maxLevel  = gc0MaxLevel(numLexs);
 
@@ -2609,9 +4629,11 @@ gc0Compound(Foam locals, Foam body, Foam ref, int fmt, int leaf)
                 for (fl = gcvFluidList; fl; fl=cdr(fl)) {
                         gc0AddLine(code, gc0FluidDecl(car(fl)));
                 }
+        }
+        if (foamArgc(gcvLocFluids)) {
                 gc0AddLine(code, gc0PushFluid());
         }
-        ccLevels = gc0Levels(numLexs, maxLevel, leaf, fmt);
+        ccLevels = gc0Levels(numLexs, maxLevel, leaf, fmt, stackEnv);
         tmp = ccLevels;
         while (tmp) {
                 gc0AddLine(code, car(tmp));
@@ -2624,7 +4646,7 @@ gc0Compound(Foam locals, Foam body, Foam ref, int fmt, int leaf)
          * in the init prog.
          */
         if (gcvisInitConst) {
-                if (gcvNBInts) {
+                if (gcvBIntCC) { /* BigInt and computed scalar constants. */
                         CCode   ccbints;
                         gcvBIntCC = listNReverse<CCode>(gcvBIntCC);
                         ccbints = gc0ListOf(CCO_Many, gcvBIntCC);
@@ -2687,7 +4709,7 @@ gc0Compound(Foam locals, Foam body, Foam ref, int fmt, int leaf)
         for (i = 0; i < gcvStmts->pos; i++)
                 gc0AddLine(cmpd, gcvStmts->stmt[i]);
 
-        if (gcvFluidList && !gc0IsReturn(car(cmpd)))
+        if (foamArgc(gcvLocFluids) && !gc0IsReturn(car(cmpd)))
                 gc0AddLine(cmpd, gc0PopFluid());
         cmpd = listNReverse<CCode>(cmpd);
         ccCmpd = gc0ListOf(CCO_Many, cmpd);
@@ -2704,9 +4726,12 @@ gc0Compound(Foam locals, Foam body, Foam ref, int fmt, int leaf)
         stoFree((void *) (gcvStmts));
 
         /* Release the modified body (if modified) */
-        if (nbody != body) foamFree(nbody);
+        if (nbody != body) {
+                if(gcvNativeStates) gcvNativeStates->forget(nbody);
+                foamFree(nbody);
+        }
 
-        return gc0Compress(ccBody);
+        return gc0RootedBody(gc0Compress(ccBody), rootResultType, true);
 }
 
 local bool
@@ -2728,7 +4753,7 @@ gc0IsReturn(CCode cc)
                 }
         }
 
-        return ccoTag(cc) == CCO_Return;
+        return ccoTag(cc) == CCO_Return || ccoTag(cc) == CCO_MustTailReturn;
 }
 
 /*****************************************************************************
@@ -2973,6 +4998,8 @@ gccCmd(Foam foam)
           case FOAM_Loose:
                 /*cc = ccoAsst(gccRef(foam->foamLoose.loc), ccoIdOf("DEAD"));*/
                 cc = ccoAsst(gccRef(foam->foamLoose.loc), ccoIdOf("0"));
+                if (CCode root = gc0RootId(foam->foamLoose.loc))
+                        cc = ccoAsst(root, cc);
                 break;
           case FOAM_EEnsure:
                 cc = gcFiEEnsure(gccExpr(foam->foamEEnsure.env));
@@ -3067,21 +5094,113 @@ gccSelect(Foam foam)
  *
  ****************************************************************************/
 
+// B41.4: one publication path for Values and directly returned scalar tuples.
+// Inputs are already stable packed words; this is the D095 grow-only protocol.
+local CCode
+gc0UniformReturnWords(const StoRootVector<CCode> &values)
+{
+        int n = int(values.size());
+        gc0EnsureExceptionalTransfer(n - 1, true);
+        for (int i = 1; i < n; ++i)
+                gc0StoreOverflowArg(i - 1, ccoCopy(values[i]),
+                                    n > FI_GENERIC_TRANSFER_WORDS + 1);
+        return n ? ccoReturn(ccoCopy(values[0])) : ccoReturn(ccoIntOf(int0));
+}
+
+local CCode
+gc0UniformBuiltinReturn(Foam scalar, int format)
+{
+        gc0BuiltinResultFormat(scalar, format);
+        FoamOpInfo info{};
+        foamOpInfo(scalar->foamBCall.op, info);
+        int   n = int(info.resultCount());
+        CCode call = gccBuiltinOp(scalar, true), args = ccoArgv(call)[1];
+        int   argc = ccoArgc(args);
+        CCode complete = ccoNewNode(CCO_Many, argc + n);
+        StoRootVector<CCode> results(n), words(n);
+        for (int i = 0; i < argc; ++i)
+                ccoArgv(complete)[i] = ccoArgv(args)[i];
+        for (int i = 0; i < n; ++i) {
+                Foam decl = gcvFmt->foamDFmt.argv[format]->foamDDecl.argv[i];
+                results[i] = gc0GetTmp(
+                        gc0TypeId(decl->foamDecl.type, decl->foamDecl.format));
+                ccoArgv(complete)[argc + i] = ccoPreAnd(ccoCopy(results[i]));
+        }
+        ccoArgv(call)[1] = complete;
+        gc0AddTopLevelStmt(gcvStmts, ccoStat(call));
+        for (int i = 0; i < n; ++i) {
+                words[i] = gc0GetTmp(ccoTypeIdOf(gcFiWord));
+                gc0AddTopLevelStmt(
+                        gcvStmts,
+                        ccoStat(ccoAsst(ccoCopy(words[i]),
+                                        gc0UniformPack(info.result(i).type,
+                                                       ccoCopy(results[i])))));
+        }
+        return gc0UniformReturnWords(words);
+}
+
 local CCode
 gccReturn(Foam foam)
 {
+        // Association is already fixed at this final lowering boundary. Inspect
+        // the underlying tuple/call shape without adding a conversion or store.
+        foam = foamSkipNonAssoc(foam);
+        // Preserve the existing tail-transfer checks after removing only the
+        // new C/D call-purpose annotation. Its prefix operands are captured
+        // mode/count values, not argument evaluation or transport work.
+        Fluid bindingDataCall(gcvDataCall);
+        if (foamIsBCallOf(foam, FOAM_BVal_DataCall)) {
+                gc0DataCaptureCount(foam);
+                gc0AddTopLevelStmt(
+                        gcvStmts,
+                        ccoStat(ccoCast(ccoTypeIdOf("void"),
+                                        gccExpr(foam->foamBCall.argv[0]))));
+                foam = foamSkipNonAssoc(foam->foamBCall.argv[2]);
+                gcvDataCall = foam;
+        }
         FoamTag         fTag = foamTag(foam);
         int             retFmt;
         CCode ret;
+        bool uniformTailTransfer = false;
 
         retFmt = gcvProg->foamProg.format;
 
-        if (fTag == FOAM_Cast && foamTag(foam->foamCast.expr) != FOAM_BVal
+        /* A same-contract multiple-result tail call transfers the physical
+         * result word and leaves the additional words in TLS for the original
+         * caller.  No intermediate output-pointer unpack/repack is emitted. */
+        if (optIsMustTailWanted() && fTag == FOAM_MFmt) {
+                Foam multiCall = foamSkipNonAssoc(foam->foamMFmt.value);
+                int resultFmt = foam->foamMFmt.format;
+                if ((foamTag(multiCall) == FOAM_CCall ||
+                     foamTag(multiCall) == FOAM_OCall) &&
+                    gc0UniformMultiTailEligible(multiCall, resultFmt)) {
+                        if (foamTag(multiCall) == FOAM_CCall)
+                                return gc0UniformClosureReturn(multiCall, resultFmt);
+                        return ccoNewNodeT(CCO_MustTailReturn, 1,
+                          gc0FunOCall0(multiCall, foamArgc(multiCall)-3,
+                                       emptyFormatSlot));
+                }
+        }
+
+        /* A no-op FOAM cast can wrap a closure tail call. Strip it only under
+         * the opt-in path and only when both FOAM carrier tags are equal. */
+        if (optIsMustTailWanted() && fTag == FOAM_Cast &&
+            foam->foamCast.type == gc0ExprType(foam->foamCast.expr)) {
+                foam = foam->foamCast.expr;
+                fTag = foamTag(foam);
+        }
+
+        Foam scalarReturn=fTag==FOAM_MFmt?foamSkipNonAssoc(foam->foamMFmt.value):foam;
+        FoamOpInfo scalarReturnInfo{};
+        if (gc0UniformEligible(gcvProg) && foamIsNewBuiltin(scalarReturn) &&
+            foamOpInfo(scalarReturn->foamBCall.op,scalarReturnInfo) && scalarReturnInfo.resultCount()>1)
+                ret=gc0UniformBuiltinReturn(scalarReturn,retFmt);
+        else if (fTag == FOAM_Cast && foamTag(foam->foamCast.expr) != FOAM_BVal
             && foamTag(foam->foamCast.expr) != FOAM_BCall
             && foam->foamCast.type != FOAM_Rec)
                 ret = ccoReturn(gccExpr(foam));
-        else if (fTag == FOAM_Values && foamArgc(foam) == 0
-                 && gcvProg->foamProg.retType != FOAM_NOp) {
+        else if (fTag == FOAM_Values && foamArgc(foam) == 0 &&
+                 gcvProg->foamProg.retType != FOAM_NOp) {
                 /*
                  * Exception-decorated no-value functions can have a one-word
                  * FOAM program result while their unreachable tail remains
@@ -3091,24 +5210,110 @@ gccReturn(Foam foam)
                  * the C return match the function signature.
                  */
                 CCode ccType = ccoArgc(gcvSpec) > 1
-                        ? ccoCopy(ccoArgv(gcvSpec)[1])
-                        : ccoCopy(gcvSpec);
+                                       ? ccoCopy(ccoArgv(gcvSpec)[1])
+                                       : ccoCopy(gcvSpec);
                 ret = ccoReturn(ccoCast(ccType, ccoIntOf(int0)));
         }
         else if (fTag == FOAM_Values)
                 ret = gccReturnValues(foam);
-        else if (gcvProg->foamProg.retType==FOAM_NOp)
-                ret = ccoNewNode(CCO_Return, int0);
+        else if (gcvProg->foamProg.retType==FOAM_NOp) {
+                /* Forward the existing output-pointer protocol for a direct
+                 * multiple-value return; no temporary scalar result exists. */
+                CCode call;
+                if(foamIsNewBuiltin(foam)) gc0BuiltinResultFormat(foam,retFmt);
+                if (retFmt != 0 && retFmt != emptyFormatSlot &&
+                    (fTag == FOAM_CCall || fTag == FOAM_OCall ||
+                     foamIsNewBuiltin(foam))) {
+                        call = foamIsNewBuiltin(foam) ? gccBuiltinOp(foam,true) : gc0FunFoamCall(foam, foamArgc(foam) -
+                                             (fTag == FOAM_CCall ? 2 : 3), retFmt);
+                        CCode args = ccoArgv(call)[1];
+                        int argc = ccoArgc(args);
+                        int nrets = foamDDeclArgc(gcvFmt->foamDFmt.argv[retFmt]);
+                        CCode forwarded = ccoNewNode(CCO_Many, argc + nrets);
+                        for (int i = 0; i < argc; ++i)
+                                ccoArgv(forwarded)[i] = ccoArgv(args)[i];
+                        for (int i = 0; i < nrets; ++i)
+                                ccoArgv(forwarded)[argc+i] = gc0MultVarId("R", i, "");
+                        ccoArgv(call)[1] = forwarded;
+                }
+                else
+                        call = gccExpr(foam);
+                /* A void-returning call still has effects (and may throw). */
+                gc0AddTopLevelStmt(gcvStmts, ccoStat(call));
+                ret = gc0UniformEligible(gcvProg)
+                        ? ccoReturn(ccoIntOf(int0))
+                        : ccoNewNode(CCO_Return, int0);
+        }
+        else if (optIsMustTailWanted() && fTag == FOAM_CCall &&
+                 gccMustTailEligible(foam)) {
+                ret = gc0UniformClosureReturn(foam, emptyFormatSlot);
+                uniformTailTransfer = true;
+        }
+        else if (optIsMustTailWanted() && gccMustTailEligible(foam)) {
+                ret = ccoNewNodeT(CCO_MustTailReturn, 1,
+                                  gc0FunOCall0(foam, foamArgc(foam)-3,
+                                               emptyFormatSlot, true));
+                uniformTailTransfer = true;
+        }
         else if (ccoArgc(gcvSpec) > 1)
                 ret = ccoReturn(gc0SubExpr(foam,
                                            ccoCopy(ccoArgv(gcvSpec)[1])));
         else
                 ret = ccoReturn(gc0SubExpr(foam, ccoCopy(gcvSpec)));
 
-        if (foamProgUsesFluids(gcvProg)) {
+        if (!uniformTailTransfer && gc0UniformEligible(gcvProg) &&
+            gc0UniformNeedsDecode(gcvProg->foamProg.retType) && ccoArgc(ret))
+                ccoArgv(ret)[0] = gc0UniformPack(gcvProg->foamProg.retType,
+                                                 ccoArgv(ret)[0]);
+
+        /* Keep the baseline restore on ordinary returns. A musttail caller
+         * owns no DFluid binding (eligibility checked above), and must not
+         * restore the dynamic chain after transferring into its callee. */
+        if (foamArgc(gcvLocFluids) &&
+            ccoTag(ret) != CCO_MustTailReturn) {
+                /* The return operand runs in this activation's dynamic scope.
+                 * In particular a returned call must finish (or unwind through
+                 * fiSaveState) before we restore the normal-return baseline. */
+                if (ccoArgc(ret)) {
+                        CCode type = gc0UniformEligible(gcvProg)
+                                ? ccoTypeIdOf(gcFiWord)
+                                : ccoArgc(gcvSpec) > 1
+                                ? ccoCopy(ccoArgv(gcvSpec)[1])
+                                : ccoCopy(gcvSpec);
+                        ccoArgv(ret)[0] = gc0UnNestCall(type, ccoArgv(ret)[0]);
+                }
                 return ccoNewNodeT(CCO_Compound, 1, ccoMany2(gc0PopFluid(), ret));
         }
         else return ret;
+}
+
+/*
+ * Mandatory C tail calls require compatible physical signatures. The opt-in
+ * uniform Word ABI makes eligible direct OCalls and closure calls compatible;
+ * legacy-only closures take the ordinary typed fallback branch.
+ */
+local bool
+gccMustTailEligible(Foam call)
+{
+        Foam callee;
+        int  idx;
+        if (!gc0UniformEligible(gcvProg) ||
+            !gc0UniformCarrierType(gcvProg->foamProg.retType) ||
+            /* Reading or updating an existing fluid is safe; declaring one
+             * in this activation makes it responsible for later cleanup. */
+            foamArgc(gcvLocFluids) != 0 || gc0HasUnwindFrame(gcvProg))
+                return false;
+        if (foamTag(call) == FOAM_OCall) {
+                if (call->foamOCall.type != gcvProg->foamProg.retType)
+                        return false;
+                idx = call->foamOCall.op->foamConst.index;
+                callee = gcvDefs->foamDDef.argv[idx]->foamDef.rhs;
+                return gc0UniformEligible(callee) &&
+                       callee->foamProg.retType == gcvProg->foamProg.retType;
+        }
+        return foamTag(call) == FOAM_CCall &&
+               call->foamCCall.type == gcvProg->foamProg.retType &&
+               gc0UniformClosureCall(call);
 }
 
 /*****************************************************************************
@@ -3123,13 +5328,56 @@ gccReturnValues(Foam foam)
 {
         int             i;
 
+        if (gc0UniformEligible(gcvProg)) {
+                int                  n = foamArgc(foam);
+                StoRootVector<CCode> values(n);
+                /* Evaluate every result before publishing any result word:
+                 * nested calls may reuse the shared transfer area. */
+                for (i = 0; i < n; ++i) {
+                        CCode value = gc0GetTmp(ccoTypeIdOf(gcFiWord));
+                        Foam  expr = foam->foamValues.argv[i];
+                        CCode result = gc0UniformPack(gc0ExprType(expr),
+                                                      gccExpr(expr));
+                        result = gc0RetainResult(result, expr,
+                                                 ccoTypeIdOf(gcFiWord));
+                        gc0AddTopLevelStmt(
+                                gcvStmts,
+                                ccoStat(ccoAsst(ccoCopy(value), result)));
+                        values[i] = value;
+                }
+                /* The complete Values tuple excludes no logical result.
+                 * Only its primary value uses C's return register; all other
+                 * words share transient transport. This grow-only assurance
+                 * follows every expression evaluation and precedes all stores. */
+                return gc0UniformReturnWords(values);
+        }
+
+        /* Format-specific Rec/TR values are pointer-typed in the C ABI, but
+         * their tuple fields can be held in a generic word slot.  Cast just
+         * those stores back to the declared format pointer.  Keep all other
+         * legacy assignments byte-stable. */
+        Foam resultFormat = gcvFmt->foamDFmt.argv[gcvProg->foamProg.format];
+        assert(foamTag(resultFormat) == FOAM_DDecl);
         for (i = 0; i < foamArgc(foam); i++) {
                 CCode lhs = ccoPreStar(gc0MultVarId("R",i,""));
 #if 0 /* Using `word *' as return object */
                 CCode rhs = gc0SubExpr(foam->foamValues.argv[i],
                                        ccoTypeIdOf(gcFiWord));
 #endif
+                Foam resultDecl = resultFormat->foamDDecl.argv[i];
                 CCode rhs = gccExpr(foam->foamValues.argv[i]);
+                /* Record lexical slots are sometimes physically FiWord even
+                 * when their logical FOAM type is Rec.  Explicitly restore
+                 * the format-specific pointer type at the legacy output ABI. */
+                if (resultDecl->foamDecl.type == FOAM_Rec ||
+                    resultDecl->foamDecl.type == FOAM_TR) {
+                        rhs = ccoCast(gc0TypeId(resultDecl->foamDecl.type,
+                                                resultDecl->foamDecl.format),
+                                      rhs);
+                }
+                rhs = gc0RetainResult(rhs, foam->foamValues.argv[i],
+                                      gc0TypeId(resultDecl->foamDecl.type,
+                                                resultDecl->foamDecl.format));
                 gc0AddTopLevelStmt(gcvStmts, ccoStat(ccoAsst(lhs, rhs)));
         }
         return ccoNewNode(CCO_Return, int0);
@@ -3163,18 +5411,838 @@ gccPushEnv(Foam foam)
  *
  ****************************************************************************/
 
+/* Validated straight-line native composition.
+ *
+ *   (r0,c) := AddCarryHint(c,a0,b0,First)
+ *   (r1,c) := AddCarryHint(c,a1,b1,Middle)
+ *   (r2,c) := AddCarryHint(c,a2,b2,Last)
+ *
+ * becomes one C extended asm, using the SAME import/operation/export macros
+ * as each individual builtin's static inline implementation. Only the first
+ * import and final export remain. This is native lowering, not a new FOAM
+ * instruction or calling convention.
+ *
+ * Hints never prove legality. This bounded validator accepts matching threaded
+ * definitions, local results,
+ * and already available local/parameter/literal operands. It rejects effects,
+ * loads, operand dependence on intermediate outputs, and externally observed
+ * intermediate carries. No memory operation is reordered. Incorrect, stale,
+ * dynamic or unsupported requests retain the ordinary one-builtin C path.
+ *
+ * The final chain pass supplies/recomputes hints; this emitter independently
+ * proves a call-free composable region. Full-word MulAdd state remains a normal
+ * register. Its products can be evaluated independently before dependent
+ * accumulation because all operands have been captured and no memory/effect is
+ * crossed. The SAME product/accumulation fragments implement isolated MulAdd.
+ *
+ * Legality and profitability are distinct. Limit flag chains to eight and
+ * product chains to four operations to bound simultaneous early-clobber outputs
+ * and inputs. A longer product chain is split, importing/exporting its ordinary
+ * high-word state between statements; no implicit flag crosses that boundary.
+ */
+namespace {
+struct ExplicitChainStep {
+        Foam     call, low, state, statement;
+        FoamTag  payload = FOAM_NOp;
+        unsigned id = 0;
+};
+using ExplicitChainSteps = StoRootVector<ExplicitChainStep>;
+
+unsigned
+explicitLocalReads(Foam tree, AInt index)
+{
+        if (foamTag(tree) == FOAM_Loc)
+                return tree->foamLoc.index == index;
+        if (foamTag(tree) == FOAM_Set) {
+                unsigned count = explicitLocalReads(tree->foamSet.rhs, index);
+                Foam     lhs = tree->foamSet.lhs;
+                if (foamTag(lhs) == FOAM_Values) {
+                        foamIter(lhs, arg, {
+                                if (foamTag(*arg) != FOAM_Loc)
+                                        count +=
+                                                explicitLocalReads(*arg, index);
+                        });
+                }
+                else if (foamTag(lhs) != FOAM_Loc)
+                        count += explicitLocalReads(lhs, index);
+                return count;
+        }
+        unsigned count = 0;
+        foamIter(tree, arg, { count += explicitLocalReads(*arg, index); });
+        return count;
+}
+
+bool
+explicitChainStep(Foam statement, ExplicitChainStep &step,
+                  FoamChainNative &native, unsigned &hint)
+{
+        if (foamTag(statement) != FOAM_Set)
+                return false;
+        Foam lhs = statement->foamSet.lhs,
+             rhs = foamSkipNonAssoc(statement->foamSet.rhs);
+        if (foamTag(rhs) == FOAM_MFmt)
+                rhs = foamSkipNonAssoc(rhs->foamMFmt.value);
+        if (foamTag(lhs) != FOAM_Values || foamArgc(lhs) != 2 ||
+            foamTag(lhs->foamValues.argv[0]) != FOAM_Loc ||
+            foamTag(lhs->foamValues.argv[1]) != FOAM_Loc ||
+            foamTag(rhs) != FOAM_BCall || !foamIsNewBuiltin(rhs))
+                return false;
+        FoamOpInfo info{};
+        if (!foamOpInfo(rhs->foamBCall.op, info) || !info.orthogonal ||
+            !info.orthogonal->chain.hinted ||
+            info.orthogonal->chain.native == FoamChainNative::None)
+                return false;
+        FoamChainShape shape;
+        if (!foamChainShape(info, shape))
+                return false;
+        FoamTag payload = shape.payload, state = shape.state;
+        foamBuiltinValidate(rhs);
+        for (unsigned i = 0; i < info.argumentCount(); ++i)
+                if (gc0ExprType(rhs->foamBCall.argv[i]) !=
+                    info.argument(i).type)
+                        return false;
+        if (gc0ExprType(lhs->foamValues.argv[0]) != payload ||
+            gc0ExprType(lhs->foamValues.argv[1]) != state)
+                return false;
+        aldor::scalar::Constant value;
+        if (aldor::scalar::readConstant(
+                    rhs->foamBCall.argv[info.argumentCount() - 1], value) !=
+                    aldor::scalar::Refusal::None ||
+            value.carrier != FOAM_Bits2)
+                return false;
+        hint = unsigned(value.bits.lo);
+        native = info.orthogonal->chain.native;
+        unsigned id = 0;
+        if (info.orthogonal->chain.identified) {
+                aldor::scalar::Constant identity;
+                if (aldor::scalar::readConstant(
+                            rhs->foamBCall.argv[info.argumentCount() - 2],
+                            identity) != aldor::scalar::Refusal::None ||
+                    identity.carrier != FOAM_Bits32 || !identity.bits.lo)
+                        return false;
+                id = unsigned(identity.bits.lo);
+        }
+        step = {rhs,
+                lhs->foamValues.argv[0],
+                lhs->foamValues.argv[1],
+                statement,
+                payload,
+                id};
+        return step.low->foamLoc.index != step.state->foamLoc.index;
+}
+
+// Classification may see through an existing proven representation copy;
+// emitted operands keep their original expressions and evaluation semantics.
+Foam
+explicitScalarLeaf(Foam f)
+{
+        for (;;) {
+                if (foamTag(f) == FOAM_NonAssoc)
+                        f = f->foamNonAssoc.expr;
+                else if (foamTag(f) == FOAM_Cast &&
+                         ofIsBitPreservingCast(f, gcvProg, gcvFmt,
+                                               optScalarTarget()))
+                        f = f->foamCast.expr;
+                else
+                        return f;
+        }
+}
+
+bool
+explicitMentions(Foam tree, const std::set<AInt> &variables)
+{
+        if (foamTag(tree) == FOAM_Loc && variables.count(tree->foamLoc.index))
+                return true;
+        foamIter(tree, arg, {
+                if (explicitMentions(*arg, variables))
+                        return true;
+        });
+        return false;
+}
+
+CCode
+explicitMany(const StoRootVector<CCode> &values)
+{
+        CCode node = ccoNewNode(CCO_Many, values.size());
+        for (unsigned i = 0; i < values.size(); ++i)
+                ccoArgv(node)[i] = values[i];
+        return node;
+}
+CCode
+explicitOperand(const std::string &name, const char *constraint, CCode expr)
+{
+        return ccoNewNodeT(CCO_AsmOperand, 3, ccoIdOf(name.c_str()),
+                           ccoIdOf(constraint), expr);
+}
+CCode
+explicitFragment(const std::string &name, const char *first,
+                 const char *second = nullptr, const char *third = nullptr)
+{
+        CCode args = ccoNewNode(CCO_Many, third ? 3 : second ? 2 : 1);
+        ccoArgv(args)[0] = ccoStringOf(first);
+        if (second)
+                ccoArgv(args)[1] = ccoStringOf(second);
+        if (third)
+                ccoArgv(args)[2] = ccoStringOf(third);
+        return ccoFCall(ccoIdOf(name.c_str()), args);
+}
+}
+
+/* Preserve a general conditional reduction as a native control-flow edge.
+ *
+ *   if unsigned(x)>=d goto correction;
+ *   ...
+ * correction: x:=x-d; [one or two other total local scalar updates]; goto join;
+ *
+ * The original FOAM remains unchanged. This C-only selection prevents native
+ * if-conversion from lengthening the loop-carried x dependence with unconditional
+ * select/subtract work. It applies to bounded reduction/normalization in ordinary
+ * programs, not a particular divisor, arithmetic library or benchmark. The
+ * side block must contain only local, total scalar assignments and a join edge;
+ * no memory, call, exception, root or evaluation order is moved. A corresponding
+ * x-d update establishes the semantic class; it does not prove branch rarity.
+ * Require coupled updates: a single correction can normally use one native
+ * conditional select, whereas forcing a branch can be substantially worse for
+ * unpredictable inputs. Coupled corrections retain the selected branch policy.
+ * Selection is an opt-in profitability choice, independent of legality.
+ *
+ * The authoritative comparison signature supplies the arithmetic width. Only
+ * unsigned32/64 GE is initially selected. Pointer and induction widths play no
+ * role. The target macro keeps CMP/branch in one asm goto, with cc and every C
+ * successor declared; unsupported targets retain the exact ordinary C If.
+ */
+local CCode
+gc0ReductionBranch(Foam seq, Foam branch)
+{
+        // GCC-expression lowering may sequence FP boxing and other effectful
+        // casts into the enclosing statement list. Both target alternatives
+        // must be total scalar trees before constructing either C alternative.
+        if (!gc0ScalarUnsequenced(branch->foamIf.test))
+                return nullptr;
+        auto strip = [](Foam value) {
+                for (;;) {
+                        if (foamTag(value) == FOAM_Cast)
+                                value = value->foamCast.expr;
+                        else if (foamTag(value) == FOAM_NonAssoc)
+                                value = value->foamNonAssoc.expr;
+                        else
+                                return value;
+                }
+        };
+        Foam test = strip(branch->foamIf.test);
+        if (foamTag(test) != FOAM_BCall || !foamIsNewBuiltin(test))
+                return nullptr;
+        FoamOpInfo info{};
+        if (!foamOpInfo(test->foamBCall.op, info) ||
+            foamOpFamily(info.selector) != unsigned(FoamOpFamily::Nat) ||
+            aldor::scalar::operation(info.selector) !=
+                    aldor::scalar::Operation::GE ||
+            info.argumentCount() != 2)
+                return nullptr;
+        unsigned width = foamNativeArithmeticWidth(info.argument(0).type);
+        if (!width)
+                return nullptr;
+        foamBuiltinValidate(test);
+        Foam x = strip(test->foamBCall.argv[0]),
+             d = strip(test->foamBCall.argv[1]);
+        if ((foamTag(x) != FOAM_Loc && foamTag(x) != FOAM_Par) ||
+            (foamTag(d) != FOAM_Loc && foamTag(d) != FOAM_Par &&
+             !foamIsScalarLiteralTag(foamTag(d))))
+                return nullptr;
+        // Use the actual C-generation sequence. Explicit-return safety may
+        // copy a program body; the original Prog body then has different node
+        // identities even though its mathematical control flow is unchanged.
+        if (foamTag(seq) != FOAM_Seq)
+                return nullptr;
+        int label = -1, position = -1;
+        for (int i = 0; i < foamArgc(seq); ++i) {
+                Foam item = seq->foamSeq.argv[i];
+                if (item == branch)
+                        position = i;
+                if (foamTag(item) == FOAM_Label &&
+                    item->foamLabel.label == branch->foamIf.label)
+                        label = i;
+        }
+        if (position < 0 || label <= position)
+                return nullptr;
+        bool reduction = false, join = false;
+        unsigned updates = 0;
+        for (int i = label + 1; i < foamArgc(seq); ++i) {
+                Foam item = seq->foamSeq.argv[i];
+                if (foamTag(item) == FOAM_NOp)
+                        continue;
+                if (foamTag(item) == FOAM_Goto) {
+                        join = true;
+                        break;
+                }
+                if (foamTag(item) != FOAM_Set ||
+                    foamTag(item->foamSet.lhs) != FOAM_Loc ||
+                    !gc0ScalarUnsequenced(item->foamSet.rhs) || ++updates > 3)
+                        return nullptr;
+                Foam       rhs = strip(item->foamSet.rhs);
+                FoamOpInfo arithmetic{};
+                if (foamEqual(strip(item->foamSet.lhs), x) &&
+                    foamTag(rhs) == FOAM_BCall && foamIsNewBuiltin(rhs) &&
+                    foamOpInfo(rhs->foamBCall.op, arithmetic) &&
+                    foamOpFamily(arithmetic.selector) ==
+                            unsigned(FoamOpFamily::Nat) &&
+                    aldor::scalar::operation(arithmetic.selector) ==
+                            aldor::scalar::Operation::Sub &&
+                    arithmetic.resultCount() == 1 &&
+                    arithmetic.result(0).type == info.argument(0).type &&
+                    foamEqual(strip(rhs->foamBCall.argv[0]), x) &&
+                    foamEqual(strip(rhs->foamBCall.argv[1]), d))
+                        reduction = true;
+        }
+        if (!join || !reduction || updates < 2)
+                return nullptr;
+        Foam args[] = {test->foamBCall.argv[0], test->foamBCall.argv[1]};
+        StoRootVector<CCode> inputs;
+        for (unsigned i = 0; i < 2; ++i)
+                inputs.push_back(explicitOperand(i ? "b" : "a",
+                                                 "FOAMC_CHAIN64_INPUT",
+                                                 gccExpr(args[i])));
+        CCode labelCode = gc0VarId("L", branch->foamIf.label);
+        CCode native = ccoNewNodeT(
+                CCO_AsmGoto, 5,
+                ccoMany1(ccoIdOf(width == 32 ? "FOAMC_REDUCTION_BRANCH32"
+                                             : "FOAMC_REDUCTION_BRANCH64")),
+                ccoMany0(), explicitMany(inputs), ccoMany1(ccoStringOf("cc")),
+                ccoMany1(labelCode));
+        CCode ordinary = ccoIf(gccExpr(branch->foamIf.test),
+                               ccoGoto(gc0VarId("L", branch->foamIf.label)),
+                               CCode(nullptr));
+        return ccoCompound(ccoMany5(
+                ccoCppLine(ccoIdOf("if"),
+                           ccoIdOf("FOAMC_NATIVE_REDUCTION_BRANCH")),
+                ccoStat(native), ccoCppLine(ccoIdOf("else"), ccoIdOf("")),
+                ordinary, ccoCppLine(ccoIdOf("endif"), ccoIdOf(""))));
+}
+
+/* Select a pair of conditional scalar corrections using one comparison.
+ *
+ *   if unsigned(a)>b then { q:=q +/- 1; r:=r +/- d; }
+ *
+ * This ordinary counter/value adjustment is useful for normalization and
+ * bounded correction, independently of division. The flat CFG must have a
+ * direct fallthrough join and an out-of-line arm containing exactly two total
+ * unsigned self-updates and a jump to that join. Only the If is replaced; its
+ * original target remains valid for any other incoming edges. Capture all old
+ * operands first. Both updates are predicated, so fallthrough joins with exactly
+ * the same values. No memory, effect, exception or evaluation order is moved.
+ *
+ * GenC expresses the mathematical GT relation, not a condition-code convention.
+ * The authoritative target fragments choose reversed CMP operands: its borrow
+ * flag realizes GT and permits a conditional decrement with SBC, or increment
+ * with CINC. The other update uses a nonflag arithmetic instruction and CSEL.
+ * All flags stay inside ONE asm. Tied early-clobber outputs protect live inputs;
+ * reusing a destination as a comparison operand avoids a duplicate register.
+ * Ordinary root mirrors are committed before another collection point.
+ *
+ * Only representation-preserving32/64-bit local updates are admitted. Other
+ * shapes, widths and targets retain their original C flow. Profitability is an
+ * opt-in choice, separate from legality; no branch-frequency assertion, new
+ * computational type, native IR or FOAM instruction is introduced. The later
+ * conditional reduction remains a separate real CFG edge, selected by the same
+ * native lowering policy rather than falsely treating a word remainder as carry.
+ */
+local CCode
+gc0ConditionalCorrection(Foam seq, int at, int &consumed)
+{
+        if (!optIsNativeChainWanted() || at + 1 >= foamArgc(seq))
+                return nullptr;
+        Foam branch = seq->foamSeq.argv[at], join = seq->foamSeq.argv[at + 1];
+        if (foamTag(branch) != FOAM_If || foamTag(join) != FOAM_Label ||
+            !gc0ScalarUnsequenced(branch->foamIf.test))
+                return nullptr;
+        auto strip = [](Foam v) {
+                while (foamTag(v) == FOAM_Cast || foamTag(v) == FOAM_NonAssoc)
+                        v = foamTag(v) == FOAM_Cast ? v->foamCast.expr
+                                                    : v->foamNonAssoc.expr;
+                return v;
+        };
+        Foam       test = strip(branch->foamIf.test);
+        FoamOpInfo predicate{};
+        if (foamTag(test) != FOAM_BCall || !foamIsNewBuiltin(test) ||
+            !foamOpInfo(test->foamBCall.op, predicate) ||
+            foamOpFamily(predicate.selector) != unsigned(FoamOpFamily::Nat))
+                return nullptr;
+        const auto condition = aldor::scalar::operation(predicate.selector);
+        if (condition != aldor::scalar::Operation::GT)
+                return nullptr;
+        unsigned width = foamNativeArithmeticWidth(predicate.argument(0).type);
+        if (!width)
+                return nullptr;
+        int label = -1;
+        for (int i = at + 2; i < foamArgc(seq); ++i)
+                if (foamTag(seq->foamSeq.argv[i]) == FOAM_Label &&
+                    seq->foamSeq.argv[i]->foamLabel.label ==
+                            branch->foamIf.label) {
+                        label = i;
+                        break;
+                }
+        if (label < 0 || label + 3 >= foamArgc(seq))
+                return nullptr;
+        Foam update = seq->foamSeq.argv[label + 1],
+             other = seq->foamSeq.argv[label + 2],
+             edge = seq->foamSeq.argv[label + 3];
+        if (foamTag(update) != FOAM_Set ||
+            foamTag(update->foamSet.lhs) != FOAM_Loc ||
+            foamTag(other) != FOAM_Set ||
+            foamTag(other->foamSet.lhs) != FOAM_Loc ||
+            foamTag(edge) != FOAM_Goto ||
+            edge->foamGoto.label != join->foamLabel.label ||
+            foamEqual(update->foamSet.lhs, other->foamSet.lhs))
+                return nullptr;
+        auto arithmetic = [&](Foam statement, FoamOpInfo &info) -> Foam {
+                Foam rhs = explicitScalarLeaf(statement->foamSet.rhs);
+                if (foamTag(rhs) != FOAM_BCall || !foamIsNewBuiltin(rhs) ||
+                    !foamOpInfo(rhs->foamBCall.op, info) ||
+                    foamOpFamily(info.selector) !=
+                            unsigned(FoamOpFamily::Nat) ||
+                    foamOpMode(info.selector) !=
+                            unsigned(FoamOpMode::Ordinary) ||
+                    info.argumentCount() != 2 || info.resultCount() != 1 ||
+                    info.result(0).type != predicate.argument(0).type ||
+                    !gc0ScalarUnsequenced(statement->foamSet.rhs) ||
+                    !foamEqual(explicitScalarLeaf(rhs->foamBCall.argv[0]),
+                               statement->foamSet.lhs))
+                        return nullptr;
+                FoamTag t = gc0ExprType(statement->foamSet.lhs);
+                if (t != info.result(0).type &&
+                    !(t == FOAM_Word && optScalarTarget().wordWidth == width))
+                        return nullptr;
+                return rhs;
+        };
+        FoamOpInfo trueInfo{}, falseInfo{};
+        Foam       trueRhs = arithmetic(update, trueInfo),
+                   falseRhs = arithmetic(other, falseInfo);
+        if (!trueRhs || !falseRhs)
+                return nullptr;
+        auto unitOp = aldor::scalar::operation(trueInfo.selector);
+        if (unitOp != aldor::scalar::Operation::Add &&
+            unitOp != aldor::scalar::Operation::Sub)
+                return nullptr;
+        aldor::scalar::Constant one;
+        if (aldor::scalar::readConstant(trueRhs->foamBCall.argv[1], one) !=
+                    aldor::scalar::Refusal::None ||
+            one.bits.lo != 1 || one.bits.hi)
+                return nullptr;
+        auto falseOp = aldor::scalar::operation(falseInfo.selector);
+        if (falseOp != aldor::scalar::Operation::Add &&
+            falseOp != aldor::scalar::Operation::Sub)
+                return nullptr;
+        // Source order updates q before evaluating r's adjustment. This native
+        // schedule evaluates r first; it is legal only if that operand does not
+        // depend on the newly updated q. Representation-changing wrappers on
+        // either update were already rejected by explicitScalarLeaf above.
+        if (explicitMentions(falseRhs->foamBCall.argv[1],
+                             {update->foamSet.lhs->foamLoc.index}))
+                return nullptr;
+        StoRootVector<Foam> operands = {test->foamBCall.argv[0],
+                                        test->foamBCall.argv[1],
+                                        falseRhs->foamBCall.argv[1]};
+        for (Foam operand : operands) {
+                Foam ref = explicitScalarLeaf(operand);
+                if (foamTag(ref) != FOAM_Loc && foamTag(ref) != FOAM_Par &&
+                    !foamIsScalarLiteralTag(foamTag(ref)))
+                        return nullptr;
+        }
+        foamBuiltinValidate(test);
+        foamBuiltinValidate(trueRhs);
+        foamBuiltinValidate(falseRhs);
+        const std::string suffix = std::to_string(width);
+        CCode type = gc0TypeId(predicate.argument(0).type, emptyFormatSlot);
+        CCode q = gc0GetTmp(ccoCopy(type)), r = gc0GetTmp(ccoCopy(type)),
+              tmp = gc0GetTmp(ccoCopy(type));
+        StoRootVector<CCode> code, inputs, outputs, fragments;
+        code.push_back(
+                ccoStat(ccoAsst(ccoCopy(q), gccExpr(update->foamSet.lhs))));
+        code.push_back(
+                ccoStat(ccoAsst(ccoCopy(r), gccExpr(other->foamSet.lhs))));
+        outputs.push_back(
+                explicitOperand("q", "FOAMC_CHAIN64_RESULT", ccoCopy(q)));
+        outputs.push_back(
+                explicitOperand("r", "FOAMC_CHAIN64_RESULT", ccoCopy(r)));
+        outputs.push_back(explicitOperand("tmp", "FOAMC_CHAIN64_SCRATCH", tmp));
+        std::array<std::string, 3> names;
+        for (unsigned i = 0; i < operands.size(); ++i) {
+                Foam ref = explicitScalarLeaf(operands[i]);
+                if (foamEqual(ref, update->foamSet.lhs))
+                        names[i] = "q";
+                else if (foamEqual(ref, other->foamSet.lhs))
+                        names[i] = "r";
+                else {
+                        names[i] = "a" + std::to_string(i);
+                        inputs.push_back(explicitOperand(names[i],
+                                                         "FOAMC_CHAIN64_INPUT",
+                                                         gccExpr(operands[i])));
+                }
+        }
+        fragments.push_back(explicitFragment("FOAMC_COMPARE" + suffix + "_GT",
+                                             names[0].c_str(),
+                                             names[1].c_str()));
+        fragments.push_back(explicitFragment(
+                "FOAMC_ARITH" + suffix +
+                        (falseOp == aldor::scalar::Operation::Add ? "_ADD"
+                                                                  : "_SUB"),
+                "tmp", "r", names[2].c_str()));
+        fragments.push_back(explicitFragment("FOAMC_SELECT" + suffix + "_GT",
+                                             "r", "tmp", "r"));
+        fragments.push_back(explicitFragment(
+                (unitOp == aldor::scalar::Operation::Add ? "FOAMC_INCREMENT"
+                                                         : "FOAMC_DECREMENT") +
+                        suffix + "_GT",
+                "q"));
+        code.push_back(ccoStat(ccoNewNodeT(
+                CCO_Asm, 4, explicitMany(fragments), explicitMany(outputs),
+                explicitMany(inputs), ccoStringOf("cc"))));
+        code.push_back(
+                ccoStat(ccoAsst(gccRef(update->foamSet.lhs), ccoCopy(q))));
+        if (CCode root = gc0RootStore(update->foamSet.lhs))
+                code.push_back(ccoStat(root));
+        code.push_back(
+                ccoStat(ccoAsst(gccRef(other->foamSet.lhs), ccoCopy(r))));
+        if (CCode root = gc0RootStore(other->foamSet.lhs))
+                code.push_back(ccoStat(root));
+        StoRootVector<CCode> all;
+        all.push_back(ccoCppLine(ccoIdOf("if"),
+                                 ccoIdOf("FOAMC_NATIVE_REDUCTION_BRANCH")));
+        all.push_back(ccoCompound(explicitMany(code)));
+        all.push_back(ccoCppLine(ccoIdOf("else"), ccoIdOf("")));
+        all.push_back(ccoStat(gccIf(branch)));
+        all.push_back(ccoCppLine(ccoIdOf("endif"), ccoIdOf("")));
+        consumed = 1;
+        return ccoCompound(explicitMany(all));
+}
+
+local CCode
+gc0ExplicitChain(Foam seq, int at, int &consumed)
+{
+        ExplicitChainSteps steps;
+        FoamChainTrees     region;
+        FoamChainNative    kind = FoamChainNative::None;
+        std::set<AInt>     assigned;
+        bool finished=false;
+        for (int i = at; i < foamArgc(seq) && steps.size() < 8; ++i) {
+                ExplicitChainStep step{};
+                FoamChainNative   next;
+                unsigned          hint;
+                Foam              statement = foamArgv(seq)[i].code;
+                if (!explicitChainStep(statement, step, next, hint)) {
+                        // Hoist only independent, total local computation into
+                        // the operand prefix. Memory and effects remain barriers.
+                        // This handles address arithmetic in a previously proved
+                        // scheduled branch without duplicating its alias proof.
+                        if (steps.empty())
+                                return nullptr;
+                        if (foamTag(statement) == FOAM_NOp) {
+                                region.push_back(statement);
+                                continue;
+                        }
+                        if (foamTag(statement) != FOAM_Set ||
+                            foamTag(statement->foamSet.lhs) != FOAM_Loc ||
+                            assigned.count(
+                                    statement->foamSet.lhs->foamLoc.index) ||
+                            !gc0ScalarUnsequenced(statement->foamSet.rhs) ||
+                            explicitMentions(statement->foamSet.rhs, assigned))
+                                return nullptr;
+                        region.push_back(statement);
+                        continue;
+                }
+                bool product=next==FoamChainNative::MulAdd;
+                if (steps.empty()
+                            ? (hint != FiChainFirst &&
+                               !(product && hint == FiChainMiddle))
+                            : (next != kind || step.id != steps.front().id ||
+                               step.payload != steps.front().payload ||
+                               (hint != FiChainMiddle && hint != FiChainLast) ||
+                               !foamEqual(explicitScalarLeaf(
+                                                  step.call->foamBCall.argv[0]),
+                                          steps.back().state)))
+                        return nullptr;
+                for (int a = steps.empty() ? 0 : 1; a < (product ? 4 : 3);
+                     ++a) {
+                        Foam operand = explicitScalarLeaf(
+                                step.call->foamBCall.argv[a]);
+                        if (foamTag(operand) != FOAM_Loc &&
+                            foamTag(operand) != FOAM_Par &&
+                            !foamIsScalarLiteralTag(foamTag(operand)))
+                                return nullptr;
+                        if (foamTag(operand) == FOAM_Loc &&
+                            assigned.count(operand->foamLoc.index))
+                                return nullptr;
+                }
+                kind = next;
+                steps.push_back(step);
+                region.push_back(statement);
+                assigned.insert(step.low->foamLoc.index);
+                assigned.insert(step.state->foamLoc.index);
+                if (hint == FiChainLast) {
+                        finished = true;
+                        break;
+                }
+                if (product && steps.size() == 4) {
+                        finished = true;
+                        break;
+                }
+        }
+        if (!finished || steps.size() < 2)
+                return nullptr;
+        for (unsigned i = 0; i + 1 < steps.size(); ++i) {
+                AInt index = steps[i].state->foamLoc.index;
+                // The final definition is copied out normally. Other carry
+                // locals may disappear only if this region owns every read.
+                if (index == steps.back().state->foamLoc.index)
+                        continue;
+                unsigned inside = 0;
+                for (Foam statement : region)
+                        inside += explicitLocalReads(statement, index);
+                if (explicitLocalReads(gcvChainReadScope
+                                               ? gcvChainReadScope
+                                               : gcvProg->foamProg.body,
+                                       index) != inside)
+                        return nullptr;
+        }
+        consumed = region.size();
+        bool product=kind==FoamChainNative::MulAdd;
+        const std::string op = kind == FoamChainNative::Add ? "ADD" : "SUB";
+        const std::string prefix =
+                "FOAMC_CHAIN" +
+                std::to_string(foamFixedBitWidth(steps.front().payload)) + "_";
+        StoRootVector<CCode> code, templates, accumulations, outputs, inputs;
+        // These temporaries live for the entire enclosing FOAM statement. No
+        // operation in the accepted region allocates or reaches a GC point.
+        CCode carryIn =
+                gc0GetTmp(gc0TypeId(steps.front().payload, emptyFormatSlot));
+        CCode carryOut =
+                product ? nullptr
+                        : gc0GetTmp(gc0TypeId(FOAM_Bits1, emptyFormatSlot));
+        code.push_back(ccoCppLine(ccoIdOf("if"),
+                                  ccoIdOf(("FOAMC_NATIVE_CHAIN" +
+                                           std::to_string(foamFixedBitWidth(
+                                                   steps.front().payload)))
+                                                  .c_str())));
+        CCode incoming =
+                ccoCast(gc0TypeId(steps.front().payload, emptyFormatSlot),
+                        gccExpr(steps[0].call->foamBCall.argv[0]));
+        if (!product)
+                incoming = ccoAnd(incoming, ccoIntOf(1));
+        code.push_back(ccoStat(ccoAsst(ccoCopy(carryIn), incoming)));
+        inputs.push_back(
+                explicitOperand("ci", "FOAMC_CHAIN64_INPUT", ccoCopy(carryIn)));
+        if (!product)
+                templates.push_back(
+                        explicitFragment(prefix + "IMPORT_" + op, "ci"));
+        StoRootVector<CCode> results;
+        unsigned             cursor = 0;
+        for (unsigned i = 0; i < steps.size(); ++i) {
+                while (region[cursor] != steps[i].statement) {
+                        Foam gap = region[cursor++];
+                        if (foamTag(gap) != FOAM_NOp)
+                                code.push_back(ccoStat(gc0Set(
+                                        gap->foamSet.lhs, gap->foamSet.rhs)));
+                }
+                ++cursor;
+                CCode result = gc0GetTmp(
+                        gc0TypeId(steps.front().payload, emptyFormatSlot));
+                CCode operand = gc0GetTmp(
+                        gc0TypeId(steps.front().payload, emptyFormatSlot));
+                code.push_back(ccoStat(
+                        ccoAsst(ccoCopy(result),
+                                gccExpr(steps[i].call->foamBCall
+                                                .argv[product ? 3 : 1]))));
+                code.push_back(ccoStat(
+                        ccoAsst(ccoCopy(operand),
+                                gccExpr(steps[i].call->foamBCall.argv[2]))));
+                std::string r = "r" + std::to_string(i),
+                            b = "b" + std::to_string(i);
+                outputs.push_back(explicitOperand(r, "FOAMC_CHAIN64_RESULT",
+                                                  ccoCopy(result)));
+                inputs.push_back(explicitOperand(b, "FOAMC_CHAIN64_INPUT",
+                                                 ccoCopy(operand)));
+                if (!product)
+                        templates.push_back(explicitFragment(
+                                prefix + op, r.c_str(), b.c_str()));
+                else {
+                        CCode high = gc0GetTmp(gc0TypeId(steps.front().payload,
+                                                         emptyFormatSlot));
+                        std::string h = "h" + std::to_string(i);
+                        outputs.push_back(explicitOperand(
+                                h, "FOAMC_CHAIN64_HIGH", ccoCopy(high)));
+                        templates.push_back(explicitFragment(
+                                "FOAMC_CHAIN64_PRODUCT", r.c_str(), h.c_str(),
+                                b.c_str()));
+                        aldor::scalar::Constant a;
+                        bool                    zero =
+                                aldor::scalar::readConstant(
+                                        steps[i].call->foamBCall.argv[1], a) ==
+                                        aldor::scalar::Refusal::None &&
+                                !a.bits.lo && !a.bits.hi;
+                        if (!zero) {
+                                CCode addend = gc0GetTmp(
+                                        gc0TypeId(steps.front().payload,
+                                                  emptyFormatSlot));
+                                std::string name = "a" + std::to_string(i);
+                                code.push_back(ccoStat(
+                                        ccoAsst(ccoCopy(addend),
+                                                gccExpr(steps[i].call->foamBCall
+                                                                .argv[1]))));
+                                inputs.push_back(explicitOperand(
+                                        name, "FOAMC_CHAIN64_INPUT", addend));
+                                accumulations.push_back(explicitFragment(
+                                        "FOAMC_CHAIN64_ACCUMULATE", r.c_str(),
+                                        h.c_str(), name.c_str()));
+                        }
+                        std::string previous =
+                                i ? "h" + std::to_string(i - 1) : "ci";
+                        accumulations.push_back(explicitFragment(
+                                "FOAMC_CHAIN64_ACCUMULATE", r.c_str(),
+                                h.c_str(), previous.c_str()));
+                        carryOut = high;
+                }
+                results.push_back(result);
+        }
+        if (!product) {
+                outputs.push_back(explicitOperand("co", "FOAMC_CHAIN64_CARRY",
+                                                  ccoCopy(carryOut)));
+                templates.push_back(
+                        explicitFragment(prefix + "EXPORT_" + op, "co"));
+        }
+        else
+                templates.insert(templates.end(), accumulations.begin(),
+                                 accumulations.end());
+        code.push_back(ccoStat(ccoNewNodeT(
+                CCO_Asm, 4, explicitMany(templates), explicitMany(outputs),
+                explicitMany(inputs), ccoStringOf("cc"))));
+        for (unsigned i = 0; i < steps.size(); ++i)
+                code.push_back(ccoStat(
+                        ccoAsst(gccRef(steps[i].low), ccoCopy(results[i]))));
+        code.push_back(ccoStat(
+                ccoAsst(gccRef(steps.back().state), ccoCopy(carryOut))));
+        code.push_back(ccoCppLine(ccoIdOf("else"), ccoIdOf("")));
+        // Unsupported targets and the explicit portable control keep the same
+        // individual static-inline calls, including ordinary hint evaluation.
+        for (Foam statement : region)
+                code.push_back(ccoStat(gccCmd(statement)));
+        code.push_back(ccoCppLine(ccoIdOf("endif"), ccoIdOf("")));
+        return ccoCompound(explicitMany(code));
+}
+
 local CCode
 gccSeq(Foam foam)
 {
         int             i, nSeq;
         Foam            seqFoam;
         CCode           ccSeq;
+        int             multiTailAt = -1;
+        Foam            multiTailCall = NULL;
+        int             multiTailFmt = emptyFormatSlot;
 
         nSeq  = foamArgc(foam);
-        ccSeq = ccoNewNode(CCO_Many, nSeq);
+        if (optIsMustTailWanted() && gc0UniformEligible(gcvProg) && nSeq >= 2) {
+                Foam set = foamArgv(foam)[nSeq-2].code;
+                Foam ret = foamArgv(foam)[nSeq-1].code;
+                if (foamTag(set) == FOAM_Set && foamTag(ret) == FOAM_Return &&
+                    foamTag(foamSkipNonAssoc(set->foamSet.lhs)) == FOAM_Values &&
+                    foamTag(foamSkipNonAssoc(ret->foamReturn.value)) == FOAM_Values &&
+                    foamTag(foamSkipNonAssoc(set->foamSet.rhs)) == FOAM_MFmt) {
+                        Foam lhs = foamSkipNonAssoc(set->foamSet.lhs);
+                        Foam values = foamSkipNonAssoc(ret->foamReturn.value);
+                        Foam mfmt = foamSkipNonAssoc(set->foamSet.rhs);
+                        Foam candidate = foamSkipNonAssoc(mfmt->foamMFmt.value);
+                        bool same = foamArgc(lhs) == foamArgc(values);
+                        for (int j = 0; same && j < foamArgc(lhs); ++j)
+                                same = foamEqual(foamArgv(lhs)[j].code,
+                                                 foamArgv(values)[j].code);
+                        if (same && (foamTag(candidate) == FOAM_CCall ||
+                                     foamTag(candidate) == FOAM_OCall) &&
+                            gc0UniformMultiTailEligible(candidate,
+                                                       mfmt->foamMFmt.format)) {
+                                multiTailAt = nSeq-2;
+                                multiTailCall = candidate;
+                                multiTailFmt = mfmt->foamMFmt.format;
+                        }
+                }
+        }
+        ccSeq = ccoNewNode(CCO_Many, nSeq - (multiTailAt >= 0 ? 1 : 0));
         for (i = 0; i < nSeq; i++) {
+                if (i == multiTailAt) {
+                        CCode tail =
+                                foamTag(multiTailCall) == FOAM_CCall
+                                        ? gc0UniformClosureReturn(multiTailCall,
+                                                                  multiTailFmt)
+                                        : ccoNewNodeT(
+                                                  CCO_MustTailReturn, 1,
+                                                  gc0FunOCall0(
+                                                          multiTailCall,
+                                                          foamArgc(
+                                                                  multiTailCall) -
+                                                                  3,
+                                                          emptyFormatSlot));
+                        ccoArgv(ccSeq)[i] = ccoStat(tail);
+                        gc0AddTopLevelStmt(gcvStmts, ccoArgv(ccSeq)[i]);
+                        i++;
+                        while (gcvNestUsed) {
+                                gcvNestFree = listCons<CCode>(car(gcvNestUsed),
+                                                              gcvNestFree);
+                                gcvNestUsed = cdr(gcvNestUsed);
+                        }
+                        continue;
+                }
+                if (multiTailAt >= 0 && i == multiTailAt + 1)
+                        continue;
                 gcvisStmtFCall = 0;
                 seqFoam = foamArgv(foam)[i].code;
+                if (gcvSchedules) {
+                        if (const auto *plan =
+                                    gcvSchedules->find(gcvProg, seqFoam)) {
+                                CCode block = gc0ScheduleBlock(*plan);
+                                ccoArgv(ccSeq)[i] = block;
+                                gc0AddTopLevelStmt(gcvStmts, block);
+                                // The plan replaces these statements, not the
+                                // original block's final control-flow edge.
+                                int last = i + foamArgc(plan->original) - 1;
+                                while (i < last)
+                                        ccoArgv(ccSeq)[++i] =
+                                                ccoStat(CCode(nullptr));
+                                continue;
+                        }
+                }
+                int   composed = 0;
+                CCode conditional = gc0ConditionalCorrection(foam, i, composed);
+                if (!conditional && optIsNativeChainWanted() &&
+                    foamTag(seqFoam) == FOAM_If) {
+                        conditional = gc0ReductionBranch(foam, seqFoam);
+                        if (conditional)
+                                composed = 1;
+                }
+                if (CCode block = conditional) {
+                        ccoArgv(ccSeq)[i] = block;
+                        gc0AddTopLevelStmt(gcvStmts, block);
+                        int last = i + composed - 1;
+                        while (i < last)
+                                ccoArgv(ccSeq)[++i] = ccoStat(CCode(nullptr));
+                        while (gcvNestUsed) {
+                                gcvNestFree = listCons<CCode>(car(gcvNestUsed),
+                                                              gcvNestFree);
+                                gcvNestUsed = cdr(gcvNestUsed);
+                        }
+                        continue;
+                }
+                if (CCode block = gc0ExplicitChain(foam, i, composed)) {
+                        ccoArgv(ccSeq)[i] = block;
+                        gc0AddTopLevelStmt(gcvStmts, block);
+                        int last = i + composed - 1;
+                        while (i < last)
+                                ccoArgv(ccSeq)[++i] = ccoStat(CCode(nullptr));
+                        while (gcvNestUsed) {
+                                gcvNestFree = listCons<CCode>(car(gcvNestUsed),
+                                                              gcvNestFree);
+                                gcvNestUsed = cdr(gcvNestUsed);
+                        }
+                        continue;
+                }
                 /* These automatically generate a statement. */
                 if (!isStmt(foamTag(seqFoam))) {
                         ccoArgv(ccSeq)[i] = gc0SeqStmt(foam, i);
@@ -3182,7 +6250,25 @@ gccSeq(Foam foam)
                                 gc0AddTopLevelStmt(gcvStmts, ccoArgv(ccSeq)[i]);
                 }
                 else {
-                        ccoArgv(ccSeq)[i] = ccoStat(gccCmd(seqFoam));
+                        CCode statement = gccCmd(seqFoam);
+                        /* gccCmd also serves assignment operands. Explicitly
+                         * discard value-only casts/member/array reads only at
+                         * this boundary, retaining effectful base expressions. */
+                        Foam value = seqFoam;
+                        while (foamTag(value) == FOAM_NonAssoc)
+                                value = foamArgv(value)[0].code;
+                        CCode expression = statement;
+                        while (expression && ccoTag(expression) == CCO_Paren)
+                                expression = ccoArgv(expression)[0];
+                        /* A multiple assignment can already have emitted its
+                         * statements and legitimately return no expression. */
+                        if (expression && (foamTag(value) == FOAM_Cast ||
+                            ccoTag(expression) == CCO_Cast ||
+                            ccoTag(expression) == CCO_PointsTo ||
+                            ccoTag(expression) == CCO_Dot ||
+                            ccoTag(expression) == CCO_ARef))
+                                statement = ccoCast(ccoVoid(), statement);
+                        ccoArgv(ccSeq)[i] = ccoStat(statement);
                         gc0AddTopLevelStmt(gcvStmts, ccoArgv(ccSeq)[i]);
                 }
                 ccoPos(ccoArgv(ccSeq)[i]) = foamPos(seqFoam);
@@ -3203,11 +6289,326 @@ gccSeq(Foam foam)
  ****************************************************************************/
 
 local CCode
+gccBitsLiteral(Foam foam, bool staticInitializer)
+{
+        int      width = foamFixedBitWidth(foamTag(foam));
+        uint64_t lo = 0, hi = 0;
+        for (int i = 0; i < foamArgc(foam); ++i) {
+                uint64_t byte = foamArgv(foam)[i].data & 255;
+                if (i < 8)
+                        lo |= byte << (8 * i);
+                else
+                        hi |= byte << (8 * (i - 8));
+        }
+        if (width < 8)
+                lo &= (1U << width) - 1;
+        std::string l = "UINT64_C(" + std::to_string(lo) + ")";
+        std::string h = "UINT64_C(" + std::to_string(hi) + ")";
+        if (width == 128) {
+                if (staticInitializer)
+                        return ccoInit(ccoMany2(ccoIdOf(l.c_str()),
+                                                ccoIdOf(h.c_str())));
+                /* Protect the comma when this primary expression is a macro argument. */
+                return ccoIdOf(("((FiBits128){" + l + "," + h + "})").c_str());
+        }
+        return ccoCast(gc0TypeId(foamTag(foam), emptyFormatSlot),
+                       ccoIdOf(l.c_str()));
+}
+
+/* A temporary aggregate is a by-value carrier, never a box or allocation. */
+local CCode
+gc0BitsPack(Foam foam)
+{
+        CCode cc = gccExpr(foam);
+        return foamFixedBitWidth(gc0ExprType(foam)) == 128
+                       ? cc
+                       : ccoFCall(ccoIdOf("fiBitsFrom64"),
+                                  ccoCast(ccoTypeIdOf("uint64_t"), cc));
+}
+local CCode
+gc0BitsResult(int type, CCode cc)
+{
+        if (foamFixedBitWidth(type) == 128)
+                return cc;
+        cc = ccoDot(cc, ccoIdOf("lo"));
+        return ccoCast(gc0TypeId(type, emptyFormatSlot), cc);
+}
+
+local void
+gc0BuiltinResultFormat(Foam scalar, int format)
+{
+        FoamOpInfo info{};
+        foamBuiltinValidate(scalar);
+        foamOpInfo(unsigned(foamArgv(scalar)[0].data), info);
+        if (info.resultCount() < 2 || format <= 0 || format >= foamArgc(gcvFmt))
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "scalar operation result format mismatch");
+        Foam decls = gcvFmt->foamDFmt.argv[format];
+        if (foamDDeclArgc(decls) != int(info.resultCount()))
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "scalar operation result format mismatch");
+        for (unsigned i = 0; i < info.resultCount(); ++i)
+                if (decls->foamDDecl.argv[i]->foamDecl.type !=
+                    info.result(i).type)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "scalar operation result format mismatch");
+}
+
+// B41.5b: a primitive implementation is independent of FOAM procedure
+// inlining. Only ordinary wrapping arithmetic and basic bitwise operations
+// admit these unsigned C99 expressions. Checked/saturating operations, shifts,
+// division, floating point and 128-bit values retain their numerical kernels.
+local CCode
+gccBitsValue(FoamTag type, CCode value)
+{
+        unsigned width = foamFixedBitWidth(type);
+        if (width < 8)
+                value = ccoAnd(value, ccoIntOf((1u << width) - 1));
+        return ccoCast(gc0TypeId(type, emptyFormatSlot), value);
+}
+
+local CCode
+gccScalarExpression(const FoamOpInfo &info, List<CCode> args)
+{
+        using aldor::scalar::Operation;
+        const unsigned family = foamOpFamily(info.selector);
+        if (info.resultCount() != 1 ||
+            foamOpMode(info.selector) != unsigned(FoamOpMode::Ordinary))
+                return nullptr;
+        unsigned width = foamFixedBitWidth(info.result(0).type);
+        if (!width || width > 64)
+                return nullptr;
+        Operation operation = aldor::scalar::operation(info.selector);
+        CCodeTag  tag;
+        // Unsigned order is a C99 relation, not a three-way comparison followed
+        // by a sign test. In particular GCC need not rediscover that identity
+        // in a NatW loop. The arguments retain their fixed-width carriers;
+        // neither the host width nor a Word/Bool representation is inferred.
+        if (family == unsigned(FoamOpFamily::Nat) &&
+            aldor::scalar::isPredicate(info.selector)) {
+                unsigned inputWidth = foamFixedBitWidth(info.argument(0).type);
+                if (inputWidth != 16 && inputWidth != 32 && inputWidth != 64)
+                        return nullptr;
+                switch (operation) {
+                case Operation::EQ:
+                        tag = CCO_EQ;
+                        break;
+                case Operation::NE:
+                        tag = CCO_NE;
+                        break;
+                case Operation::LT:
+                        tag = CCO_LT;
+                        break;
+                case Operation::LE:
+                        tag = CCO_LE;
+                        break;
+                case Operation::GT:
+                        tag = CCO_GT;
+                        break;
+                case Operation::GE:
+                        tag = CCO_GE;
+                        break;
+                default:
+                        return nullptr;
+                }
+                return gccBitsValue(
+                        info.result(0).type,
+                        ccoNewNodeT(
+                                tag, 2,
+                                gccBitsValue(info.argument(0).type, car(args)),
+                                gccBitsValue(info.argument(1).type,
+                                             car(cdr(args)))));
+        }
+        if (family == unsigned(FoamOpFamily::Int) ||
+            family == unsigned(FoamOpFamily::Nat)) {
+                if (width < 16)
+                        return nullptr;
+                switch (operation) {
+                case Operation::Add:
+                        tag = CCO_Plus;
+                        break;
+                case Operation::Sub:
+                        tag = CCO_Minus;
+                        break;
+                case Operation::Mul:
+                        tag = CCO_Star;
+                        break;
+                default:
+                        return nullptr;
+                }
+        }
+        else if (family == unsigned(FoamOpFamily::Bits)) {
+                switch (operation) {
+                case Operation::Not:
+                        tag = CCO_Not;
+                        break;
+                case Operation::And:
+                        tag = CCO_And;
+                        break;
+                case Operation::Or:
+                        tag = CCO_Or;
+                        break;
+                case Operation::Xor:
+                        tag = CCO_Xor;
+                        break;
+                default:
+                        return nullptr;
+                }
+        }
+        else
+                return nullptr;
+        // uint64_t is the fixed-width arithmetic carrier here, never Word.
+        // It prevents signed integer promotion overflow even for Bits16 Mul.
+        CCode a = ccoCast(ccoTypeIdOf("uint64_t"), car(args));
+        CCode value = tag == CCO_Not
+                              ? ccoNewNodeT(tag, 1, a)
+                              : ccoNewNodeT(tag, 2, a,
+                                            ccoCast(ccoTypeIdOf("uint64_t"),
+                                                    car(cdr(args))));
+        return gccBitsValue(info.result(0).type, value);
+}
+
+// Pure scalar expression trees need no temporary materialization. Refuse
+// memory reads, calls and unproved/trapping primitives: those need sequencing.
+local bool
+gc0ScalarUnsequenced(Foam value)
+{
+        int tag = foamTag(value);
+        if (foamIsScalarLiteralTag(tag) || tag == FOAM_Loc || tag == FOAM_Par ||
+            tag == FOAM_Glo || tag == FOAM_Const || tag == FOAM_Nil)
+                return true;
+        if (tag == FOAM_NonAssoc)
+                return gc0ScalarUnsequenced(value->foamNonAssoc.expr);
+        if (tag == FOAM_Cast) {
+                int from = gc0ExprType(value->foamCast.expr),
+                    to = value->foamCast.type;
+                // Integer/reference representation casts do not observe FP state.
+                if (from == FOAM_SFlo || from == FOAM_DFlo || to == FOAM_SFlo ||
+                    to == FOAM_DFlo)
+                        return false;
+                return gc0ScalarUnsequenced(value->foamCast.expr);
+        }
+        if (tag != FOAM_BCall || !foamIsNewBuiltin(value) ||
+            foamBuiltinMustEvaluate(value))
+                return false;
+        foamIter(value, arg, {
+                if (!gc0ScalarUnsequenced(*arg))
+                        return false;
+        });
+        return true;
+}
+
+local CCode
+gccBuiltinOp(Foam foam, bool multi)
+{
+        foamBuiltinValidate(foam);
+        FoamOpInfo info{};
+        foamOpInfo(unsigned(foamArgv(foam)[0].data), info);
+        if (info.support(FoamOpBackend::C99) != FoamOpSupport::Implemented)
+                comsgFatal(
+                        NULL, ALDOR_E_ExplicitMsg,
+                        strPrintf(
+                                "unsupported scalar operation %s in C99 backend",
+                                info.name()));
+        const NativeChainCall *cached =
+                gcvNativeStates ? gcvNativeStates->find(gcvProg, foam)
+                                : nullptr;
+        unsigned chainId = 0, chainPosition = FiChainSingle;
+        if (cached &&
+            (!info.orthogonal ||
+             info.orthogonal->chain.native != FoamChainNative::Divide ||
+             info.argument(0).type != FOAM_Bits64 ||
+             !chainIdentity(foam, chainId, chainPosition) ||
+             chainId != cached->slot || chainId == 0))
+                cached = nullptr;
+        bool sequence=false;
+        if (info.argumentCount() > 1)
+                for (unsigned i = 0; i < info.argumentCount(); ++i)
+                        if (!gc0ScalarUnsequenced(foamArgv(foam)[i + 1].code))
+                                sequence = true;
+        List<CCode> args = listNil<CCode>;
+        for (unsigned i = 0; i < info.argumentCount(); ++i) {
+                if (gc0ExprType(foamArgv(foam)[i + 1].code) !=
+                    info.argument(i).type)
+                        comsgFatal(
+                                NULL, ALDOR_E_ExplicitMsg,
+                                strPrintf(
+                                        "scalar operation %s operand %u: expected %s",
+                                        info.name(), i,
+                                        foamStr(info.argument(i).type)));
+                CCode value = gccExpr(foamArgv(foam)[i + 1].code);
+                if (sequence) {
+                        CCode temp = gc0GetTmp(gc0TypeId(info.argument(i).type,
+                                                         emptyFormatSlot));
+                        CCode assignment = ccoAsst(ccoCopy(temp), value);
+                        value = temp;
+                        // Evaluate once, left to right, in the enclosing FOAM
+                        // statement's prerequisite list (also inside Protect).
+                        gc0AddTopLevelStmt(gcvStmts, ccoStat(assignment));
+                }
+                // A successful composed chain bypasses this individual-call
+                // path. Otherwise ignore the advisory request, retaining the
+                // one-to-one Hint inline but selecting its ordinary None path.
+                // Effectful hints were already evaluated once, in order, by
+                // the sequencing prefix above; their effects must survive.
+                if (info.orthogonal && info.orthogonal->chain.hinted &&
+                    i + 1 == info.argumentCount())
+                        value = ccoIdOf(info.orthogonal->chain.identified
+                                                ? "FiChainSingle"
+                                                : "FiChainNone");
+                if (!(cached &&
+                      i >= info.argumentCount() - foamChainAnnotations(info)))
+                        args = listCons<CCode>(value, args);
+        }
+        if (cached) {
+                CCode &state = (*gcvNativeStateVars)[chainId];
+                if (!state) {
+                        // This cell lives across statements. Statement scratch
+                        // temporaries are recycled by gccSeq, so they cannot
+                        // own independent simultaneously live chain states.
+                        state = gc0MultVarId("T", gcvNLocs, "chainState");
+                        gc0AddUnSortedLocal(
+                                ccoDecl(ccoTypeIdOf("foamc_division_state64"),
+                                        ccoCopy(state)));
+                }
+                CCode input =
+                        cached->facts
+                                ? ccoCopy(state)
+                                : ccoFCall(ccoIdOf("foamc_division_empty64"),
+                                           ccoMany0());
+                args = listCons<CCode>(input, args);
+                args = listCons<CCode>(
+                        ccoIdOf(chainPosition == FiChainLast ? "FiChainLast"
+                                : cached->facts              ? "FiChainMiddle"
+                                                             : "FiChainFirst"),
+                        args);
+                args = listCons<CCode>(ccoIntOf(cached->facts), args);
+                args = listCons<CCode>(ccoPreAnd(ccoCopy(state)), args);
+        }
+        if (info.resultCount() > 1 && !multi)
+                for (unsigned i = 0; i < info.resultCount(); ++i)
+                        args = listCons<CCode>(ccoIntOf(0), args);
+        args = listNReverse<CCode>(args);
+        CCode call = cached ? nullptr : gccScalarExpression(info, args);
+        if (!call)
+                call = ccoFCall(
+                        ccoIdOf(cached ? "foamc_divstep64_chain"
+                                       : (std::string("foamc_") + info.name())
+                                                 .c_str()),
+                        gc0ListOf(CCO_Many, args));
+        listFree<CCode>(args);
+        return call;
+}
+
+local CCode
 gccExpr(Foam foam)
 {
         CCode   cc;
 
         switch (foamTag(foam)) {
+          case FOAM_NonAssoc:
+                cc = ccoParen(gccExpr(foamArgv(foam)[0].code));
+                break;
           case FOAM_BVal:
                 cc = gc0Builtin((FoamBValTag) foam->foamBVal.builtinTag, foam);
                 break;
@@ -3258,6 +6659,13 @@ gccExpr(Foam foam)
                 cc = gccVal(foam);
                 break;
         }
+        int width = 0;
+        if (foamIsRef(foam) || foamTag(foam) == FOAM_Cast ||
+            foamTag(foam) == FOAM_CCall || foamTag(foam) == FOAM_OCall ||
+            foamTag(foam) == FOAM_PCall)
+                width = foamFixedBitWidth(gc0ExprType(foam));
+        if (width && width < 8)
+                cc = gccBitsValue(FoamTag(gc0ExprType(foam)), cc);
         return cc;
 }
 
@@ -3274,7 +6682,14 @@ gccArrNew(Foam foam)
         CCode   ccArrIndex, ccFunName, ccCall;
 
         ccArrIndex = gccExpr(foam->foamANew.size);
-        ccFunName  = ccoIdOf(strConcat("fiArrNew_",
+        if (foamIsPointerFreeRepresentation(foam->foamANew.eltType)) {
+                ccFunName = ccoIdOf("fiArrNewScalar");
+                ccArrIndex = ccoStar(ccArrIndex,
+                                     ccoSizeof(gc0TypeId(foam->foamANew.eltType,
+                                                         emptyFormatSlot)));
+        }
+        else
+                ccFunName = ccoIdOf(strConcat("fiArrNew_",
                                        foamStr(foam->foamANew.eltType)));
         ccCall = ccoFCall(ccFunName, ccArrIndex);
         return ccoCast(gc0TypeId(FOAM_Ptr, emptyFormatSlot), ccCall);
@@ -3375,6 +6790,19 @@ gccRRFmt(Foam foam)
         return ccoCast(ccoTypeIdOf(gcFiWord), ccFmt);
 }
 
+/* Private generated-C caches are persistent roots too. Register their actual
+ * slots once in module initialization, before any cached value is produced. */
+local void
+gc0PersistentRoot(CCode slot)
+{
+        CCode base = ccoPreAnd(ccoCopy(slot));
+        CCode limit = ccoPlus(
+                ccoCast(ccoPostStar(ccoTypeIdOf("char")), ccoCopy(base)),
+                ccoSizeof(ccoCopy(slot)));
+        gc0AddLine(gcvExportedGloInitCC,
+                   ccoStat(ccoFCall(ccoIdOf("stoRootRegion"),
+                                    ccoMany2(base, limit))));
+}
 
 /* Store RRFmt in a C global for this module */
 local CCode
@@ -3421,6 +6849,7 @@ gc0RRFmt(CCode ccFmt, Foam rrfmt)
 
 
         /* Add its initialisation to the module init */
+        gc0PersistentRoot(ccname);
         ccset = ccoStatAsst(ccoCopy(ccname), ccFmt);
         gc0AddLine(gcvRRFmtCC, ccset);
 
@@ -3576,7 +7005,7 @@ gccFortranPCall(Foam *resultvar, int numresultvars, Foam foam, List<CCode> *clos
                  * wants to use it.
                  */
                 ccTmp = ccoPlus(ccoCopy(ccLenArg), ccoIdOf("1"));
-                ccArg = ccoCast(ccoCopy(ccType), ccoCopy(ccChrTmp));
+                ccArg = ccoCopy(ccChrTmp);
                 ccTmp = ccoMany3(ccArg, ccoCopy(ccType), ccTmp);
                 ccTmp = ccoFCall(ccoIdOf("fiARRNEW_Char"), ccTmp);
                 gc0AddTopLevelStmt(gcvStmts, ccoStat(ccTmp));
@@ -3617,8 +7046,8 @@ gccFortranPCall(Foam *resultvar, int numresultvars, Foam foam, List<CCode> *clos
                  * wants to use it.
                  */
                 ccTmp = ccoPlus(ccoCopy(ccLenArg), ccoIdOf("1"));
-                ccArg = ccoCast(ccoCopy(ccType), ccoCopy(ccName));
-                ccTmp = ccoMany3(ccArg, ccoCopy(ccType), ccTmp);
+                ccArg = ccoCopy(ccName);
+                ccTmp = ccoMany3(ccArg, ccoTypeIdOf(gcFiWord), ccTmp);
                 ccTmp = ccoFCall(ccoIdOf("fiARRNEW_Char"), ccTmp);
                 gc0AddTopLevelStmt(gcvStmts, ccoStat(ccTmp));
 
@@ -3792,6 +7221,12 @@ gccFortranPCall(Foam *resultvar, int numresultvars, Foam foam, List<CCode> *clos
                    default:
                         break;
                 }
+                // Ordinary Fortran arguments use the existing Word address
+                // carrier. Optimized FOAM may expose a Rec/Arr here after
+                // removing a redundant cast; make the prototype boundary
+                // explicit instead of relying on an unprototyped C call.
+                if (argtype != FTN_FnParam)
+                        ccArg = ccoCast(ccoTypeIdOf(gcFiWord), ccArg);
                 mainargs = listCons<CCode>(ccArg, mainargs);
         }
         mainargs = listNReverse<CCode>(mainargs);
@@ -3986,7 +7421,7 @@ gccFtnFnParam(Foam farg, FtnFunParam info, CCode *pClos)
 
 
         /* Make sure we don't recurse */
-        (void)sprintf(num, "%d", FOAM_Halt_BadFortranRecursion);
+        (void)snprintf(num, sizeof num, "%d", FOAM_Halt_BadFortranRecursion);
         ccTmp = gcFiHalt(ccoIdOf(num));
         ccTmp = ccoIf(ccoCopy(ccClos), ccTmp, CCode(nullptr));
         gc0AddTopLevelStmt(gcvStmts, ccoStat(ccTmp));
@@ -4017,14 +7452,18 @@ gccMFmt(Foam foam)
 {
         CCode   cc;
         int     fmt  = foam->foamMFmt.format;
-        Foam    expr = foam->foamMFmt.value;
+        Foam    expr = foamSkipNonAssoc(foam->foamMFmt.value);
 
         if (fmt == emptyFormatSlot)
                 bug("MFmt used with empty format!");
 
         switch (foamTag(expr)) {
           case FOAM_BCall:
-                cc = gc0FunBCall(expr, foamArgc(expr)-1,    fmt);
+                if (foamIsNewBuiltin(expr)) {
+                        gc0BuiltinResultFormat(expr,fmt);
+                        cc = gccBuiltinOp(expr,true);
+                }
+                else cc = gc0FunBCall(expr, foamArgc(expr)-1, fmt);
                 break;
           case FOAM_CCall:
                 cc = gc0FunFoamCall(expr, foamArgc(expr)-2, fmt);
@@ -4062,6 +7501,17 @@ local CCode
 gccVal(Foam foam)
 {
         CCode   cc;
+        if (foamIsFixedBitType(foamTag(foam)))
+                return gccBitsLiteral(foam, false);
+        if (foamTag(foam) == FOAM_Word) {
+                std::string text =
+                        "((FiWord)UINT64_C(" +
+                        std::to_string(
+                                (uint64_t) (unsigned long) foamArgv(foam)[0]
+                                        .data) +
+                        "))";
+                return ccoIdOf(text.c_str());
+        }
 
         switch (foamTag(foam)) {
           case FOAM_Nil:
@@ -4232,6 +7682,7 @@ gccBInt(Foam foam)
                                                  ccoMany3(ccoIntOf(isNeg),
                                                           ccoIntOf(isize),
                                                           ccoCopy(globAName))));
+        gc0PersistentRoot(globBName);
         gc0AddLine(gcvBIntCC, globstmt);
         gcvNBInts++;
         return ccoCopy(globBName);
@@ -4312,8 +7763,15 @@ gccClos(Foam foam)
         assert(foamTag(foam) == FOAM_Clos);
         env  = foam->foamClos.env;
         prog = foam->foamClos.prog;
-        return ccoFCall(ccoIdOf("fiClosMake"), ccoMany2(gccVal(env),
-                                                        gccExpr(prog)));
+        bool ordered = foamHasSideEffect(env) || foamHasSideEffect(prog);
+        CCode selectedEnv = gccExpr(env);
+        if (ordered)
+                selectedEnv = gc0UnNestCall(ccoTypeIdOf(gcFiEnv), selectedEnv);
+        CCode selectedProg = gccExpr(prog);
+        if (ordered)
+                selectedProg = gc0UnNestCall(ccoTypeIdOf(gcFiProg), selectedProg);
+        return ccoFCall(ccoIdOf("fiClosMake"),
+                       ccoMany2(selectedEnv, selectedProg));
 }
 
 /*****************************************************************************
@@ -4378,8 +7836,7 @@ gccRef(Foam foam)
                 cc = gccId(foam->foamCatch.ref);
                 break;
           default:
-                bugBadCase(foamTag(foam));
-                NotReached(return 0);
+                return gccUnhandled(foam);
         }
         return cc;
 }
@@ -4401,15 +7858,18 @@ gccAElt(Foam foam)
                 lhs = lhs->foamCast.expr;
 
         arrExpr = gccExpr(lhs);
-        if (gc0IsDecl(lhs)) {
-                Foam    decl = gc0GetDecl(lhs);
+        // Inspect representation through grouping, but lower the original
+        // expression so association boundaries remain in the emitted C.
+        Foam shape = foamSkipNonAssoc(lhs);
+        if (gc0IsDecl(shape)) {
+                Foam    decl = gc0GetDecl(shape);
                 int     fmt  = decl->foamDecl.format;
                 if (fmt != foam->foamAElt.baseType || decl->foamDecl.type != FOAM_Arr)
                         arrExpr = gc0SubExpr(lhs,
                                    ccoPostStar(gc0TypeId(
                                             foam->foamAElt.baseType, emptyFormatSlot)));
         }
-        else if (foamTag(lhs) == FOAM_AElt)
+        else
                 arrExpr = gc0SubExpr(lhs, ccoPostStar(gc0TypeId(
                                             foam->foamAElt.baseType, emptyFormatSlot)));
         return ccoARef(arrExpr, gccExpr(foam->foamAElt.index));
@@ -4511,7 +7971,8 @@ gccTRNew(Foam foam)
         CCode  sz  = gccExpr(foam->foamTRNew.size);
         CCode  cco;
 
-        cco = gcFiNARYNew(gcFmtName, gcTFmtName, fmt, sz);
+        cco = gcFiNARYNew(gcFmtName, gcTFmtName, fmt, sz,
+                           foamTRDDeclIsPointerFree(gcvFmt->foamDFmt.argv[fmt]));
 
         return cco;
 }
@@ -4555,16 +8016,25 @@ gccId(Foam foam)
                 cc = gccGetVar(foam);
                 break;
           case FOAM_Lex:
-                cc = ccoPointsTo(gc0VarId("l", foam->foamLex.level),
-                                 gccGetVar(foam));
+                cc = gc0EnvCellAccess(
+                        gc0VarId("l", foam->foamLex.level),
+                        gccGetVar(foam),
+                        gc0EnvFormatAtLevel(foam->foamLex.level),
+                        gc0GetDecl(foam)->foamDecl.type);
                 break;
           case FOAM_EElt:
                 {
                   CCode id, next;
                   id   = gc0VarId(gcFmtType, foam->foamEElt.env);
                   next = gc0EEltNext(foam->foamEElt.ref, foam->foamEElt.level);
-                  cc   = ccoPointsTo(ccoCast(ccoTypedefId(id), next),
-                                     gccGetVar(foam));
+                  cc   = gc0EnvCellAccess(
+                            ccoCast(ccoTypedefId(
+                                      gc0EnvFmtWordOnly(foam->foamEElt.env)
+                                        ? gc0VarId(gcEnvFmtType, foam->foamEElt.env)
+                                        : id), next),
+                            gccGetVar(foam),
+                            foam->foamEElt.env,
+                            gc0GetDecl(foam)->foamDecl.type);
                   break;
                 }
           case FOAM_Env:
@@ -4626,6 +8096,19 @@ gccProgId(Foam foam)
 
 }
 
+local CCode
+gccProgIdUniform(Foam foam)
+{
+        int    idx = foam->foamConst.index;
+        Foam   decl = gc0GetDecl(foam);
+        String name = decl->foamDecl.id;
+        if (gc0OverSMax() && idx) {
+                Foam fn = gcvConst->foamDDecl.argv[0];
+                name = strPrintf("%s_%s", fn->foamDecl.id, decl->foamDecl.id);
+        }
+        return gc0MultVarId("CFU", idx, name);
+}
+
 /*
  * Get a variable identifier.
  */
@@ -4674,6 +8157,13 @@ gccGetVar(Foam foam)
                 case FOAM_Proto_Other:
                         ccode = ccoIdOf(s);
                         break;
+                case FOAM_Proto_Lisp:
+                        comsgFatal(
+                                NULL, ALDOR_E_ExplicitMsg,
+                                strPrintf(
+                                        "Foreign Lisp binding %s is unsupported by the C99 backend; select the hosted provider backend",
+                                        s));
+                        NotReached(return NULL);
                 default:
                         bugBadCase(decl->foamGDecl.protocol);
                         NotReached(return 0);
@@ -4715,11 +8205,10 @@ gccGetVar(Foam foam)
 local CCode
 gccUnhandled(Foam foam)
 {
-        MutString  buf;
-
-        bugWarning("foamTag: %s is unhandled.\n", foamStr(foamTag(foam)));
-        buf = strPrintf("foamTag: %s is unhandled.", foamStr(foamTag(foam)));
-        return ccoComment(ccoIdOf(buf));
+        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                strPrintf("unsupported C99 FOAM instruction %s; normalized input required",
+                          foamStr(foamTag(foam))));
+        NotReached(return NULL);
 }
 
 /*****************************************************************************
@@ -4729,7 +8218,7 @@ gccUnhandled(Foam foam)
  ****************************************************************************/
 
 local List<CCode>
-gc0Levels(int nLexs, int maxLev, int isLeaf, int fmt)
+gc0Levels(int nLexs, int maxLev, int isLeaf, int fmt, bool stackEnv)
 {
         List<CCode>       code = listNil<CCode>;
         int             i, level;
@@ -4749,8 +8238,8 @@ gc0Levels(int nLexs, int maxLev, int isLeaf, int fmt)
                         gc0AddLine(code, gc0EnvRef(int0));
                 if (!emptyEnv(fmt) && fmt != envUsedSlot)
                         if (foamArgc(foamArgv(gcvFmt)[fmt].code) > 0)
-                                gc0AddLine(code, gc0EnvMake(fmt));
-                gc0AddLine(code, gc0EnvPush(fmt));
+                                gc0AddLine(code, gc0EnvMake(fmt, stackEnv));
+                gc0AddLine(code, gc0EnvPush(fmt, stackEnv));
         }
         for (i = 1; i <= maxLev; i++) {
                 level = gcvLFmtStk->foamDEnv.argv[i];
@@ -4766,7 +8255,8 @@ gc0Levels(int nLexs, int maxLev, int isLeaf, int fmt)
 local CCode
 gc0LexRef(int fmt, int i)
 {
-        return ccoDecl(ccoTypedefId(gc0VarId(gcFmtType, fmt)),
+        String type = gc0EnvFmtWordOnly(fmt) ? gcEnvFmtType : gcFmtType;
+        return ccoDecl(ccoTypedefId(gc0VarId(type, fmt)),
                        gc0VarId("l", i));
 }
 
@@ -4786,15 +8276,21 @@ gc0LocRef(Foam locals, int i)
 }
 
 local CCode
-gc0EnvMake(int fmt)
+gc0EnvMake(int fmt, bool stackEnv)
 {
         if (gc0EmptyFormat(fmt)) return ccoIdOf(gcFiNil);
+        if (stackEnv)
+                return ccoStatAsst(gc0VarId("l", int0),
+                        ccoCast(ccoTypedefId(gc0VarId(gcFmtType, fmt)),
+                                ccoPreAnd(ccoIdOf("localEnvStorage"))));
         return ccoStatAsst(gc0VarId("l", int0),
-                           gcFi0New(gcFmtName, fmt, "CENSUS_EnvLevel"));
+                           gcFi0New(gc0EnvFmtWordOnly(fmt)
+                                      ? gcEnvFmtName : gcFmtName,
+                                    fmt, "CENSUS_EnvLevel"));
 }
 
 local CCode
-gc0EnvPush(int fmt)
+gc0EnvPush(int fmt, bool stackEnv)
 {
         CCode   ccEnvPush;
 
@@ -4804,6 +8300,33 @@ gc0EnvPush(int fmt)
                                                      gc0VarId("e", 1))));
         else if (gc0EmptyFormat(fmt))
                 ccEnvPush = gcFiEnvPush(ccoIdOf(gcFiNil), gc0VarId("e", 1));
+        else if (stackEnv) {
+                List<CCode> init = listNil<CCode>;
+                init = listCons<CCode>(
+                        ccoStatAsst(gc0VarId("e", int0),
+                                    ccoPreAnd(ccoIdOf("localEnvLink"))),
+                        init);
+                init = listCons<CCode>(
+                        ccoStatAsst(ccoDot(ccoIdOf("localEnvLink"),
+                                           ccoIdOf("info")),
+                                    ccoIntOf(int0)),
+                        init);
+                init = listCons<CCode>(
+                        ccoStatAsst(ccoDot(ccoIdOf("localEnvLink"),
+                                           ccoIdOf("next")),
+                                    ccoIdOf("e1")),
+                        init);
+                init = listCons<CCode>(
+                        ccoStatAsst(
+                                ccoDot(ccoIdOf("localEnvLink"),
+                                       ccoIdOf("level")),
+                                ccoCast(ccoTypeIdOf(gcFiPtr), ccoIdOf("l0"))),
+                        init);
+                CCode body = ccoCompound(
+                        gc0ListOf(CCO_Many, listNReverse<CCode>(init)));
+                listFree<CCode>(init);
+                return body;
+        }
         else
                 ccEnvPush = gcFiEnvPush(gc0VarId("l", int0), gc0VarId("e", 1));
         return ccoStatAsst(gc0VarId("e", int0), ccEnvPush);
@@ -4827,9 +8350,29 @@ gc0EnvNext(int id, int count)
 local CCode
 gc0EnvLevel(int id, int level)
 {
+        String type = gc0EnvFmtWordOnly(level) ? gcEnvFmtType : gcFmtType;
         return ccoStatAsst(gc0VarId("l", id),
-                           ccoCast(ccoTypedefId(gc0VarId(gcFmtType, level)),
+                           ccoCast(ccoTypedefId(gc0VarId(type, level)),
                                    gcFiEnvLevel(gc0VarId("e", id))));
+}
+
+local int
+gc0EnvFormatAtLevel(int level)
+{
+        if (!gcvLFmtStk || level < 0 || level >= foamArgc(gcvLFmtStk))
+                return emptyFormatSlot;
+        return gcvLFmtStk->foamDEnv.argv[level];
+}
+
+local CCode
+gc0EnvCellAccess(CCode base, CCode field, int format, int type)
+{
+        if (!gc0EnvFmtWordOnly(format))
+                return ccoPointsTo(base, field);
+        String member = gc0EnvCellMember(type);
+        if (!member)
+                return ccoPointsTo(base, field);
+        return ccoDot(ccoPointsTo(base, field), ccoIdOf(member));
 }
 
 /*****************************************************************************
@@ -4952,9 +8495,32 @@ gc0ClosInit(Foam ref, Foam val)
                 int fmt = decl->foamDecl.format;
 
                 type = gc0TypeId(decl->foamDecl.type, fmt);
+                if (foamIsFixedBitType(decl->foamDecl.type) ||
+                    decl->foamDecl.type == FOAM_Box) {
+                        if (foamIsFixedBitType(foamTag(val)))
+                                return ccoDecl(
+                                        type,
+                                        ccoAsst(gccId(ref),
+                                                gccBitsLiteral(val, true)));
+                        /* Computed carrier constants are initialized by the unit initializer. */
+                        if (decl->foamDecl.type == FOAM_Box)
+                                gc0PersistentRoot(gccId(ref));
+                        gc0AddLine(gcvBIntCC,
+                                   ccoStatAsst(gccId(ref), gccExpr(val)));
+                        return ccoDecl(type, gccId(ref));
+                }
                 tmp = val;
                 while (foamTag(tmp) == FOAM_Cast)
                         tmp = tmp->foamCast.expr;
+                if (decl->foamDecl.type == FOAM_Prog &&
+                    foamTag(tmp) == FOAM_Const) {
+                        /* Program constants are pointers assigned by module
+                         * initialization, not C99 constant expressions. Reuse
+                         * the existing computed-global initialization sequence. */
+                        gc0AddLine(gcvBIntCC,
+                                   ccoStatAsst(gccId(ref), gccExpr(val)));
+                        return ccoDecl(type, gccId(ref));
+                }
                 return ccoDecl(type,foamTag(tmp)==FOAM_Nil
                                     ? gccId(ref)
                                     : ccoAsst(gccId(ref), gccExpr(val)));
@@ -4981,8 +8547,40 @@ gc0ClosInit(Foam ref, Foam val)
 }
 
 local CCode
-gc0Set(Foam foamLHS, Foam foamRHS)
+gc0Set(Foam lhs, Foam rhs)
 {
+        CCode code = gc0Set0(lhs, rhs);
+        Foam  value = foamSkipNonAssoc(rhs);
+        if (foamTag(value) == FOAM_MFmt)
+                value = foamSkipNonAssoc(value->foamMFmt.value);
+        if (!code || foamTag(value) == FOAM_Catch)
+                return code;
+        if (CCode store = gc0RootStore(lhs)) {
+                /* The ordinary value and root are established together, once.
+                 * Output macros already commit the access slot before return. */
+                CCode target = ccoArgv(store)[1];
+                if (ccoTag(code) == CCO_Asst &&
+                    ccoTag(ccoArgv(code)[0]) == CCO_Id &&
+                    ccoTag(target) == CCO_Id &&
+                    ccoArgv(code)[0]->ccoToken.symbol ==
+                            target->ccoToken.symbol) {
+                        ccoArgv(store)[1] = code;
+                        return store;
+                }
+                return ccoComma(code, store);
+        }
+        if (foamTag(lhs) == FOAM_Values)
+                foamIter(lhs, arg, {
+                        if (CCode store = gc0RootStore(*arg))
+                                code = ccoComma(code, store);
+                });
+        return code;
+}
+
+local CCode
+gc0Set0(Foam foamLHS, Foam foamRHS)
+{
+        foamRHS = foamSkipNonAssoc(foamRHS);
         AInt  typeCastExpr = -1;
 
         FoamBValTag tag = (FoamBValTag) 0;
@@ -4990,7 +8588,8 @@ gc0Set(Foam foamLHS, Foam foamRHS)
         gcvisStmtFCall = 0;
         if (foamTag(foamRHS) == FOAM_BVal)
                 tag = (FoamBValTag) foamRHS->foamBVal.builtinTag;
-        if (foamTag(foamRHS) == FOAM_BCall)
+        if (foamTag(foamRHS) == FOAM_BCall &&
+            foamRHS->foamBCall.op >= FOAM_BVAL_START && foamRHS->foamBCall.op < FOAM_BVAL_LIMIT)
                 tag = foamBValInfo(foamRHS->foamBCall.op).tag;
         if (foamTag(foamRHS) == FOAM_Cast) {
                 Foam    fc = foamRHS->foamCast.expr; /* what's being cast */
@@ -5002,7 +8601,9 @@ gc0Set(Foam foamLHS, Foam foamRHS)
                         if (ccBValMacro(tag) != 0)
                                 foamRHS = fc;
                 }
-                if (foamTag(fc) == FOAM_BCall) {
+                if (foamTag(fc) == FOAM_BCall &&
+                    fc->foamBCall.op >= FOAM_BVAL_START &&
+                    fc->foamBCall.op < FOAM_BVAL_LIMIT) {
                         tag = foamBValInfo(fc->foamBCall.op).tag;
 /*                      fprintf(stderr,"%s\tcast to  %s\n",foamInfoTable[typeCastExpr].str,foamInfoTable[gc0ExprType(foamLHS)].str); */
                         if ((ccBValMacro(tag) != 0) && (typeCastExpr != FOAM_SFlo))
@@ -5022,9 +8623,9 @@ gc0Set(Foam foamLHS, Foam foamRHS)
                 return gc0SetCatch(foamLHS, foamRHS);
         }
         else if (foamTag(foamRHS) == FOAM_MFmt &&
-                foamTag(foamRHS->foamMFmt.value) == FOAM_Catch) {
+                foamTag(foamSkipNonAssoc(foamRHS->foamMFmt.value)) == FOAM_Catch) {
                 /* The new way: (Set (Values ...) (MFmt f (Catch ...))) */
-                return gc0SetCatch(foamLHS, foamRHS->foamMFmt.value);
+                return gc0SetCatch(foamLHS, foamSkipNonAssoc(foamRHS->foamMFmt.value));
         }
         else if (foamTag(foamLHS) == FOAM_Fluid) {
                 return gc0FluidSet(foamLHS, foamRHS);
@@ -5047,7 +8648,7 @@ gc0Set(Foam foamLHS, Foam foamRHS)
                         int     fmt = decl->foamDecl.format;
                         int     typ = decl->foamDecl.type;
 
-                        if (typ == FOAM_Rec) {
+                        if (typ == FOAM_Rec || typ == FOAM_TR) {
                                 if (fmt && fmt != emptyFormatSlot)
                                         ccType = ccoTypedefId(gc0VarId(gcFmtType,
                                                                        fmt));
@@ -5080,6 +8681,15 @@ gc0Set(Foam foamLHS, Foam foamRHS)
                         CCode   ccArrIndex, ccFunName;
 
                         ccArrIndex = gccExpr(foamRHS->foamANew.size);
+                        if (foamIsPointerFreeRepresentation(
+                                    foamRHS->foamANew.eltType))
+                                return ccoFCall(
+                                        ccoIdOf("fiARRNEW_Scalar"),
+                                        ccoMany4(ccArg, ccType,
+                                                 gc0TypeId(foamRHS->foamANew
+                                                                   .eltType,
+                                                           emptyFormatSlot),
+                                                 ccArrIndex));
                         ccFunName  = ccoIdOf(strConcat("fiARRNEW_",
                                        foamStr(foamRHS->foamANew.eltType)));
                         return ccoFCall(ccFunName, ccoMany3(ccArg,
@@ -5120,14 +8730,15 @@ gc0SpecialSFloWord(Foam foamRHS, AInt typeCastExpr, CCode ccArg)
 local CCode
 gc0SetValues(Foam foamLHS, Foam foamRHS)
 {
+        foamRHS = foamSkipNonAssoc(foamRHS);
         int             i, num, args;
         CCode           ccRhs, ccArgs, cc;
         List<CCode>       code = listNil<CCode>;
 
         /* This is legal (if nasty) so deal with it */
         if (foamTag(foamRHS) == FOAM_MFmt &&
-            foamTag(foamRHS->foamMFmt.value) == FOAM_Values)
-                foamRHS = foamRHS->foamMFmt.value;
+            foamTag(foamSkipNonAssoc(foamRHS->foamMFmt.value)) == FOAM_Values)
+                foamRHS = foamSkipNonAssoc(foamRHS->foamMFmt.value);
 
         if (foamTag(foamRHS) == FOAM_Values) {
                 /* Assume lhs + rhs are independent */
@@ -5236,6 +8847,8 @@ gc0FortranSet(Foam foamLHS, Foam foamRHS, FoamTag lhsType, FoamTag rhsType)
                                                     ccoMany3(gccRef(lastresultvar),
                                                              ccCastType,
                                                              ccoSizeof(ccType)))));
+                if (CCode root = gc0RootStore(lastresultvar))
+                        gc0AddTopLevelStmt(gcvStmts, ccoStat(root));
                 if (!cmplxfns)
                         comsgFatal(NULL, ALDOR_F_NoFCmplxProperty, "fortran-cmplx-fns");
                 else if (strEqual(cmplxfns, "return-struct"))
@@ -5282,6 +8895,10 @@ gc0SetCatch(Foam lhs, Foam rhs)
         Foam    flg, val, exn;
         Foam    call = rhs->foamCatch.ref;
         CCode   args, res, fcall;
+        auto    output = [](Foam ref) {
+                CCode root = gc0RootId(ref);
+                return root ? root : gccExpr(ref);
+        };
 
         assert(foamTag(call) == FOAM_Clos);
         args  = ccoMany1(gccExpr(call->foamClos.env));
@@ -5295,7 +8912,7 @@ gc0SetCatch(Foam lhs, Foam rhs)
                 exn = lhs->foamValues.argv[2];
 
                 res = ccoFCall(ccoIdOf("fiBlock"),
-                        ccoMany4(gccExpr(flg), gccExpr(val), gccExpr(exn),
+                        ccoMany4(gccExpr(flg), output(val), output(exn),
                         fcall));
         }
         else {
@@ -5303,10 +8920,11 @@ gc0SetCatch(Foam lhs, Foam rhs)
                 exn = lhs->foamValues.argv[1];
 
                 res = ccoFCall(ccoIdOf("fiVoidBlock"),
-                        ccoMany3(gccExpr(flg), gccExpr(exn), fcall));
+                        ccoMany3(gccExpr(flg), output(exn), fcall));
         }
 
-        return res;
+        if (gcvRootLocs->empty() && gcvRootPars->empty()) return res;
+        return ccoCompound(ccoMany2(ccoStat(res), gc0RootsRestore()));
 }
 
 
@@ -5331,12 +8949,63 @@ gc0SeqStmt(Foam foam, int n)
 local CCode
 gc0FunBCall(Foam foam, int argc, int returnKind)
 {
+        if (foamIsNewBuiltin(foam)) return gccBuiltinOp(foam);
+        // Historical C macro/operator tables describe family zero only.
+        assert(foam->foamBCall.op >= FOAM_BVAL_START && foam->foamBCall.op < FOAM_BVAL_LIMIT);
         return gc0Builtin(foamBValInfo(foam->foamBCall.op).tag, foam);
 }
 
 local CCode
 gc0Builtin(FoamBValTag tag, Foam foam)
 {
+        if (tag == FOAM_BVal_DataCall) {
+                gc0DataCaptureCount(foam);
+                gc0AddTopLevelStmt(
+                        gcvStmts,
+                        ccoStat(ccoCast(ccoTypeIdOf("void"),
+                                        gccExpr(foam->foamBCall.argv[0]))));
+                Fluid bindingDataCall(gcvDataCall);
+                gcvDataCall = foamSkipNonAssoc(foam->foamBCall.argv[2]);
+                return gccExpr(gcvDataCall);
+        }
+        if (tag == FOAM_BVal_DataBufferCapture) {
+                if (gcvDataCapture) {
+                        gcvDataCapture = NULL;
+                        return ccoCast(ccoTypeIdOf("FiArr"),
+                                       ccoCopy(gcvDataInput));
+                }
+                int   count = gc0DataCaptureCount(foam);
+                CCode storage = gc0MultVarId("T", gcvNLocs++, "dataInput");
+                gc0AddUnSortedLocal(
+                        ccoDecl(ccoTypeIdOf("FiWord"),
+                                ccoARef(ccoCopy(storage),
+                                        ccoIntOf(std::max(1, count * 2)))));
+                return ccoFCall(ccoIdOf("fiDataBufferCapture"),
+                                ccoMany3(storage,
+                                         gccExpr(foam->foamBCall.argv[0]),
+                                         ccoIntOf(count)));
+        }
+        assert(tag >= FOAM_BVAL_START && tag < FOAM_BVAL_LIMIT);
+        if (foamRepresentationQuery(tag)) {
+                AInt value;
+                auto target = optScalarTarget();
+                if (!foamRepresentationParameter(tag, target, value) ||
+                    target.boxRepresentation != FOAM_BOX_REP)
+                        comsgFatal(
+                                NULL, ALDOR_E_ExplicitMsg,
+                                "Representation parameters require a supported matching Box target");
+                return ccoIntOf(value);
+        }
+        if (tag == FOAM_BVal_HostEnvironment)
+                return ccoIntOf(unsigned(FoamHostEnv::C99));
+        if (tag == FOAM_BVal_HostHasNativeIntegers)
+                return ccoIntOf(0);
+
+        if (tag == FOAM_BVal_BoxInt32 || tag == FOAM_BVal_UnboxInt32 ||
+            tag == FOAM_BVal_IsBoxInt32 || tag == FOAM_BVal_TryBoxIData ||
+            tag == FOAM_BVal_UnboxIData || tag == FOAM_BVal_IsBoxIData)
+                gcvHasInlineBox = true;
+
         CCode   cc;
         CCodeTag ccTag;
 
@@ -5366,6 +9035,7 @@ gc0Builtin(FoamBValTag tag, Foam foam)
 local CCode
 gc0FCall(FoamBValTag tag, Foam foam)
 {
+        assert(tag >= FOAM_BVAL_START && tag < FOAM_BVAL_LIMIT);
         CCode   ccArgs;
 
         if (ccBValSpec(tag) == 0) {
@@ -5441,6 +9111,7 @@ gc0FCall(FoamBValTag tag, Foam foam)
 local CCode
 gc0Cop(FoamBValTag tag, Foam foam, CCodeTag ctag)
 {
+        assert(tag >= FOAM_BVAL_START && tag < FOAM_BVAL_LIMIT);
         CCode   ccArgs;
         int     argc, i;
 
@@ -5512,6 +9183,12 @@ gc0FunFoamCall(Foam foam, int argc, int returnKind)
                 bug("Unlikely call for gc0FunFoamCall");
                 break;
         }
+        /* Uniform CCall helpers are expression-valued even for a logical
+         * zero-result Foam call, so preserve their physical FiWord type for
+         * any surrounding expression/temp lowering. */
+        if (optIsMustTailWanted() && foamTag(foam) == FOAM_CCall &&
+            type == FOAM_NOp && gc0UniformClosureCall(foam, true, oformat))
+                type = FOAM_Word;
         gcvCallNesting = oldNest;
 
         if (gcvCallNesting == GC_CCall) {
@@ -5537,21 +9214,138 @@ gc0FunCCall0(Foam foam, int argc, int returnFmt)
         int             i;
 
         assert(foamTag(foam) == FOAM_CCall);
+        if (foam == gcvDataCall && !gc0UniformClosureCall(foam)) {
+                if (argc != 3 || foam->foamCCall.type != FOAM_Word)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "invalid DataType call physical signature");
+                CCode av = ccoNewNode(CCO_Many, 4);
+                ccoArgv(av)[0] = gc0ClosureOperand(foam);
+                for (int j = 0; j < 3; ++j)
+                        ccoArgv(av)[j + 1] = gccExpr(foam->foamCCall.argv[j]);
+                return ccoFCall(ccoIdOf("fiDataCall"), av);
+        }
+        if (gc0UniformClosureCall(foam, foam->foamCCall.type == FOAM_NOp,
+                                  returnFmt)) {
+                CCode                closureTmp = gc0ClosureOperand(foam);
+                StoRootVector<CCode> argValues(argc);
+                std::vector<FoamTag> argTypes(argc, FOAM_Word);
+                int nresults = returnFmt != emptyFormatSlot && returnFmt != 0
+                                       ? gc0UniformFormatResultCount(returnFmt)
+                               : foam->foamCCall.type == FOAM_NOp ? 0
+                                                                  : 1;
+                for (i = 0; i < argc; ++i) {
+                        CCode argTmp = gc0GetTmp(ccoTypeIdOf(gcFiWord));
+                        argTypes[i] = gc0ExprType(foam->foamCCall.argv[i]);
+                        gc0AddTopLevelStmt(
+                                gcvStmts,
+                                ccoStat(ccoAsst(
+                                        ccoCopy(argTmp),
+                                        gc0UniformPack(
+                                                argTypes[i],
+                                                gccExpr(foam->foamCCall
+                                                                .argv[i])))));
+                        argValues[i] = argTmp;
+                }
+                gc0EnsureExceptionalTransfer(
+                        std::max(argc - FI_GENERIC_ABI_N, nresults - 1));
+                for (i = FI_GENERIC_ABI_N; i < argc; ++i)
+                        gc0StoreOverflowArg(
+                                i - FI_GENERIC_ABI_N, ccoCopy(argValues[i]),
+                                argc > FI_GENERIC_ABI_N +
+                                                FI_GENERIC_TRANSFER_WORDS);
+                if ((returnFmt != emptyFormatSlot && returnFmt != 0) ||
+                    foam->foamCCall.type == FOAM_NOp) {
+                        gc0RequireUniformResultMacro(argc, nresults, false,
+                                                     returnFmt);
+                        CCode allArgs =
+                                ccoNewNode(CCO_Many, argc + 1 + nresults);
+                        ccoArgv(allArgs)[0] = ccoCopy(closureTmp);
+                        for (i = 0; i < argc; ++i)
+                                ccoArgv(allArgs)[i + 1] = ccoCopy(argValues[i]);
+                        for (i = 0; i < nresults; ++i)
+                                ccoArgv(allArgs)[argc + 1 + i] =
+                                        gc0UniformResultType(returnFmt, i);
+                        return ccoFCall(
+                                ccoIdOf(strPrintf("fiCallUniform3Multi_%d_%d",
+                                                  argc, nresults)),
+                                allArgs);
+                }
+                bool needsTypedFallback = foam->foamCCall.type == FOAM_DFlo ||
+                                          foam->foamCCall.type == FOAM_SFlo;
+                for (i = 0; i < argc; ++i)
+                        if (argTypes[i] == FOAM_DFlo ||
+                            argTypes[i] == FOAM_SFlo)
+                                needsTypedFallback = true;
+                if (needsTypedFallback) {
+                        gc0RequireUniformTypedCallMacro(
+                                argc, foam->foamCCall.type, argTypes.data());
+                        CCode allArgs = ccoNewNode(CCO_Many, argc + 1);
+                        ccoArgv(allArgs)[0] = ccoCopy(closureTmp);
+                        for (i = 0; i < argc; ++i)
+                                ccoArgv(allArgs)[i + 1] = ccoCopy(argValues[i]);
+                        CCode call = ccoFCall(
+                                ccoIdOf(gc0UniformTypedCallMacro(
+                                                argc, foam->foamCCall.type,
+                                                argTypes.data())
+                                                .c_str()),
+                                allArgs);
+                        return gc0UniformNeedsDecode(foam->foamCCall.type)
+                                       ? gc0UniformUnpack(foam->foamCCall.type,
+                                                          call)
+                                       : call;
+                }
+                if (argc <= FI_GENERIC_ABI_N) {
+                        CCode args = ccoNewNode(CCO_Many, 5);
+                        ccoArgv(args)[0] = ccoTypeIdOf(gcFiWord);
+                        ccoArgv(args)[1] = ccoCopy(closureTmp);
+                        for (i = 0; i < FI_GENERIC_ABI_N; ++i)
+                                ccoArgv(args)[i + 2] =
+                                        i < argc ? ccoCopy(argValues[i])
+                                        : argc   ? ccoCopy(argValues[argc - 1])
+                                                 : ccoIntOf(int0);
+                        CCode call = ccoFCall(
+                                ccoIdOf(strPrintf("fiCallUniform3_%d", argc)),
+                                args);
+                        return gc0UniformNeedsDecode(foam->foamCCall.type)
+                                       ? gc0UniformUnpack(foam->foamCCall.type,
+                                                          call)
+                                       : call;
+                }
+                gc0RequireUniformCallMacro(argc);
+                CCode allArgs = ccoNewNode(CCO_Many, argc + 2);
+                ccoArgv(allArgs)[0] = ccoTypeIdOf(gcFiWord);
+                ccoArgv(allArgs)[1] = ccoCopy(closureTmp);
+                for (i = 0; i < argc; ++i)
+                        ccoArgv(allArgs)[i + 2] = ccoCopy(argValues[i]);
+                CCode call = ccoFCall(
+                        ccoIdOf(strPrintf("fiCallUniform3_%d", argc)), allArgs);
+                return gc0UniformNeedsDecode(foam->foamCCall.type)
+                               ? gc0UniformUnpack(foam->foamCCall.type, call)
+                               : call;
+        }
         gc0AddLine(code, gc0TypeId(foam->foamCCall.type, emptyFormatSlot));
 
-        ccId = gccId(foam->foamCCall.op);
-
-        if (gc0ExprType(foam->foamCCall.op) != FOAM_Clos)
-                gc0AddLine(code, ccoCast(ccoTypeIdOf(gcFiClos),
-                                   ccId));
-        else
-                gc0AddLine(code, ccId);
+        bool captureTarget = foamTag(foam->foamCCall.op) == FOAM_Fluid ||
+                             foamHasSideEffect(foam->foamCCall.op);
+        for (i = 0; i < argc; ++i)
+                captureTarget = captureTarget || foamHasSideEffect(foam->foamCCall.argv[i]);
+        ccId = captureTarget ? gc0ClosureOperand(foam) : gccExpr(foam->foamCCall.op);
+        if (!captureTarget && gc0ExprType(foam->foamCCall.op) != FOAM_Clos)
+                ccId = ccoCast(ccoTypeIdOf(gcFiClos), ccId);
+        gc0AddLine(code, ccId);
 
         argTypes = (FoamTag *) stoAlloc(OB_Other, argc * sizeof(FoamTag));
         for (i = 0; i < argc; i++) {
                 cfoam = foam->foamCCall.argv[i];
                 argTypes[i] = gc0ExprType(cfoam);
-                gc0AddLine(code, gccExpr(cfoam));
+                CCode value = gccExpr(cfoam);
+                if (captureTarget) {
+                        CCode type = gc0TypeId(argTypes[i], emptyFormatSlot);
+                        if (argTypes[i] == FOAM_Rec || argTypes[i] == FOAM_TR)
+                                value = ccoCast(ccoCopy(type), value);
+                        value = gc0UnNestCall(type, value);
+                }
+                gc0AddLine(code, value);
         }
 #if 0
 printf("CCall types of args are: "); // SMW
@@ -5570,7 +9364,7 @@ printf("\n");
 }
 
 local CCode
-gc0FunOCall0(Foam foam, int argc, int returnKind)
+gc0FunOCall0(Foam foam, int argc, int returnKind, bool rawWordResult)
 {
         List<CCode>       code = listNil<CCode>;
         CCode           ccArgs;
@@ -5590,31 +9384,35 @@ gc0FunOCall0(Foam foam, int argc, int returnKind)
         /* Extract the parameter declarations for this call !!! FIXME gcvDefs */
         pdecls = gcvDefs->foamDDef.argv[idx]->foamDef.rhs->foamProg.params;
 
-        /* Generation code for each declaration */
+        /* FOAM evaluates the environment and arguments in order. C leaves
+         * function operand order unspecified; capture values before a later
+         * operand can change them. Pure normalized calls need no staging. */
+        bool ordered = foamHasSideEffect(foam->foamOCall.env);
+        for (i = 0; i < argc; ++i)
+                ordered = ordered || foamHasSideEffect(foam->foamOCall.argv[i]);
         decl = foam->foamOCall.env;
-        gc0AddLine(code, gccRef(decl));
+        CCode environment = gccExpr(decl);
+        if (ordered)
+                environment = gc0UnNestCall(ccoTypeIdOf(gcFiEnv), environment);
+        gc0AddLine(code, environment);
         for (i = 0; i < argc; i++) {
-                /* These are what the function expects */
-                Foam     pdecl = pdecls->foamDDecl.argv[i];
-                FoamTag  expect = (FoamTag) pdecl->foamDecl.type;
-                AInt     expectFmt = pdecl->foamDecl.format;
-                Foam     farg  = foam->foamOCall.argv[i];
-
-#if 1
+                Foam pdecl = pdecls->foamDDecl.argv[i];
+                FoamTag expect = (FoamTag)pdecl->foamDecl.type;
+                AInt expectFmt = pdecl->foamDecl.format;
+                Foam farg = foam->foamOCall.argv[i];
+                CCode value;
 #if AXL_EDIT_1_1_13_03
                 if ((expect == FOAM_Rec || expect == FOAM_RRec) &&
                     expectFmt != emptyFormatSlot)
-                        gc0AddLine(code,
-                                   ccoCast(gc0TypeId(expect, expectFmt),
-                                           gccExpr(farg)));
+                        value = ccoCast(gc0TypeId(expect, expectFmt), gccExpr(farg));
                 else
-                        gc0AddLine(code, gc0TryCast(expect, farg));
+                        value = gc0TryCast(expect, farg);
 #else
-                gc0AddLine(code, gc0Cast(expect, farg));
+                value = gc0Cast(expect, farg);
 #endif
-#else
-                gc0AddLine(code, gccExpr(farg));
-#endif
+                if (ordered)
+                        value = gc0UnNestCall(gc0TypeId(expect, expectFmt), value);
+                gc0AddLine(code, value);
         }
 #if 0
 printf("OCall types of args are: "); // SMW2
@@ -5629,6 +9427,70 @@ printf("\n");
         code = listNReverse<CCode>(code);
         ccArgs = gc0ListOf(CCO_Many, code);
         listFree<CCode>(code);
+        if (gc0UniformEligible(gcvProg) &&
+            gc0UniformEligible(gcvDefs->foamDDef.argv[idx]->foamDef.rhs)) {
+                CCode args = ccoNewNode(CCO_Many, 4);
+                CCode envTmp = gc0GetTmp(ccoTypeIdOf(gcFiEnv));
+                StoRootVector<CCode> argValues(argc);
+                gc0AddTopLevelStmt(gcvStmts,
+                        ccoStat(ccoAsst(ccoCopy(envTmp), ccoArgv(ccArgs)[0])));
+                ccoArgv(args)[0] = envTmp;
+                for (i = 0; i < argc; ++i) {
+                        int expectType = pdecls->foamDDecl.argv[i]->foamDecl.type;
+                        CCode argTmp = gc0GetTmp(ccoTypeIdOf(gcFiWord));
+                        gc0AddTopLevelStmt(gcvStmts,
+                          ccoStat(ccoAsst(ccoCopy(argTmp),
+                                          gc0UniformPack(expectType,
+                                                  ccoArgv(ccArgs)[i+1]))));
+                        argValues[i] = argTmp;
+                }
+                for (i = 0; i < FI_GENERIC_ABI_N; ++i)
+                        ccoArgv(args)[i+1] = i < argc
+                                ? ccoCopy(argValues[i])
+                                : argc ? ccoCopy(argValues[argc-1])
+                                       : ccoIntOf(int0);
+                Foam callee = gcvDefs->foamDDef.argv[idx]->foamDef.rhs;
+                gc0EnsureExceptionalTransfer(std::max(argc - FI_GENERIC_ABI_N,
+                        callee->foamProg.retType == FOAM_NOp
+                            ? gc0UniformResultCount(callee) - 1 : 0));
+                for (i = FI_GENERIC_ABI_N; i < argc; ++i)
+                        gc0StoreOverflowArg(i-FI_GENERIC_ABI_N,
+                                ccoCopy(argValues[i]),
+                                argc > FI_GENERIC_ABI_N + FI_GENERIC_TRANSFER_WORDS);
+                if (returnKind != emptyFormatSlot && returnKind != 0) {
+                        int nresults = gc0UniformFormatResultCount(returnKind);
+                        bool matchingResults = nresults >= 0 &&
+                                (callee->foamProg.retType == FOAM_NOp
+                                  ? gc0UniformResultCount(callee) == nresults
+                                  : nresults == 1);
+                        if (matchingResults) {
+                                gc0RequireUniformResultMacro(argc, nresults, true,
+                                                             returnKind);
+                                CCode multiArgs = ccoNewNode(CCO_Many,
+                                                      argc + 2 + nresults);
+                                ccoArgv(multiArgs)[0] =
+                                        gccProgIdUniform(foam->foamOCall.op);
+                                ccoArgv(multiArgs)[1] = ccoCopy(envTmp);
+                                for (i = 0; i < argc; ++i)
+                                        ccoArgv(multiArgs)[i+2] =
+                                                ccoCopy(argValues[i]);
+                                for (i = 0; i < nresults; ++i)
+                                        ccoArgv(multiArgs)[argc+2+i] =
+                                                gc0UniformResultType(returnKind, i);
+                                return ccoFCall(ccoIdOf(strPrintf(
+                                  "fiCallUniform3Direct_%d_%d", argc, nresults)),
+                                                multiArgs);
+                        }
+                        /* An incompatible or non-word result tuple keeps its
+                         * exact typed output-pointer call convention. */
+                        return ccoFCall(gccProgId(foam->foamOCall.op), ccArgs);
+                }
+                CCode call = ccoFCall(gccProgIdUniform(foam->foamOCall.op), args);
+                if (rawWordResult) return call;
+                return gc0UniformNeedsDecode(foam->foamOCall.type)
+                     ? gc0UniformUnpack(foam->foamOCall.type, call)
+                     : call;
+        }
         return ccoFCall(gccProgId(foam->foamOCall.op), ccArgs);
 }
 
@@ -5659,25 +9521,28 @@ gc0FunPCall0(Foam foam, int argc, int returnKind)
                 Foam gdecl = gc0GetDecl(foam->foamPCall.op);
                 Foam cfmt = NULL;
 
-                if (foam->foamPCall.protocol == FOAM_Proto_C &&
-                    gdecl && gdecl->foamGDecl.format != emptyFormatSlot)
+                if (foam->foamPCall.protocol == FOAM_Proto_C && gdecl &&
+                    gdecl->foamGDecl.format != emptyFormatSlot)
                         cfmt = gcvFmt->foamDFmt.argv[gdecl->foamGDecl.format];
 
                 for (i = 0; i < argc; i++) {
                         Foam farg = foam->foamPCall.argv[i];
 
                         if (cfmt && i < foamDDeclArgc(cfmt)) {
-                                Foam pdecl = cfmt->foamDDecl.argv[i];
+                                Foam    pdecl = cfmt->foamDDecl.argv[i];
                                 FoamTag expect = (FoamTag) pdecl->foamDecl.type;
-                                AInt expectFmt = pdecl->foamDecl.format;
+                                AInt    expectFmt = pdecl->foamDecl.format;
 
-                                if ((expect == FOAM_Rec || expect == FOAM_RRec) &&
+                                if ((expect == FOAM_Rec ||
+                                     expect == FOAM_RRec) &&
                                     expectFmt != emptyFormatSlot)
                                         gc0AddLine(code,
-                                           ccoCast(gc0TypeId(expect, expectFmt),
-                                                   gccExpr(farg)));
+                                                   ccoCast(gc0TypeId(expect,
+                                                                     expectFmt),
+                                                           gccExpr(farg)));
                                 else
-                                        gc0AddLine(code, gc0TryCast(expect, farg));
+                                        gc0AddLine(code,
+                                                   gc0TryCast(expect, farg));
                         }
                         else
                                 gc0AddLine(code, gccExpr(farg));
@@ -5699,6 +9564,8 @@ gc0FunPCall0(Foam foam, int argc, int returnKind)
 local bool
 gc0TypeRequiresDecl(FoamTag tag, AInt fmt)
 {
+        if (tag == FOAM_RepCell) return true;
+        if (foamIsFixedBitType(tag)) return true;
         switch (tag) {
           case FOAM_SInt:
           case FOAM_Word:
@@ -5720,6 +9587,10 @@ gc0TypeRequiresDecl(FoamTag tag, AInt fmt)
           case FOAM_HInt:
           case FOAM_Char:
           case FOAM_Arb:
+          case FOAM_Box:
+          case FOAM_TR:
+          case FOAM_Nil:
+          case FOAM_Prog:
                 return true;
           default:
                 printf("%s\n", foamStr(tag));
@@ -5750,33 +9621,59 @@ gc0TypeRequiresDecl(FoamTag tag, AInt fmt)
 local std::string
 gc0CallTypeName(AInt tag, AInt fmt)
 {
+        if (tag == FOAM_RepCell)
+                return "FiRepCell";
+        if (tag == FOAM_Box)
+                return "FiBox";
+        if (foamIsFixedBitType(tag))
+                return "FiBits" + std::to_string(foamFixedBitWidth(tag));
         switch (tag) {
-          case FOAM_NOp: return "void";
-          case FOAM_Nil: return gcFiPtr;
-          case FOAM_Char: return gcFiChar;
-          case FOAM_Bool: return gcFiBool;
-          case FOAM_Byte: return gcFiByte;
-          case FOAM_HInt: return gcFiHInt;
-          case FOAM_SInt: return gcFiSInt;
-          case FOAM_SFlo: return gcFiSFlo;
-          case FOAM_DFlo: return gcFiDFlo;
-          case FOAM_Word: return gcFiWord;
-          case FOAM_Arb: return gcFiArb;
-          case FOAM_BInt: return gcFiBInt;
-          case FOAM_RRec: return gcFiRRec;
-          case FOAM_Env: return gcFiEnv;
-          case FOAM_Prog: return gcFiProg;
-          case FOAM_Clos: return gcFiClos;
-          case FOAM_Ptr: return gcFiPtr;
-          case FOAM_PRef: return gcFiSInt;
-          case FOAM_Rec:
-          case FOAM_TR:
-                if (fmt == emptyFormatSlot) return gcFiWord;
+        case FOAM_NOp:
+                return "void";
+        case FOAM_Nil:
+                return gcFiPtr;
+        case FOAM_Char:
+                return gcFiChar;
+        case FOAM_Bool:
+                return gcFiBool;
+        case FOAM_Byte:
+                return gcFiByte;
+        case FOAM_HInt:
+                return gcFiHInt;
+        case FOAM_SInt:
+                return gcFiSInt;
+        case FOAM_SFlo:
+                return gcFiSFlo;
+        case FOAM_DFlo:
+                return gcFiDFlo;
+        case FOAM_Word:
+                return gcFiWord;
+        case FOAM_Arb:
+                return gcFiArb;
+        case FOAM_BInt:
+                return gcFiBInt;
+        case FOAM_RRec:
+                return gcFiRRec;
+        case FOAM_Env:
+                return gcFiEnv;
+        case FOAM_Prog:
+                return gcFiProg;
+        case FOAM_Clos:
+                return gcFiClos;
+        case FOAM_Ptr:
+                return gcFiPtr;
+        case FOAM_PRef:
+                return gcFiSInt;
+        case FOAM_Rec:
+        case FOAM_TR:
+                if (fmt == emptyFormatSlot)
+                        return gcFiWord;
                 return std::string(gcFmtType) + std::to_string(fmt);
-          case FOAM_Arr:
-                if (fmt == emptyFormatSlot) return gcFiPtr;
+        case FOAM_Arr:
+                if (fmt == emptyFormatSlot)
+                        return gcFiPtr;
                 return gc0CallTypeName(fmt, emptyFormatSlot) + " *";
-          default:
+        default:
                 bugBadCase(tag);
                 return gcFiWord;
         }
@@ -5793,14 +9690,12 @@ local void
 gc0RequireGenericCallMacro(int argc)
 {
         std::string macro;
-        int i;
+        int         i;
 
-        if (argc <= gcFiNMaxCCall || argc > gcFiNMaxCallCount)
+        if (argc <= gcFiNMaxCCall)
                 return;
-        if (gcvCallMacroArity[argc])
+        if (!gcvCallMacroArity.insert(argc).second)
                 return;
-
-        gcvCallMacroArity[argc] = true;
         macro = "fiCall_" + std::to_string(argc) + "(t,fn";
         for (i = 1; i <= argc; i++)
                 macro += ",a" + std::to_string(i);
@@ -5816,16 +9711,16 @@ gc0RequireGenericCallMacro(int argc)
 }
 
 local CCode
-gc0SpecialCall(FoamTag ret, int argc, FoamTag *typev, CCode ccArgs,
-               int retFmt, int nRets)
+gc0SpecialCall(FoamTag ret, int argc, FoamTag *typev, CCode ccArgs, int retFmt,
+               int nRets)
 {
-        Foam ddecl = gcvFmt->foamDFmt.argv[retFmt];
+        Foam        ddecl = gcvFmt->foamDFmt.argv[retFmt];
         std::string name = "fiCallSpecial" + std::to_string(gcvNSpecialCall++);
         std::string macro = name + "(fn";
         std::string types = gcFiEnv;
         std::string actual = "(fn)->env";
-        CCode callArgs;
-        int i, nActual;
+        CCode       callArgs;
+        int         i, nActual;
 
         for (i = 0; i < argc + nRets; i++)
                 macro += ",a" + std::to_string(i + 1);
@@ -5834,20 +9729,21 @@ gc0SpecialCall(FoamTag ret, int argc, FoamTag *typev, CCode ccArgs,
 
         for (i = 0; i < argc; i++) {
                 if (gc0TypeRequiresDecl(typev[i], emptyFormatSlot))
-                        types += "," + gc0CallTypeName(typev[i],
-                                                       emptyFormatSlot);
+                        types += "," +
+                                 gc0CallTypeName(typev[i], emptyFormatSlot);
                 else {
                         types += "," + std::string(gcFiWord);
-                        ccoArgv(ccArgs)[i + 2] =
-                                ccoCast(ccoTypeIdOf(gcFiWord),
-                                        ccoArgv(ccArgs)[i + 2]);
+                        ccoArgv(ccArgs)[i + 2] = ccoCast(
+                                ccoTypeIdOf(gcFiWord), ccoArgv(ccArgs)[i + 2]);
                 }
         }
 
         for (i = 0; i < nRets; i++) {
                 Foam decl = ddecl->foamDDecl.argv[i];
-                types += "," + gc0CallTypeName(decl->foamDecl.type,
-                                                decl->foamDecl.format) + " *";
+                types += "," +
+                         gc0CallTypeName(decl->foamDecl.type,
+                                         decl->foamDecl.format) +
+                         " *";
         }
 
         macro += types + "),fn)(" + actual;
@@ -5940,19 +9836,380 @@ gc0GetTmp(CCode type)
         return ccoCopy(ccName);
 }
 
+/* Keep all prerequisites and result copy-out inside the protected scope.
+ * Expression lowering can emit statements, including the actual generic call;
+ * allowing those into the parent list would execute them before setjmp. */
+local CCode
+gc0ProtectBlock(Foam destination, Foam expression)
+{
+        Cstmts parent = gcvStmts;
+        int    parentCount = gcvNStmts;
+        gc0NewStmtInit();
+        CCode code;
+        if (destination)
+                code = gc0Set(destination, expression);
+        else if (foamTag(expression) == FOAM_Seq) {
+                (void) gccSeq(expression);
+                code = NULL;
+        }
+        else
+                code = gccCmd(expression);
+        if (code)
+                gc0AddTopLevelStmt(gcvStmts, ccoStat(code));
+        CCode statements = ccoNewNode(CCO_Many, gcvStmts->pos);
+        for (int i = 0; i < gcvStmts->pos; ++i)
+                ccoArgv(statements)[i] = gcvStmts->stmt[i];
+        stoFree(gcvStmts->stmt);
+        stoFree(gcvStmts);
+        gcvStmts = parent;
+        gcvNStmts = parentCount;
+        return ccoCompound(statements);
+}
+
+/* Form a native address envelope from the actual generated lvalue. For a TR
+ * field, sizeof its containing tail entry is the stride; sizeof the field is
+ * the accessed byte width. A metadata field is one scalar read, not an array.
+ * All guard expressions stay in the first-entry branch, and all branch-local
+ * lowering prerequisites stay in their branch through gc0ProtectBlock.
+ */
+/* Realize a proved counted scalar chain without materializing its state at
+ * each block boundary. The planner supplies ordinary affine FOAM accesses and
+ * the same full-range alias proof used by native scheduling; this emitter owns
+ * physical layout, C addresses, roots and target instruction fragments.
+ *
+ * Only the complete prefix floor(remaining/factor)*factor is consumed. Original
+ * induction/carry are committed once afterwards, so the existing CFG performs
+ * its scalar remainder and unequal-extent tails. The admitted body has no GC
+ * point; original owners remain live, and root mirrors are updated before any
+ * subsequent code can collect. No native flag escapes this single asm.
+ *
+ * This is an opt-in target realization, not a new FOAM instruction or bulk
+ * arithmetic builtin. Unsupported layouts/targets keep the existing scheduled
+ * block. Four scratch registers are reused pairwise, avoiding the simultaneous
+ * operand pressure of an eight-result arithmetic-only asm. SUB/CBNZ preserve
+ * flags over the back edge. Explicit byte-range memory operands and early
+ * clobbers describe all effects; no volatile or blanket memory clobber is used.
+ *
+ * For a proved zero-addend MulAdd recurrence, its full-word carry is represented
+ * temporarily as product-high plus a processor overflow bit. Five scratch
+ * registers stage two independent products; a previous high register is reused
+ * only after its matching ADCS. This saves per-word carry materialization while
+ * preserving full-word input/output semantics. Native reference evidence is in
+ * the B50 multiplication controls. It is a target realization of the same
+ * general operation, not an assumption that multiplication carries are bits.
+ *
+ * With a nonzero contiguous addend, first form the entire block product plus
+ * incoming state, then add the addend block using a SECOND flag chain. In base
+ * B, d*X+cin = S+B^f*h, and S+A = R+B^f*c, hence the outgoing full word is
+ * h+c. The bound (B-1)*(B^f-1)+(B-1)+(B^f-1) = B^(f+1)-1 proves no overflow.
+ * Retain f low registers but reuse two product operands/high scratch registers;
+ * this bounds pressure without materializing either bit at each digit. All
+ * memory order changes rely on the SAME pointwise/disjoint full-range proof.
+ * Exact aliases are safe: all multiplicands in a block precede its stores, and
+ * each addend pair precedes its matching stores. Shifted aliases use fallback.
+ */
+local CCode
+gc0ScheduledChainLoop(const ScheduledRegion &plan, CCode ordered)
+{
+        const auto &loop = plan.loop;
+        if (loop.native == FoamChainNative::None || plan.factor % 2)
+                return ordered;
+        StoRootVector<CCode> code, body, templates, outputs, inputs;
+        // The admitted address/index ABI is64-bit; that does not constrain the
+        // payload. Bits32 uses W arithmetic, four-byte elements and eight-byte
+        // pairs, while these pointer advances/block counts still use X registers.
+        CCode             addressWord = gc0TypeId(FOAM_Bits64, emptyFormatSlot);
+        CCode             wide = gc0TypeId(loop.payload, emptyFormatSlot);
+        const std::string prefix =
+                "FOAMC_CHAIN" +
+                std::to_string(foamFixedBitWidth(loop.payload)) + "_";
+        CCode blocks = gc0GetTmp(ccoCopy(addressWord)),
+              advance = gc0GetTmp(ccoCopy(addressWord));
+        bool product=loop.native==FoamChainNative::MulAdd;
+        bool accumulate=product && loop.b;
+        // Accumulation retains a low register per lane. Beyond eight, the
+        // simultaneous early-clobber/memory operands exceed a useful bounded
+        // register budget (and may exceed GCC's asm operand limit). This is a
+        // profitability/encoding limit, not an arithmetic legality condition.
+        if (accumulate && plan.factor > 8)
+                return ordered;
+        CCode               cin = gc0GetTmp(ccoCopy(wide)),
+                            cout = product ? cin : gc0GetTmp(ccoCopy(wide));
+        StoRootVector<Foam> accesses = {loop.destination, loop.a};
+        if (!product || accumulate)
+                accesses.push_back(loop.b);
+        std::array<const char *, 3> names = {"rp", "xp", "yp"};
+        StoRootVector<CCode>        pointers;
+        CCode layout = ccoEQ(ccoSizeof(gc0TypeId(FOAM_Ptr, emptyFormatSlot)),
+                             ccoSizeof(ccoCopy(addressWord)));
+        for (unsigned i = 0; i < accesses.size(); ++i) {
+                CCode element = gccTRElt(accesses[i]);
+                layout = ccoLAnd(layout, ccoEQ(ccoSizeof(ccoCopy(element)),
+                                               ccoSizeof(ccoCopy(wide))));
+                layout = ccoLAnd(layout,
+                                 ccoEQ(ccoSizeof(ccoCopy(ccoArgv(element)[0])),
+                                       ccoSizeof(ccoCopy(element))));
+                pointers.push_back(
+                        gc0GetTmp(gc0TypeId(FOAM_Ptr, emptyFormatSlot)));
+                body.push_back(ccoStat(
+                        ccoAsst(ccoCopy(pointers[i]),
+                                ccoCast(gc0TypeId(FOAM_Ptr, emptyFormatSlot),
+                                        ccoPreAnd(element)))));
+                outputs.push_back(explicitOperand(names[i],
+                                                  "FOAMC_CHAIN64_RESULT",
+                                                  ccoCopy(pointers[i])));
+        }
+        body.push_back(ccoStat(ccoAsst(
+                ccoCopy(blocks),
+                ccoDiv(ccoCast(ccoCopy(addressWord), gccExpr(plan.remaining)),
+                       ccoIntOf(plan.factor)))));
+        body.push_back(ccoStat(
+                ccoAsst(ccoCopy(advance),
+                        ccoStar(ccoCopy(blocks), ccoIntOf(plan.factor)))));
+        CCode state = ccoCast(ccoCopy(wide), gccExpr(loop.carry));
+        body.push_back(ccoStat(ccoAsst(
+                ccoCopy(cin), product ? state : ccoAnd(state, ccoIntOf(1)))));
+        if (product) {
+                outputs.push_back(explicitOperand("hi", "FOAMC_CHAIN64_RESULT",
+                                                  ccoCopy(cin)));
+                inputs.push_back(explicitOperand("d", "FOAMC_CHAIN64_INPUT",
+                                                 gccExpr(loop.multiplier)));
+        }
+        else {
+                inputs.push_back(explicitOperand("ci", "FOAMC_CHAIN64_INPUT",
+                                                 ccoCopy(cin)));
+                outputs.push_back(explicitOperand("co", "FOAMC_CHAIN64_CARRY",
+                                                  ccoCopy(cout)));
+        }
+        outputs.push_back(
+                explicitOperand("n", "FOAMC_CHAIN64_RESULT", ccoCopy(blocks)));
+        CCode bytes = ccoStar(ccoCopy(advance), ccoSizeof(ccoCopy(wide)));
+        for (unsigned i = 0; i < pointers.size(); ++i) {
+                CCode range = ccoFCall(
+                        ccoIdOf("FOAMC_CHAIN64_RANGE"),
+                        ccoMany2(ccoCopy(pointers[i]), ccoCopy(bytes)));
+                (i ? inputs : outputs)
+                        .push_back(explicitOperand(
+                                i == 0   ? "dst"
+                                : i == 1 ? "srcx"
+                                         : "srcy",
+                                i ? "FOAMC_CHAIN64_MEMORY_READ"
+                                  : "FOAMC_CHAIN64_MEMORY_WRITE",
+                                range));
+        }
+        std::vector<const char *> scratch =
+                product ? std::vector<const char *>{"a0", "a1", "l0", "l1",
+                                                    "h0"}
+                        : std::vector<const char *>{"a0", "a1", "b0", "b1"};
+        std::vector<std::string> scratchNames;
+        for (const char *name : scratch)
+                scratchNames.push_back(name);
+        if (accumulate) {
+                scratchNames.push_back("b0");
+                scratchNames.push_back("b1");
+                for (unsigned i = 2; i < plan.factor; ++i)
+                        scratchNames.push_back("l" + std::to_string(i));
+        }
+        for (const auto &name : scratchNames)
+                outputs.push_back(explicitOperand(name.c_str(),
+                                                  "FOAMC_CHAIN64_SCRATCH",
+                                                  gc0GetTmp(ccoCopy(wide))));
+        const std::string op =
+                loop.native == FoamChainNative::Add ? "ADD" : "SUB";
+        if (!accumulate)
+                templates.push_back(
+                        product ? ccoIdOf("FOAMC_CHAIN64_IMPORT_PRODUCT")
+                                : explicitFragment(prefix + "IMPORT_" + op,
+                                                   "ci"));
+        templates.push_back(ccoIdOf((prefix + "LOOP_BEGIN").c_str()));
+        if (accumulate)
+                templates.push_back(ccoIdOf("FOAMC_CHAIN64_IMPORT_PRODUCT"));
+        for (unsigned i = 0; i < plan.factor; i += 2) {
+                templates.push_back(explicitFragment(prefix + "LOAD_PAIR", "a0",
+                                                     "a1", "xp"));
+                if (product) {
+                        // Pairwise independent products overlap the dependent
+                        // low-word additions. hi is the FULL preceding high;
+                        // the processor flag supplies only its deferred +1.
+                        // Reuse hi after its old value has been consumed. Every
+                        // instruction comes from the ordinary builtin fragments.
+                        std::string l0 =
+                                accumulate ? "l" + std::to_string(i) : "l0";
+                        std::string l1 =
+                                accumulate ? "l" + std::to_string(i + 1) : "l1";
+                        templates.push_back(
+                                explicitFragment("FOAMC_CHAIN64_PRODUCT_LOW",
+                                                 l0.c_str(), "a0", "d"));
+                        templates.push_back(explicitFragment(
+                                "FOAMC_CHAIN64_PRODUCT_HIGH", "h0", "a0", "d"));
+                        templates.push_back(
+                                explicitFragment("FOAMC_CHAIN64_PRODUCT_LOW",
+                                                 l1.c_str(), "a1", "d"));
+                        templates.push_back(explicitFragment(
+                                "FOAMC_CHAIN64_ADD", l0.c_str(), "hi"));
+                        templates.push_back(explicitFragment(
+                                "FOAMC_CHAIN64_PRODUCT_HIGH", "hi", "a1", "d"));
+                        templates.push_back(explicitFragment(
+                                "FOAMC_CHAIN64_ADD", l1.c_str(), "h0"));
+                        if (!accumulate)
+                                templates.push_back(
+                                        explicitFragment(prefix + "STORE_PAIR",
+                                                         "l0", "l1", "rp"));
+                }
+                else {
+                        templates.push_back(explicitFragment(
+                                prefix + "LOAD_PAIR", "b0", "b1", "yp"));
+                        templates.push_back(
+                                explicitFragment(prefix + op, "a0", "b0"));
+                        templates.push_back(
+                                explicitFragment(prefix + op, "a1", "b1"));
+                        templates.push_back(explicitFragment(
+                                prefix + "STORE_PAIR", "a0", "a1", "rp"));
+                }
+        }
+        if (accumulate) {
+                templates.push_back(
+                        explicitFragment("FOAMC_CHAIN64_EXPORT_WORD", "hi"));
+                for (unsigned i = 0; i < plan.factor; i += 2) {
+                        std::string l0 = "l" + std::to_string(i),
+                                    l1 = "l" + std::to_string(i + 1);
+                        templates.push_back(explicitFragment(
+                                prefix + "LOAD_PAIR", "b0", "b1", "yp"));
+                        templates.push_back(
+                                explicitFragment(i ? "FOAMC_CHAIN64_ADD"
+                                                   : "FOAMC_CHAIN64_START_ADD",
+                                                 l0.c_str(), "b0"));
+                        templates.push_back(explicitFragment(
+                                "FOAMC_CHAIN64_ADD", l1.c_str(), "b1"));
+                        templates.push_back(
+                                explicitFragment(prefix + "STORE_PAIR",
+                                                 l0.c_str(), l1.c_str(), "rp"));
+                }
+                templates.push_back(
+                        explicitFragment("FOAMC_CHAIN64_EXPORT_WORD", "hi"));
+        }
+        templates.push_back(explicitFragment("FOAMC_CHAIN64_LOOP_END", "n"));
+        if (!accumulate)
+                templates.push_back(
+                        product ? explicitFragment("FOAMC_CHAIN64_EXPORT_WORD",
+                                                   "hi")
+                                : explicitFragment(prefix + "EXPORT_" + op,
+                                                   "co"));
+        body.push_back(ccoStat(ccoNewNodeT(
+                CCO_Asm, 4, explicitMany(templates), explicitMany(outputs),
+                explicitMany(inputs), ccoStringOf("cc"))));
+        body.push_back(ccoStat(ccoAsst(gccRef(loop.carry), ccoCopy(cout))));
+        if (CCode root = gc0RootStore(loop.carry))
+                body.push_back(ccoStat(root));
+        body.push_back(ccoStat(
+                ccoAsst(gccRef(loop.induction),
+                        ccoPlus(gccRef(loop.induction), ccoCopy(advance)))));
+        if (CCode root = gc0RootStore(loop.induction))
+                body.push_back(ccoStat(root));
+        code.push_back(ccoCppLine(
+                ccoIdOf("if"),
+                ccoIdOf(("FOAMC_NATIVE_CHAIN" +
+                         std::to_string(foamFixedBitWidth(loop.payload)))
+                                .c_str())));
+        code.push_back(ccoIf(layout, ccoCompound(explicitMany(body)),
+                             ccoCopy(ordered)));
+        code.push_back(ccoCppLine(ccoIdOf("else"), ccoIdOf("")));
+        code.push_back(ordered);
+        code.push_back(ccoCppLine(ccoIdOf("endif"), ccoIdOf("")));
+        return ccoCompound(explicitMany(code));
+}
+
+local CCode
+gc0ScheduleBlock(const ScheduledRegion &plan)
+{
+        Fluid bindingSchedules(gcvSchedules);
+        gcvSchedules =
+                nullptr; // Do not recursively recognize the fallback copy.
+        // The scheduled branch owns fresh SSA temporaries. Their only escape
+        // is the explicit final copy-out already in this sequence; the original
+        // program body does not contain those definitions or reads. Keep the
+        // original whole-program scope for the fallback's ordinary locals.
+        Fluid bindingChainScope(gcvChainReadScope);
+        gcvChainReadScope = plan.ordered;
+        CCode ordered = gc0ProtectBlock(NULL, plan.ordered);
+        if (optIsNativeLoopChainWanted())
+                ordered = gc0ScheduledChainLoop(plan, ordered);
+        gcvChainReadScope = nullptr;
+        bool hasInvariants=plan.invariants && foamArgc(plan.invariants)!=0;
+        if (plan.guards.empty() && !hasInvariants)
+                return ordered;
+        CCode  original = gc0ProtectBlock(NULL, plan.original);
+        Cstmts parent = gcvStmts;
+        int    parentCount = gcvNStmts;
+        gc0NewStmtInit();
+        CCode remaining =
+                ccoCast(ccoTypeIdOf("uint64_t"), gccExpr(plan.remaining));
+        CCode count = ccoStar(ccoDiv(remaining, ccoIntOf(plan.factor)),
+                              ccoIntOf(plan.factor));
+        CCode condition = ccoIntOf(1);
+        auto  envelope = [](Foam access) {
+                CCode lvalue = foamTag(access) == FOAM_TRElt ? gccTRElt(access)
+                                                             : gccRElt(access);
+                CCode stride = foamTag(access) == FOAM_TRElt
+                                       ? ccoSizeof(ccoCopy(ccoArgv(lvalue)[0]))
+                                       : ccoSizeof(ccoCopy(lvalue));
+                return std::array<CCode, 3>{ccoPreAnd(ccoCopy(lvalue)), stride,
+                                            ccoSizeof(lvalue)};
+        };
+        for (const auto &guard : plan.guards) {
+                auto  dest = envelope(guard.destination),
+                      source = envelope(guard.source);
+                CCode args = ccoNewNode(CCO_Many, 9);
+                for (int j = 0; j < 3; ++j) {
+                        ccoArgv(args)[j] = dest[j];
+                        ccoArgv(args)[j + 3] = source[j];
+                }
+                ccoArgv(args)[6] = ccoCopy(count);
+                ccoArgv(args)[7] = ccoIntOf(guard.sourceMetadata);
+                ccoArgv(args)[8] = ccoIntOf(guard.allowExact);
+                condition = ccoLAnd(
+                        condition,
+                        ccoFCall(ccoIdOf("fiScheduleIndependent"), args));
+        }
+        CCode initialized = gccRef(foamNewLoc(plan.initialized));
+        CCode safe = gccRef(foamNewLoc(plan.safe));
+        gc0AddTopLevelStmt(gcvStmts,
+                           ccoStat(ccoAsst(ccoCopy(safe), condition)));
+        if (hasInvariants) {
+                // These private SSA values are loop-invariant only on the
+                // proved fast path. Evaluate nothing early on a failed guard;
+                // mark the entry initialized only after all caches are ready.
+                CCode caches = gc0ProtectBlock(NULL, plan.invariants);
+                gc0AddTopLevelStmt(
+                        gcvStmts, ccoIf(ccoCopy(safe), caches, CCode(nullptr)));
+        }
+        gc0AddTopLevelStmt(gcvStmts,
+                           ccoStat(ccoAsst(ccoCopy(initialized), ccoIntOf(1))));
+        CCode assignments = ccoNewNode(CCO_Many, gcvStmts->pos);
+        for (int j = 0; j < gcvStmts->pos; ++j)
+                ccoArgv(assignments)[j] = gcvStmts->stmt[j];
+        stoFree(gcvStmts->stmt);
+        stoFree(gcvStmts);
+        gcvStmts = parent;
+        gcvNStmts = parentCount;
+        return ccoCompound(
+                ccoMany2(ccoIf(ccoLNot(initialized), ccoCompound(assignments),
+                               CCode(nullptr)),
+                         ccoIf(safe, ordered, original)));
+}
+
 local CCode
 gc0Protect(Foam foam)
 {
-        CCode res;
-
-        res = ccoFCall(ccoIdOf("fiProtect"),
-                       ccoMany3(gccRef(foam->foamProtect.val),
-                                gccExpr(foam->foamProtect.expr),
-                                gccExpr(foam->foamProtect.after)));
-
-        return res;
+        CCode body = gc0ProtectBlock(foam->foamProtect.val,
+                                    foam->foamProtect.expr);
+        CCode after = gc0ProtectBlock(NULL, foam->foamProtect.after);
+        if (gcvRootLocs->empty() && gcvRootPars->empty())
+                return ccoFCall(ccoIdOf("fiProtectDo"), ccoMany2(body, after));
+        after = ccoCompound(ccoMany2(gc0RootsRestore(), after));
+        CCode call = ccoFCall(ccoIdOf("fiProtectDo"), ccoMany2(body, after));
+        return ccoCompound(ccoMany2(ccoStat(call), gc0RootsRestore()));
 }
-
 
 local CCode
 gc0Throw(Foam foam)
@@ -5978,19 +10235,39 @@ local CCode
 gc0SubExpr(Foam foam, CCode cc)
 {
         CCode   ccNew, ccExpr;
+        Foam shape = foamSkipNonAssoc(foam);
 
-        if (foamTag(foam) == FOAM_Arr || foamTag(foam) == FOAM_ANew)
+        if (foamTag(shape) == FOAM_TRNew)
+                ccNew = gc0TypeId(FOAM_TR, shape->foamTRNew.format);
+        else if (foamTag(shape) == FOAM_Arr || foamTag(shape) == FOAM_ANew)
                 ccNew = ccoTypeIdOf(gcFiPtr);
         else
                 ccNew = gc0TypeId(gc0ExprType(foam), emptyFormatSlot);
-        if (gc0IsDecl(foam)) {
-                Foam    decl = gc0GetDecl(foam);
+        if (foamTag(shape) == FOAM_OCall &&
+            foamTag(shape->foamOCall.op) == FOAM_Const) {
+                /* The direct C entry has its callee's concrete record return
+                 * type. An unformatted FOAM Rec maps to Word elsewhere, which
+                 * must not erase this pointer-to-Word transport conversion. */
+                Foam callee = gcvDefs->foamDDef.argv[
+                        shape->foamOCall.op->foamConst.index]->foamDef.rhs;
+                if (foamTag(callee) == FOAM_Prog &&
+                    (callee->foamProg.retType == FOAM_Rec ||
+                     callee->foamProg.retType == FOAM_TR) &&
+                    callee->foamProg.format != emptyFormatSlot &&
+                    callee->foamProg.format != 0)
+                        ccNew = gc0TypeId(callee->foamProg.retType,
+                                         callee->foamProg.format);
+        }
+        if (gc0IsDecl(shape)) {
+                Foam    decl = gc0GetDecl(shape);
                 int     fmt = decl->foamDecl.format;
                 int     typ = decl->foamDecl.type;
-                if (foamTag(foam) == FOAM_Glo &&
+                if (foamTag(shape) == FOAM_Glo &&
                     decl->foamGDecl.rtype == FOAM_Nil)
                         ccNew = ccoTypeIdOf(gcFiPtr);
-                if (typ == FOAM_Rec) {
+                // Formatted Rec and TR declarations both emit C pointers.
+                // Preserve that physical type when transporting through Word.
+                if (typ == FOAM_Rec || typ == FOAM_TR) {
                         if (fmt && fmt != emptyFormatSlot)
                                 ccNew = ccoTypedefId(gc0VarId(gcFmtType, fmt));
                 }
@@ -6099,8 +10376,16 @@ gc0GloIdDecl(Foam decl, int idx)
         }
         else if (p == FOAM_Proto_Foam || p == FOAM_Proto_Init)
                 ccName = gc0MultVarId("G", idx, str);
-        else
+        else {
+                if (p == FOAM_Proto_C || p == FOAM_Proto_Fortran || p == FOAM_Proto_Other)
+                        for (const unsigned char *s =
+                                     (const unsigned char *) str;
+                             *s; ++s)
+                                if (*s >= 128)
+                                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                                "Non-ASCII foreign linker name is unsupported by portable C99 emission.");
                 ccName = ccoIdOf(str);
+        }
 
         if (p == FOAM_Proto_Foam || p == FOAM_Proto_Init)
                 ccType = gc0TypeId(t, fmt);
@@ -6224,15 +10509,14 @@ gc0IdCDecl(Foam decl, CCode ccName)
         return ccoFCall(ccoCopy(ccName), ccArgs);
 }
 
-local void
-gc0IdFortranDecl(Foam decl, CCode *pName, CCode *pType)
+local CCode
+gc0FortranResultType(Foam fndecl, FoamTag returnType)
 {
-        Foam fndecl = gcvFmt->foamDFmt.argv[decl->foamGDecl.format];
         Foam fnresultdecl = gc0GetFortranRetFm(fndecl);
         FortranType restype = gc0GetFortranType(fnresultdecl);
         FoamTag fmtype, rtag;
-        MutString cmplxfns, str;
-        CCode ccType, ccName;
+        MutString cmplxfns;
+        CCode ccType;
 
         if (restype && (restype != FTN_Machine))
                 fmtype = gen0FtnMachineType(restype);
@@ -6243,9 +10527,6 @@ gc0IdFortranDecl(Foam decl, CCode *pName, CCode *pType)
         if (fmtype == FOAM_Char)
                 restype = FTN_Character;
 
-
-        str = gc0GenFortranName(decl->foamGDecl.id);
-        ccName = ccoIdOf(str);
 
         switch (restype) {
           case FTN_Boolean:
@@ -6284,14 +10565,77 @@ gc0IdFortranDecl(Foam decl, CCode *pName, CCode *pType)
                 break;
           default:
                 /* Fortran passes LOGICAL values as INTEGERs. */
-                rtag = (fmtype == FOAM_Bool) ? FOAM_SInt : (FoamTag) decl->foamGDecl.rtype;
+                rtag = (fmtype == FOAM_Bool) ? FOAM_SInt : returnType;
                 ccType = gc0TypeId(rtag, emptyFormatSlot);
                 break;
         }
-        ccName = ccoFCall(ccName, CCode(nullptr));
+        return ccType;
+}
 
-        *pName = ccName;
-        *pType = ccType;
+/* Match the existing Fortran call/export lowering, including its Word
+ * address carriers. The signature describes source types; importing a raw
+ * DFlo still passes the address of its temporary, not a floating argument.
+ * Hidden result parameters precede ordinary parameters, and character
+ * argument lengths follow all ordinary parameters. */
+local CCode
+gc0FortranArgs(Foam signature, bool imported)
+{
+        List<CCode> args = listNil<CCode>;
+        int nchar = 0;
+        Foam result = gc0GetFortranRetFm(signature);
+        FortranType ret = gc0GetFortranType(result);
+        if (result->foamDecl.type == FOAM_Char) ret = FTN_Character;
+        if (ret == FTN_Character || ret == FTN_String || ret == FTN_XLString) {
+                gc0AddLine(args, ccoPostStar(ccoChar()));
+                gc0AddLine(args, ccoTypeIdOf(gcFiSInt));
+        }
+        else if ((ret == FTN_FSComplex || ret == FTN_FDComplex) &&
+                 compCfgLookupString("fortran-cmplx-fns") &&
+                 strEqual(compCfgLookupString("fortran-cmplx-fns"), "return-void")) {
+                gc0AddLine(args, ccoPostStar(ccoTypeIdOf(
+                        ret == FTN_FSComplex ? gcFiComplexSF : gcFiComplexDF)));
+        }
+        for (int i = 0; i < foamDDeclArgc(signature) - 1; ++i) {
+                Foam arg = signature->foamDDecl.argv[i];
+                FortranType type = gc0GetFortranType(arg);
+                if (type == FTN_FnParam) {
+                        Foam callback = gcvFmt->foamDFmt.argv[arg->foamDecl.format];
+                        CCode name = gc0VarId("callback", i);
+                        CCode declarator = ccoFCall(ccoParen(ccoPreStar(ccoCopy(name))),
+                                                   gc0FortranArgs(callback, false));
+                        gc0AddLine(args, ccoParam(name,
+                                gc0FortranResultType(callback, (FoamTag)
+                                        gc0GetFortranRetFm(callback)->foamDecl.type), declarator));
+                }
+                else if (imported)
+                        gc0AddLine(args, ccoTypeIdOf(gcFiWord));
+                else {
+                        FoamTag carrier = (FoamTag) arg->foamDecl.type;
+                        if (type == FTN_FSingle) carrier = FOAM_SFlo;
+                        if (type == FTN_FDouble) carrier = FOAM_DFlo;
+                        gc0AddLine(args, gc0TypeId(carrier, arg->foamDecl.format));
+                }
+                if (type == FTN_Character || type == FTN_String || type == FTN_XLString ||
+                    type == FTN_StringArray || (imported && arg->foamDecl.type == FOAM_Char))
+                        ++nchar;
+        }
+        // Preserve the existing import/export length carriers deliberately.
+        for (int i = 0; i < nchar; ++i)
+                gc0AddLine(args, imported ? ccoTypeIdOf(gcFiSInt) : ccoInt());
+        if (!args) gc0AddLine(args, ccoVoid());
+        args = listNReverse<CCode>(args);
+        CCode parameters = gc0ListOf(CCO_Many, args);
+        listFree<CCode>(args);
+        return parameters;
+}
+
+local void
+gc0IdFortranDecl(Foam decl, CCode *pName, CCode *pType)
+{
+        Foam signature = gcvFmt->foamDFmt.argv[decl->foamGDecl.format];
+        *pType = gc0FortranResultType(signature, (FoamTag) decl->foamGDecl.rtype);
+        *pName = ccoFCall(ccoIdOf(gc0GenFortranName(decl->foamGDecl.id)),
+                         gc0FortranArgs(signature, decl->foamGDecl.dir == FOAM_GDecl_Import));
 }
 
 local MutString
@@ -6377,6 +10721,99 @@ gc0Cast(FoamTag toType, Foam foam)
 
         cc = gccExpr(foam);
 
+        if (fromType == FOAM_RepCell || toType == FOAM_RepCell) {
+                if (fromType == toType)
+                        return cc;
+                int tag = fromType == FOAM_RepCell ? toType : fromType;
+                if (!tfDataCarrierSupported((FoamTag) tag))
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "Unsupported RepCell carrier cast");
+                String carrier =
+                        foamIsFixedBitType(tag)
+                                ? strPrintf("Bits%d", foamFixedBitWidth(tag))
+                                : foamStr(tag);
+                return ccoFCall(
+                        ccoIdOf(strPrintf("fiRepCell%s%s",
+                                          fromType == FOAM_RepCell ? "To"
+                                                                   : "From",
+                                          carrier)),
+                        cc);
+        }
+
+        if (foamIsFixedBitType(fromType) || foamIsFixedBitType(toType) ||
+            fromType == FOAM_Box || toType == FOAM_Box) {
+                // Native raw Box casts preserve encoding bits. Box is not a
+                // Bits type; the selected C codec has its own carrier width.
+                auto target = optScalarTarget();
+                target.boxWidth = FOAM_BOX_CARRIER_BITS;
+                int fw = fromType == FOAM_Box
+                                 ? foamRepresentationWidth(fromType, target)
+                                 : foamFixedBitWidth(fromType);
+                int tw = toType == FOAM_Box
+                                 ? foamRepresentationWidth(toType, target)
+                                 : foamFixedBitWidth(toType);
+                if (fromType == FOAM_SFlo || fromType == FOAM_DFlo) {
+                        if (tw != (fromType == FOAM_SFlo ? 32 : 64))
+                                comsgFatal(
+                                        NULL, ALDOR_E_ExplicitMsg,
+                                        "unsupported floating bitcast width");
+                        return ccoFCall(ccoIdOf(fromType == FOAM_SFlo
+                                                        ? "fiBits32FromSFlo"
+                                                        : "fiBits64FromDFlo"),
+                                        cc);
+                }
+                if (toType == FOAM_SFlo || toType == FOAM_DFlo) {
+                        if (fw != (toType == FOAM_SFlo ? 32 : 64))
+                                comsgFatal(
+                                        NULL, ALDOR_E_ExplicitMsg,
+                                        "unsupported floating bitcast width");
+                        return ccoFCall(ccoIdOf(toType == FOAM_SFlo
+                                                        ? "fiSFloFromBits32"
+                                                        : "fiDFloFromBits64"),
+                                        cc);
+                }
+                if (!fw && fromType != FOAM_Word && fromType != FOAM_SInt &&
+                    fromType != FOAM_HInt && fromType != FOAM_Byte &&
+                    fromType != FOAM_Char && fromType != FOAM_Bool)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "unsupported scalar bitcast source");
+                if (!tw && toType != FOAM_Word && toType != FOAM_SInt &&
+                    toType != FOAM_HInt && toType != FOAM_Byte &&
+                    toType != FOAM_Char && toType != FOAM_Bool)
+                        comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                                   "unsupported scalar bitcast target");
+                if (toType == FOAM_Bool) {
+                        /* Reuse the generated operand: nested calls may already be un-nested. */
+                        if (fw == 128)
+                                return ccoFCall(ccoIdOf("fiBitsNonzero"), cc);
+                        return ccoCast(gc0TypeId(FOAM_Bool, emptyFormatSlot),
+                                       ccoNE(cc, ccoIntOf(0)));
+                }
+                if (!fw) {
+                        if (fromType == FOAM_SInt)
+                                cc = ccoCast(ccoTypeIdOf("FiWord"), cc);
+                        if (fromType == FOAM_HInt)
+                                cc = ccoCast(ccoTypeIdOf("unsigned short"), cc);
+                        if (fromType == FOAM_Bool)
+                                cc = ccoNE(cc, ccoIntOf(0));
+                }
+                if (tw == 128)
+                        return fw == 128 ? cc
+                                         : ccoFCall(ccoIdOf("fiBitsFrom64"),
+                                                    ccoCast(ccoTypeIdOf(
+                                                                    "uint64_t"),
+                                                            cc));
+                if (fw == 128)
+                        cc = ccoDot(cc, ccoIdOf("lo"));
+                if (toType == FOAM_SInt)
+                        return ccoFCall(ccoIdOf("fiBitsToSInt"), cc);
+                if (toType == FOAM_HInt)
+                        return ccoFCall(ccoIdOf("fiBitsToHInt"), cc);
+                if (tw && tw < 8)
+                        return gccBitsValue(toType, cc);
+                return ccoCast(gc0TypeId(toType, emptyFormatSlot), cc);
+        }
+
         if (toType == FOAM_Rec) toType = FOAM_Word;
 
         if (fromType != FOAM_DFlo && toType == FOAM_DFlo) {
@@ -6412,6 +10849,9 @@ local CCode
 gc0TypeId(AInt t, AInt fmt)
 {
         CCode   cc;
+        if (t == FOAM_RepCell) return ccoTypeIdOf("FiRepCell");
+        if (t == FOAM_Box) return ccoTypeIdOf("FiBox");
+        if (foamIsFixedBitType(t)) return ccoTypeIdOf(("FiBits" + std::to_string(foamFixedBitWidth(t))).c_str());
 
         switch (t) {
           case FOAM_NOp:
@@ -6572,7 +11012,16 @@ gc0FluidRef(Foam foam)
                 gcvFluidList=listCons<AInt>((AInt)i, gcvFluidList);
 
         ref = gcFiFluidValue(gc0MultVarId("F", i, decl->foamDecl.id));
-        return ccoCast(gc0TypeId(decl->foamDecl.type, emptyFormatSlot), ref);
+        if (foamFixedBitWidth(decl->foamDecl.type) == 128)
+                return ccoPreStar(ccoCast(ccoPostStar(ccoTypeIdOf("FiBits128")), ref));
+        if (decl->foamDecl.type == FOAM_SFlo)
+                return ccoFCall(ccoIdOf("fiWordToSFlo"), ref);
+        if (decl->foamDecl.type == FOAM_DFlo)
+                return ccoFCall(ccoIdOf("fiDFloFromBits64"), ref);
+        int format = decl->foamDecl.format;
+        if (!format && (decl->foamDecl.type == FOAM_Rec || decl->foamDecl.type == FOAM_TR))
+                format = emptyFormatSlot; /* Opaque aggregate carrier. */
+        return ccoCast(gc0TypeId(decl->foamDecl.type, format), ref);
 }
 
 local CCode
@@ -6585,23 +11034,31 @@ gc0FluidSet(Foam foamLHS, Foam foamRHS)
         if (!listMemq<AInt>(gcvFluidList, (AInt)i))
                 gcvFluidList=listCons<AInt>((AInt)i, gcvFluidList);
 
-        rhs = gc0SubExpr(foamRHS, ccoTypeIdOf(gcFiWord));
+        if (foamFixedBitWidth(decl->foamDecl.type) == 128)
+                return ccoAsst(gc0FluidRef(foamLHS), gccExpr(foamRHS));
+        if (decl->foamDecl.type == FOAM_SFlo)
+                rhs = ccoFCall(ccoIdOf("fiSFloToWord"), gccExpr(foamRHS));
+        else if (decl->foamDecl.type == FOAM_DFlo)
+                rhs = ccoFCall(ccoIdOf("fiBits64FromDFlo"), gccExpr(foamRHS));
+        else
+                rhs = gc0SubExpr(foamRHS, ccoTypeIdOf(gcFiWord));
         return gcFiSetFluid(gc0MultVarId("F", i, decl->foamDecl.id), rhs);
 }
 
 local CCode
 gc0PushFluid()
 {
-        return ccoDecl(ccoTypeIdOf(gcFiFluidStack),
-                       ccoAsst(ccoIdOf(gcFiFluidStackLVar),
-                               ccoIdOf(gcFiFluidStackGVar)));
+        return ccoDecl(ccoTypeIdOf("FiDynamicScope"),
+                       ccoAsst(ccoIdOf("fiDynamicScope"),
+                               ccoFCall(ccoIdOf("fiDynamicScopeEnter"),
+                                        ccoMany1(ccoIdOf("FI_DYN_FLUID")))));
 }
 
 local CCode
 gc0PopFluid()
 {
-        return ccoStat(ccoAsst(ccoIdOf(gcFiFluidStackGVar),
-                               ccoIdOf(gcFiFluidStackLVar)));
+        return ccoStat(ccoFCall(ccoIdOf("fiDynamicScopeLeave"),
+                                ccoMany1(ccoIdOf("fiDynamicScope"))));
 
 }
 
@@ -6620,7 +11077,9 @@ gc0AddFluid(AInt i)
         Foam decl = gcvFluids->foamDDecl.argv[i];
 
         return ccoStat(ccoAsst(gc0MultVarId("F", i, decl->foamDecl.id),
-                               gcFiAddFluid(ccoStringOf(decl->foamDecl.id))));
+                               foamFixedBitWidth(decl->foamDecl.type) == 128
+                               ? ccoFCall(ccoIdOf("fiAddFluidBits128"), ccoStringOf(decl->foamDecl.id))
+                               : gcFiAddFluid(ccoStringOf(decl->foamDecl.id))));
 }
 
 /*****************************************************************************
@@ -6658,7 +11117,7 @@ local FoamTag
 gc0ExprType(Foam foam)
 {
         if (foamTag(foam) == FOAM_Fluid)
-                return FOAM_Word;
+                return (FoamTag)gcvFluids->foamDDecl.argv[foam->foamFluid.index]->foamDecl.type;
 
         return foamExprType(foam, gcvProg, gcvFmt, NULL, NULL, NULL);
 }
@@ -6717,7 +11176,9 @@ gc0Decl(Foam decl, CCode name)
                 ccDecl = ccoDecl(ccType, ccoPreStar(name));
                 break;
           case FOAM_TR:
-                ccType = ccoTypedefId(gc0VarId(gcFmtType, fmt));
+                // MachineNew Gar is an opaque carrier; individual accesses
+                // carry their concrete trailing-array format.
+                ccType = gc0TypeId(FOAM_TR, fmt);
                 ccDecl = ccoDecl(ccType, name);
                 break;
           default:
@@ -6820,6 +11281,25 @@ gc0ValidIdInBuf(Buffer buf, String s)
 {
         int     pos0;
         pos0 = buf.position();
+        // U_UTF8_ cannot begin a historical ASCII encoding: _ is doubled,
+        // and no punctuation mnemonic starts UTF8. Full byte encoding with a
+        // terminal delimiter is injective and is never identifier-truncated.
+        bool unicode = false;
+        for (const unsigned char *p = (const unsigned char *) s; *p; ++p)
+                if (*p >= 127 || *p < 32) {
+                        unicode = true;
+                        break;
+                }
+        if (unicode) {
+                buf.puts("U_UTF8_");
+                for (const unsigned char *p = (const unsigned char *) s; *p;
+                     ++p)
+                        buf.printf("%02X", unsigned(*p));
+                BUF_ADD1(buf, '_');
+                BUF_ADD1(buf, char0);
+                BUF_BACK1(buf);
+                return buf.position() - pos0;
+        }
         for ( ; *s && gc0UnderIdLen(buf, (int)*s); s++) {
                 int k = gcvIdChars[(int)*s];
                 if (k == NOT_CHANGED)
@@ -6889,7 +11369,8 @@ gc0CreateLocList(Foam foam)
         int             i;
 
         for (i = 0; i < foamDDeclArgc(foam); i++) {
-                gc0AddUnSortedLocal(gc0LocRef(foam, i));
+                CCode decl = gc0LocRef(foam, i);
+                gc0AddUnSortedLocal(decl);
         }
         return;
 }
@@ -6953,9 +11434,8 @@ gc0AddTopLevelStmt(Cstmts stmts, CCode stmt)
          * Generated temporaries are never volatile, so a bare identifier
          * expression statement has no observable effect.
          */
-        if (ccoTag(stmt) == CCO_Stat &&
-            ccoArgc(stmt) == 1 &&
-            ccoTag(ccoArgv(stmt)[0]) == CCO_Id)
+        if (ccoTag(stmt) == CCO_Stat && ccoArgc(stmt) == 1 &&
+            (!ccoArgv(stmt)[0] || ccoTag(ccoArgv(stmt)[0]) == CCO_Id))
                 return;
 
         if (stmts->pos >= stmts->argc) {
@@ -7201,7 +11681,7 @@ gc0GenFortranName(MutString str)
 local Foam
 gc0AddExplicitReturn(Foam foam)
 {
-        FoamBValTag     tag;
+        AInt            tag;
         Foam            retval;
         List<Foam>        newcode = listNil<Foam>;
         int             nhalts = 0;
@@ -7223,7 +11703,7 @@ gc0AddExplicitReturn(Foam foam)
 
 
                 /* Get the tag of the call */
-                tag = foamBValInfo((*pstmt)->foamBCall.op).tag;
+                tag = (*pstmt)->foamBCall.op;
 
 
                 /* Must be FOAM_BVal_Halt */
@@ -7273,7 +11753,14 @@ gc0AddExplicitReturn(Foam foam)
 
 
                 /* Always add the statement to the list */
-                newcode = listCons<Foam>(foamCopy(*pstmt), newcode);
+                Foam copy=foamCopy(*pstmt);
+                if(gcvNativeStates) gcvNativeStates->copied(*pstmt,copy);
+                // C-only plans follow the explicit-return safety copy. The
+                // mathematical statements are unchanged by this normalization.
+                if (gcvSchedules)
+                        for (auto &region:gcvSchedules->regions)
+                                if (region.program==gcvProg && region.first==*pstmt) region.first=copy;
+                newcode = listCons<Foam>(copy, newcode);
 
 
                 /* Must be a BCall */
@@ -7281,7 +11768,7 @@ gc0AddExplicitReturn(Foam foam)
 
 
                 /* Get the tag of the call */
-                tag = foamBValInfo((*pstmt)->foamBCall.op).tag;
+                tag = (*pstmt)->foamBCall.op;
 
 
                 /* Must be FOAM_BVal_Halt */
@@ -7321,6 +11808,8 @@ gc0CheckBVals(void)
                         bug("ccBValInfo is badly initialized at %s = %d.",
                             ccBValStr(i), i);
 }
+
+
 
 struct ccBVal_info ccBValInfoTable[] = {
  {FOAM_BVal_BoolFalse,    CCO_IntVal,  1,"0",              0},
@@ -7433,7 +11922,7 @@ struct ccBVal_info ccBValInfoTable[] = {
  {FOAM_BVal_SIntMinus,    CCO_Minus,   0,0,                0},
  {FOAM_BVal_SIntTimes,    CCO_Star,    0,0,                0},
  {FOAM_BVal_SIntTimesPlus,CCO_FCall,   0,"fiSIntTimesPlus","fiSINT_TIMES_PLUS"},
- {FOAM_BVal_SIntMod,      CCO_Mod,     0,0,                0},
+ {FOAM_BVal_SIntMod,      CCO_FCall,   0,"fiSIntMod",      "fiSINT_MOD"},
  {FOAM_BVal_SIntQuo,      CCO_FCall,   0,"fiSIntQuo",      "fiSINT_QUO"},
  {FOAM_BVal_SIntRem,      CCO_FCall,   0,"fiSIntRem",      "fiSINT_REM"},
  {FOAM_BVal_SIntDivide,   CCO_FCall,   0,"fiSIntDivide",   0},
@@ -7613,9 +12102,163 @@ struct ccBVal_info ccBValInfoTable[] = {
  /* This BVal must NEVER be seen by genc ... */
  {FOAM_BVal_ssaPhi, CCO_FCall, 0, "fiNonExistentFunction", 0},
 #endif
- {FOAM_BVal_AldorHash32Combine, CCO_FCall, 0,
-                                "fiAldorHash32Combine", 0},
+        {FOAM_BVal_AldorHash32Combine, CCO_FCall, 0, "fiAldorHash32Combine", 0},
+        {FOAM_BVal_BoxBits32, CCO_FCall, 0, BOX_CFN_BOX(Bits32), 0},
+         {FOAM_BVal_BoxInt32, CCO_FCall, 0, "fiBoxInt32Inline", 0},
+         {FOAM_BVal_BoxFlo32, CCO_FCall, 0, BOX_CFN_BOX(Flo32), 0},
+          {FOAM_BVal_BoxBits128, CCO_FCall, 0, BOX_CFN_BOX(Bits128), 0},
+           {FOAM_BVal_BoxRec, CCO_FCall, 0, BOX_CFN_BOX(Rec), 0},
+            {FOAM_BVal_UnboxBits32, CCO_FCall, 0, BOX_CFN_UNBOX(Bits32), 0},
+             {FOAM_BVal_UnboxInt32, CCO_FCall, 0, "fiUnboxInt32Inline", 0},
+             {FOAM_BVal_UnboxFlo32, CCO_FCall, 0, BOX_CFN_UNBOX(Flo32), 0},
+              {FOAM_BVal_UnboxBits128, CCO_FCall, 0, BOX_CFN_UNBOX(Bits128), 0},
+               {FOAM_BVal_UnboxRec, CCO_FCall, 0, BOX_CFN_UNBOX(Rec), 0},
+                {FOAM_BVal_IsBoxBits32, CCO_FCall, 0, BOX_CFN_IS(Bits32), 0},
+                 {FOAM_BVal_IsBoxInt32, CCO_FCall, 0, "fiIsBoxInt32Inline", 0},
+                 {FOAM_BVal_IsBoxFlo32, CCO_FCall, 0, BOX_CFN_IS(Flo32), 0},
+                  {FOAM_BVal_IsBoxBits128, CCO_FCall, 0,
+                   BOX_CFN_IS(Bits128), 0},
+                   {FOAM_BVal_IsBoxRec, CCO_FCall, 0, BOX_CFN_IS(Rec), 0},
+                    {FOAM_BVal_BoxBits64, CCO_FCall, 0, BOX_CFN_BOX(Bits64), 0},
+                     {FOAM_BVal_BoxInt64, CCO_FCall, 0, BOX_CFN_BOX(Int64), 0},
+                      {FOAM_BVal_BoxNat64, CCO_FCall, 0, BOX_CFN_BOX(Nat64), 0},
+                       {FOAM_BVal_BoxFlo64, CCO_FCall, 0,
+                        BOX_CFN_BOX(Flo64), 0},
+                        {FOAM_BVal_UnboxBits64, CCO_FCall, 0,
+                         BOX_CFN_UNBOX(Bits64), 0},
+                         {FOAM_BVal_UnboxInt64, CCO_FCall, 0,
+                          BOX_CFN_UNBOX(Int64), 0},
+                          {FOAM_BVal_UnboxNat64, CCO_FCall, 0,
+                           BOX_CFN_UNBOX(Nat64), 0},
+                           {FOAM_BVal_UnboxFlo64, CCO_FCall, 0,
+                            BOX_CFN_UNBOX(Flo64), 0},
+                            {FOAM_BVal_IsBoxBits64, CCO_FCall, 0,
+                             BOX_CFN_IS(Bits64), 0},
+                             {FOAM_BVal_IsBoxInt64, CCO_FCall, 0,
+                              BOX_CFN_IS(Int64), 0},
+                              {FOAM_BVal_IsBoxNat64, CCO_FCall, 0,
+                               BOX_CFN_IS(Nat64), 0},
+                               {FOAM_BVal_IsBoxFlo64, CCO_FCall, 0,
+                                BOX_CFN_IS(Flo64), 0},
+                                {FOAM_BVal_Box32Bits64, CCO_FCall, 0,
+                                 BOX_CFN_BOX(Box32Bits64), 0},
+                                 {FOAM_BVal_Box32Int64, CCO_FCall, 0,
+                                  BOX_CFN_BOX(Box32Int64), 0},
+                                  {FOAM_BVal_Box32Nat64, CCO_FCall, 0,
+                                   BOX_CFN_BOX(Box32Nat64), 0},
+                                   {FOAM_BVal_Box32Flo64, CCO_FCall, 0,
+                                    BOX_CFN_BOX(Box32Flo64), 0},
+                                    {FOAM_BVal_Box32Bits128, CCO_FCall, 0,
+                                     BOX_CFN_BOX(Box32Bits128), 0},
+                                     {FOAM_BVal_Box64Bits128, CCO_FCall, 0,
+                                      BOX_CFN_BOX(Box64Bits128), 0},
+                                      {FOAM_BVal_Pair_New, CCO_FCall, 0,
+                                       PAIR_CFN(Pair_New), 0},
+                                       {FOAM_BVal_Pair_Car, CCO_FCall, 0,
+                                        PAIR_CFN(Pair_Car), 0},
+                                        {FOAM_BVal_Pair_Cdr, CCO_FCall, 0,
+                                         PAIR_CFN(Pair_Cdr), 0},
+                                         {FOAM_BVal_Pair_SetCar, CCO_FCall, 0,
+                                          PAIR_CFN(Pair_SetCar), 0},
+                                          {FOAM_BVal_Pair_SetCdr, CCO_FCall, 0,
+                                           PAIR_CFN(Pair_SetCdr), 0},
+                                           {FOAM_BVal_BoxPair, CCO_FCall, 0,
+                                            PAIR_CFN(BoxPair), 0},
+                                            {FOAM_BVal_UnboxPair, CCO_FCall, 0,
+                                             PAIR_CFN(UnboxPair), 0},
+                                             {FOAM_BVal_IsBoxPair, CCO_FCall, 0,
+                                              PAIR_CFN(IsBoxPair), 0},
+                                              {FOAM_BVal_BoxArr, CCO_FCall, 0,
+                                               ARRBOX_CFN(BoxArr), 0},
+                                               {FOAM_BVal_UnboxArr, CCO_FCall,
+                                                0, ARRBOX_CFN(UnboxArr), 0},
+                                                {FOAM_BVal_IsBoxArr, CCO_FCall,
+                                                 0, ARRBOX_CFN(IsBoxArr), 0},
+                                                 {FOAM_BVal_BoxHet, CCO_FCall,
+                                                  0, ARRBOX_CFN(BoxHet), 0},
+                                                  {FOAM_BVal_UnboxHet,
+                                                   CCO_FCall, 0,
+                                                   ARRBOX_CFN(UnboxHet), 0},
+                                                   {FOAM_BVal_IsBoxHet,
+                                                    CCO_FCall, 0,
+                                                    ARRBOX_CFN(IsBoxHet), 0},
+                                                    {FOAM_BVal_BoxGar,
+                                                     CCO_FCall, 0,
+                                                     GARBOX_CFN(BoxGar), 0},
+                                                     {FOAM_BVal_UnboxGar,
+                                                      CCO_FCall, 0,
+                                                      GARBOX_CFN(UnboxGar), 0},
+                                                      {FOAM_BVal_IsBoxGar,
+                                                       CCO_FCall, 0,
+                                                       GARBOX_CFN(IsBoxGar), 0},
+                                                       {FOAM_BVal_HostEnvironment,
+                                                        CCO_IntVal, 0, "2", 0},
+                                                       {FOAM_BVal_HostHasNativeIntegers,
+                                                        CCO_IntVal, 0, "0", 0},
+                                                       {FOAM_BVal_HostHasGmpProvider,
+                                                        CCO_FCall, 0,
+                                                        "fiHostHasGmpProvider",
+                                                        0},
+                                                       {FOAM_BVal_HostUsesBdwGc,
+                                                        CCO_FCall, 0,
+                                                        "fiHostUsesBdwGc", 0},
+                                                       {FOAM_BVal_TryBoxIData,
+                                                        CCO_FCall, 0,
+                                                        "fiTryBoxIDataInline",
+                                                        0},
+                                                       {FOAM_BVal_UnboxIData,
+                                                        CCO_FCall, 0,
+                                                        "fiUnboxIDataInline",
+                                                        0},
+                                                       {FOAM_BVal_IsBoxIData,
+                                                        CCO_FCall, 0,
+                                                        "fiIsBoxIDataInline",
+                                                        0},
+                                                       {FOAM_BVal_RepCellLow,
+                                                        CCO_FCall, 0,
+                                                        "fiRepCellLow", 0},
+                                                       {FOAM_BVal_RepCellHigh,
+                                                        CCO_FCall, 0,
+                                                        "fiRepCellHigh", 0},
+                                                       {FOAM_BVal_RepCellJoin,
+                                                        CCO_FCall, 0,
+                                                        "fiRepCellJoin", 0},
+                                                       {FOAM_BVal_DataBufferPrepare,
+                                                        CCO_FCall, 0,
+                                                        "fiMustTailPrepareExtraBuffer",
+                                                        0},
+                                                       {FOAM_BVal_DataBufferEnsure,
+                                                        CCO_FCall, 0,
+                                                        "fiMustTailEnsureExceptionalBuffer",
+                                                        0},
+                                                       {FOAM_BVal_DataBufferGet,
+                                                        CCO_FCall, 0,
+                                                        "fiDataBufferGet", 0},
+                                                       {FOAM_BVal_DataBufferSet,
+                                                        CCO_FCall, 0,
+                                                        "fiDataBufferSet", 0},
+                                                       {FOAM_BVal_DataBufferCapture,
+                                                        CCO_FCall, 0,
+                                                        "fiDataBufferCapture",
+                                                        0},
+                                                       {FOAM_BVal_DataCall,
+                                                        CCO_FCall, 0,
+                                                        "fiDataCall", 0},
+                                                       {FOAM_BVal_SFixBits,
+                                                        CCO_FCall, 0,
+                                                        "fiSFixBits", 0},
+                                                       {FOAM_BVal_SFloBits,
+                                                        CCO_FCall, 0,
+                                                        "fiSFloBits", 0},
+
 };
+
+#undef BOX_CFN_BOX
+#undef BOX_CFN_UNBOX
+#undef BOX_CFN_IS
+#undef PAIR_CFN
+#undef ARRBOX_CFN
+#undef GARBOX_CFN
 
 
 /*****************************************************************************

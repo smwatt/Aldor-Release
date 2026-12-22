@@ -517,6 +517,11 @@ fiBIntMod(FiBInt a, FiBInt b)
 	FGmpBInt res;
 	bool aImmed, bImmed;
 
+	/* Keep zero dividends away from the legacy free path for GMP's static
+	 * zero limb.  Do not assign a new zero-divisor contract.
+	 */
+	if (!fiBIntIsZero(b) && fiBIntIsZero(a)) return fiBInt0();
+
 	aImmed = IsImmed(a);
 	bImmed = IsImmed(b);
 
@@ -530,6 +535,16 @@ fiBIntMod(FiBInt a, FiBInt b)
 
 	if (aImmed) fiBIntFree(a);
 	if (bImmed) fiBIntFree(b);
+
+	/* A zero result can have an unallocated GMP limb pointer.  mpz_clear
+	 * understands that representation; fgmpBIntFree unconditionally frees it.
+	 * Limit this correction to Mod rather than changing other primitives.
+	 */
+	if (mpz_sgn(F2MPZ(res)) == 0) {
+		mpz_clear(F2MPZ(res));
+		stoFree(res);
+		return fiBInt0();
+	}
 
 	return (FiBInt) fgmpImmedIfCan(res);
 }

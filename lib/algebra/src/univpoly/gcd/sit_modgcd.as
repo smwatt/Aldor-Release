@@ -6,7 +6,7 @@
 --
 -- Copyright (c) Manuel Bronstein 1995
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Institute of Scientific Computation, ETH Zurich, 1995-97
 -----------------------------------------------------------------------------
 
@@ -17,41 +17,21 @@ macro {
 	ARR == PrimitiveArray;
 }
 
-#if ALDOC
-\thistype{ModularUnivariateGcd}
-\History{Laurent Bernardin}{17/8/95}{created}
-\History{Manuel Bronstein}{19/4/96}
-{Uses optimized CRT function with inverse caching and machine int modulis.
-Uses local gcd mod p function rather than instantiating prime fields.
-Makes trial divisions only after first try, and when lifted gcd stabilizes.}
-\Usage{import from \this(Z, P)}
-\Params{
-{\em Z} & \altype{IntegerCategory} & An integer-like ring\\
-{\em P} & \altype{UnivariatePolynomialAlgebra} Z & Polynomials over Z}
-\Descr{\this~provides an implementation of a modular GCD algorithm for
-univariate polynomials over the integer, using the Chinese Remainder Theorem.}
-\begin{exports}
-\alexp{modularGcd}: & (P, P) $\to$ (\altype{Partial} P, P, P) &
-The Modular Gcd algorithm\\
-\end{exports}
-#endif
 
+-- Historical documentation: ModularUnivariateGcd: Laurent Bernardin; 17/8/95; created.
+-- Historical documentation: ModularUnivariateGcd: Manuel Bronstein; 19/4/96; Uses
+-- optimized CRT function with inverse caching and machine int modulis. Uses local gcd mod
+-- p function rather than instantiating prime fields. Makes trial divisions only after
+-- first try, and when lifted gcd stabilizes..
++++: ModularUnivariateGcd provides an implementation of a modular GCD algorithm for
++++: univariate polynomials over the integer, using the Chinese Remainder Theorem.
++++:
++++: $Z$ denotes an integer-like ring. $P$ denotes polynomials over Z.
 ModularUnivariateGcd(Z:IntegerCategory,P:UnivariatePolynomialAlgebra0 Z):with {
+	+++: Returns $(g,y,z)$ where $g=\gcd(p_1,p_2)$ or failed. On success, $p_1=yg$
+	+++: and $p_2=zg$. The algorithm can exhaust its primes when gcd coefficients have
+	+++: more than about 3000 digits.
 	modularGcd:	(P, P)	->	(Partial P, P, P);
-#if ALDOC
-\alpage{modularGcd}
-\Usage{\name($p_1, p_2$)}
-\Signatures{
-\name: & (P, P) $\to$ (\altype{Partial} P, P, P)\\
-}
-\Params{
-{\em $p_1, p_2$} & P & Polynomials over Z\\
-}
-\Retval{Returns $(g, y, z)$ such that $g = \gcd(p_1, p_2)$ or \failed,
-and if $g$ is not \failed, then $p = y g$ and $q = z g$.}
-\Remarks{This algorithm can fail because it runs out of primes. This will happen
-if the gcd has coefficients with more than around 3000 digits.}
-#endif
 } == add {
 #if PROFILEMODGCD
 	import from String, Character, File, TextWriter, Timer, SI;

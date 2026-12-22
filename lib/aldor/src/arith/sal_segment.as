@@ -4,7 +4,7 @@
 --
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli �INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
@@ -14,110 +14,39 @@ macro {
 	I  == MachineInteger;
 }
 
-#if ALDOC
-\thistype{IntegerSegment}
-\History{Manuel Bronstein}{26/10/98}{created}
-\Usage{import from \this~Z}
-\Params{ {\em Z} & \altype{IntegerType} & an integer type\\ }
-\Descr{\this(Z) implements open and closed segments of Z, \ie a selection
-of equally spaced integers in a range of the form $[a,b]$ or $[a, +\infty)$.}
-\begin{exports}
-\category{\altype{PrimitiveType}}\\
-\category{\altype{InputType}}\\
-\category{\altype{OutputType}}\\
-\category{\altype{SerializableType}}\\
-\alexp{..}: & Z $\to$ \% & creation of a segment\\
-& (Z, Z) $\to$ \% & \\
-\alexp{by}: & (\%, Z) $\to$ \% & change the spacing\\
-\alexp{generator}: & \% $\to$ \altype{Generator} Z & iterate over a segment\\
-\alexp{high}: & \% $\to$ Z & upper bound\\
-\alexp{low}: & \% $\to$ Z & lower bound\\
-\alexp{open?}: & \% $\to$ \altype{Boolean} & check whether a segment is open\\
-\alexp{step}: & \% $\to$ Z & spacing\\
-\end{exports}
-#endif
 
+-- Historical documentation: IntegerSegment: Manuel Bronstein; 26/10/98; created.
++++: Equally spaced integers in a closed range $[a,b]$ or an open range
++++: $[a,+∞)$.
 IntegerSegment(Z:IntegerType):
 	Join(PrimitiveType, InputType, OutputType, SerializableType) with {
+		+++: Creates the open range $[a,+∞)$ with unit step.
 		.. : Z -> %;
+		+++: Creates the closed range $[a,b]$ with unit step.
 		.. : (Z, Z) -> %;
-#if ALDOC
-\alpage{..}
-\Usage{a\name\\a\name b}
-\Signatures{
-\name: & Z $\to$ \%\\
-\name: & (Z, Z) $\to$ \%\\
-}
-\Params{ {\em a,b} & Z & integers\\ }
-\Retval{a\name~returns the open range $[a, +\infty)$ while
-a\name b returns the closed range $[a, b]$. Every integer in the range
-belongs to the resulting segment.}
-\alseealso{\alexp{by}}
-#endif
+		+++: Changes the segment in place to select every $n$th integer:
+		+++: $a,a+n,a+2n,…$ within its range. No new segment is created; its previous
+		+++: step is lost.
 		by: (%, Z) -> %;
+		+++: Returns the step between successive integers of the segment.
 		step: % -> Z;
-#if ALDOC
-\alpage{by,step}
-\altarget{by}
-\altarget{step}
-\Usage{s~by~n\\ step~s}
-\Signatures{
-by: & (\%,Z) $\to$ \%\\
-step: & \% $\to$ Z\\
-}
-\Params{
-{\em s} & \% & a segment\\
-{\em n} & Z & a step\\
-}
-\Retval{s~by~n changes s to become the segment consisting of every
-$\sth{n}$ integer in its range,
-\ie the integers $a, a + n, a + 2n, \dots$ that are
-within the range $[a, b]$ or $[a, +\infty)$ of s, while
-step(s) returns n such that s is the segment consisting of every $\sth{n}$
-integer in its range.}
-\Remarks{The function s~by~n does not create a new segment but side-effects s,
-whose former step is lost.}
-#endif
+		+++: Iterates over the segment in succession. This example sums positive even machine
+		+++: integers smaller than $n$.
+		+++:
+		+++: ~~~aldor
+		+++: evenSum(n:MachineInteger):MachineInteger == {
+		+++:     s := 0;
+		+++:     for x in 2..prev(n) by 2 repeat s := s + x;
+		+++:     s;
+		+++: }
+		+++: ~~~
 		generator: % -> Generator Z;
-#if ALDOC
-\alpage{generator}
-\Usage{ for x in s repeat \{ \dots \}\\ for x in \name~s repeat \{ \dots \} }
-\Signature{\%}{\altype{Generator} Z}
-\Params{ {\em s} & \% & a segment\\ }
-\Descr{This functions allows a segment to be iterated.
-This generator yields the integers of s in succession.}
-\begin{asex}
-The following code computes the sum of all the positive even machine integers
-that are smaller than $n$:
-\begin{ttyout}
-evenSum(n:MachineInteger):MachineInteger == {
-    s := 0;
-    for x in 2..prev(n) by 2 repeat s := s + x;
-    s;
-}
-\end{ttyout}
-\end{asex}
-#endif
+		+++: Returns the upper bound. The result is undefined for an open segment.
 		high: % -> Z;
+		+++: Returns the lower bound of the segment.
 		low: % -> Z;
-#if ALDOC
-\alpage{high,low}
-\altarget{high}
-\altarget{low}
-\Usage{high~s\\low~s}
-\Signature{\%}{Z}
-\Params{ {\em s} & \% & a segment\\ }
-\Retval{high(s) and low(s) return respectively the upper and lower bound of
-the range of s. The result of high(s) is undefined if s is an open segment.}
-#endif
+		+++: Tests whether the range is infinite.
 		open?: % -> Boolean;
-#if ALDOC
-\alpage{open?}
-\Usage{\name~s}
-\Signature{\%}{\altype{Boolean}}
-\Params{ {\em s} & \% & a segment\\ }
-\Retval{Returns \true if the range of s is infinite, \false otherwise.}
-#endif
 } == add {
 	Rep == Record(open: Boolean, low:Z, high:Z, step:Z);
 

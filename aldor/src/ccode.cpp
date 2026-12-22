@@ -21,6 +21,7 @@
  */
 
 # include "axlgen.h"
+# include <string>
 
 
 int ccoAddParensToQuietWarnings = 1;
@@ -40,6 +41,7 @@ CCode
 ccoNewNode(CCodeTag tag, int argc)
 {
         CCode   cco;
+        assert(argc >= 0);
         cco = CCode::fromPointer(stoAlloc((int) OB_CCode,
                                 fullsizeof(struct ccoNode, argc, CCode)));
         cco->ccoNode.hdr.tag  = tag;
@@ -158,7 +160,7 @@ enum paramContext {
 };
 
 
-local char BufferOutput[100000];
+local std::string BufferOutput;
 local int BufferPos = -1;
 
 /*
@@ -168,6 +170,7 @@ local int BufferPos = -1;
 /* Printers which understand structure. */
 local int       ccoPr         (CCode);
 local int       ccoPrExpr     (CCode, int outerPrec);
+local int       ccoPrCondition(CCode);
 local int       ccoPrParenExpr(CCode);
 local int       ccoPrParam    (CCode, enum paramContext pcon, bool isLast);
 local int       ccoPrToken    (CCode);
@@ -314,7 +317,10 @@ ccoPr(CCode cco)
                 break;
         case CCO_Decl: {
                 bool outermostDecl = BufferPos < 0;
-                if (outermostDecl) BufferPos = 0;
+                if (outermostDecl) {
+                        BufferPos = 0;
+                        BufferOutput.clear();
+                }
 
                 cc += ccoPrMany(argv[0], ccoPr, "", "");
                 cc += ccoPuts(" ");
@@ -328,8 +334,7 @@ ccoPr(CCode cco)
                 }
 
                 if (outermostDecl) {
-                        BufferOutput[BufferPos] = '\0';
-                        cc += ccoPutsFileOnly(BufferOutput);
+                        cc += ccoPutsFileOnly(BufferOutput.c_str());
                         BufferPos = -1;
                 }
                 break;
@@ -420,11 +425,17 @@ ccoPr(CCode cco)
                 if (ccoArgc(cco)) cc += ccoPr  (argv[0]);
                 cc += ccoPuts(";");
                 break;
+        case CCO_MustTailReturn:
+                cc += ccoPrNewlineDo(true);
+                cc += ccoPuts("__attribute__((musttail)) return ");
+                cc += ccoPr(argv[0]);
+                cc += ccoPuts(";");
+                break;
         case CCO_If:
                 cc += ccoPrNewlineDo(true);
 
                 cc += ccoPuts("if (");
-                cc += ccoPr  (argv[0]);
+                cc += ccoPrCondition(argv[0]);
                 cc += ccoPuts(") ");
                 if (!argv[2])
                         cc += ccoPr(argv[1]);
@@ -445,7 +456,7 @@ ccoPr(CCode cco)
                 cc += ccoPrNewlineDo(true);
 
                 cc += ccoPuts("switch (");
-                cc += ccoPr  (argv[0]);
+                cc += ccoPrCondition(argv[0]);
                 cc += ccoPuts(") ");
                 cc += ccoPrLnTab(argv[1]);
                 break;
@@ -453,7 +464,7 @@ ccoPr(CCode cco)
                 cc += ccoPrNewlineDo(true);
 
                 cc += ccoPuts("while (");
-                cc += ccoPr  (argv[0]);
+                cc += ccoPrCondition(argv[0]);
                 cc += ccoPuts(") ");
                 cc += ccoPrLnTab(argv[1]);
                 break;
@@ -463,7 +474,7 @@ ccoPr(CCode cco)
                 cc += ccoPuts("do ");
                 cc += ccoPr  (argv[0]);
                 cc += ccoPuts(" while (");
-                cc += ccoPr  (argv[1]);
+                cc += ccoPrCondition(argv[1]);
                 cc += ccoPuts(");");
                 break;
         case CCO_For:
@@ -472,7 +483,7 @@ ccoPr(CCode cco)
                 cc += ccoPuts("for (");
                 cc += ccoPr  (argv[0]);
                 cc += ccoPuts("; ");
-                cc += ccoPr  (argv[1]);
+                cc += ccoPrCondition(argv[1]);
                 cc += ccoPuts("; ");
                 cc += ccoPr  (argv[2]);
                 cc += ccoPuts(") ");
@@ -494,6 +505,21 @@ ccoPr(CCode cco)
         }
 
         return cc;
+}
+
+/* The statement syntax already groups the whole condition. NonAssoc lowers
+ * to CCO_Paren, so a protected equality would otherwise print as if ((a==b)).
+ * Use that grammatical grouping for equality only; keep operand parentheses
+ * (including floating arithmetic boundaries) and intentional assignment groups.
+ * This is a printing view: the CCode tree and ordinary expression output stay.
+ */
+local int
+ccoPrCondition(CCode cco)
+{
+        CCode inner = cco;
+        while (inner && ccoTag(inner) == CCO_Paren)
+                inner = ccoArgv(inner)[0];
+        return ccoPr(inner && ccoTag(inner) == CCO_EQ ? inner : cco);
 }
 
 /*
@@ -553,10 +579,21 @@ ccoPrExpr(CCode cco, int oPrec)
         case CCOK_Token:
                 cc += ccoPrToken(cco);
                 break;
-        case CCOK_Prefix:
-                cc += ccoPuts  (str);
-                cc += ccoPrExpr(ccoArgv(cco)[0], iPrec);
+        case CCOK_Prefix: {
+                cc += ccoPuts(str);
+                CCode child=ccoArgv(cco)[0];
+                const char *next="";
+                if(child && ccoInfo(ccoTag(child)).kind==CCOK_Prefix)next=ccoInfo(ccoTag(child)).str;
+                else if(child && (ccoTag(child)==CCO_IntVal || ccoTag(child)==CCO_FloatVal))
+                        next=child->ccoToken.symbol.string();
+                // Preserve separate unary tokens: -(-x) must never print as
+                // --x (decrement), nor +( +x) as ++x or &(&x) as &&x.
+                char last=str[strlen(str)-1];
+                if((last=='+' || last=='-' || last=='&') && next[0]==last)
+                        cc += ccoPuts(" ");
+                cc += ccoPrExpr(child,iPrec);
                 break;
+        }
         case CCOK_Postfix:
                 cc += ccoPrExpr(ccoArgv(cco)[0], iPrec);
                 cc += ccoPuts  (str);
@@ -617,6 +654,36 @@ ccoPrExpr(CCode cco, int oPrec)
                         cc += ccoPuts  ("/* ");
                         cc += ccoPrExpr(ccoArgv(cco)[0], iPrec);
                         cc += ccoPuts  (" */");
+                        break;
+                // Assembly is a C backend construct, never a FOAM instruction.
+                // Structured operands retain ordinary C expression printing;
+                // instruction templates come from authoritative builtin macros.
+                case CCO_Asm:
+                case CCO_AsmGoto:
+                        cc += ccoPuts(ccoTag(cco) == CCO_AsmGoto
+                                              ? "__asm__ goto("
+                                              : "__asm__(");
+                        cc += ccoPrMany(ccoArgv(cco)[0], ccoPr, " ", "");
+                        for (int part = 1; part < 4; ++part) {
+                                cc += ccoPuts(" : ");
+                                cc += ccoPrMany(ccoArgv(cco)[part], ccoPr, ", ",
+                                                "");
+                        }
+                        if (ccoTag(cco) == CCO_AsmGoto) {
+                                cc += ccoPuts(" : ");
+                                cc += ccoPrMany(ccoArgv(cco)[4], ccoPr, ", ",
+                                                "");
+                        }
+                        cc += ccoPuts(")");
+                        break;
+                case CCO_AsmOperand:
+                        cc += ccoPuts("[");
+                        cc += ccoPr(ccoArgv(cco)[0]);
+                        cc += ccoPuts("] ");
+                        cc += ccoPr(ccoArgv(cco)[1]);
+                        cc += ccoPuts(" (");
+                        cc += ccoPr(ccoArgv(cco)[2]);
+                        cc += ccoPuts(")");
                         break;
                 case CCO_CppLine:
                         cc += ccoPuts("#");
@@ -740,9 +807,23 @@ ccoPrToken(CCode cco)
         }
         else {
                 q = (tag == CCO_StringVal) ? '\"' : '\'';
+                bool byteLiteral = false;
+                for (const unsigned char *p = (const unsigned char *) s; *p;
+                     ++p)
+                        if (*p >= 128) {
+                                byteLiteral = true;
+                                break;
+                        }
 
                 ccoPutc(q); cc++;
-                for (c = *s++; c; c = *s++)
+                for (c = (unsigned char) *s++; c; c = (unsigned char) *s++) {
+                        // Preserve every byte of a Unicode-bearing literal,
+                        // including ASCII portions, independently of C's
+                        // execution character set. ASCII-only output is stable.
+                        if (byteLiteral) {
+                                cc += ccoPrintf("\\%03o", c);
+                                continue;
+                        }
                         switch (c) {
                         case '\n':
                                 ccoPutc('\\'); ccoPutc('n');  cc += 2; break;
@@ -772,13 +853,16 @@ ccoPrToken(CCode cco)
                          * case '\a' may be equivalent to case 'a'.
                          */
                         default:
-                                if (isprint(c)) {
+                                if (c >= 32 && c < 127) {
                                     ccoPutc(c); cc++;
                                 }
+                                else if (c >= 128 || (*s >= '0' && *s <= '7'))
+                                        cc += ccoPrintf("\\%03o", c);
                                 else
                                         cc += ccoPrintf("\\%#o", c);
                                 break;
                         }
+                }
                 ccoPutc(q); cc++;
         }
         return cc;
@@ -1025,9 +1109,19 @@ ccoPrintf(const char *fmt, ...)
 
         if (BufferPos >= 0) {
                 va_start(argp, fmt);
-                cc = vsprintf(&BufferOutput[BufferPos], fmt, argp);
+                cc = vsnprintf(nullptr, 0, fmt, argp);
                 va_end(argp);
+                if (cc < 0)
+                        bug("Cannot measure C output");
+                BufferOutput.resize((size_t) BufferPos + cc + 1);
+                va_start(argp, fmt);
+                int written = vsnprintf(BufferOutput.data() + BufferPos,
+                                        (size_t) cc + 1, fmt, argp);
+                va_end(argp);
+                if (written != cc)
+                        bug("C output length changed");
                 BufferPos += cc;
+                BufferOutput.resize(BufferPos);
                 return 0;
         }
 
@@ -1042,7 +1136,7 @@ local int
 ccoPuts(String s)
 {
         if (BufferPos >= 0) {
-                strcpy(&BufferOutput[BufferPos], s);
+                BufferOutput.append(s);
                 BufferPos += strlen(s);
                 return 0;
         }
@@ -1061,7 +1155,8 @@ local int
 ccoPutc(int c)
 {
         if (BufferPos >= 0) {
-                BufferOutput[BufferPos++] = c;
+                BufferOutput.push_back((char) c);
+                BufferPos++;
                 return 0;
         }
         ccoFileChar++;
@@ -1168,6 +1263,7 @@ struct cco_info ccoInfoTable[] = {
         { CCO_Continue, CCOK_Misc,    0, 0, 0          },
         { CCO_Break,    CCOK_Misc,    0, 0, 0          },
         { CCO_Return,   CCOK_Misc,    0, 0, 0          },
+        { CCO_MustTailReturn, CCOK_Misc, 0, 0, 0       },
         { CCO_If,       CCOK_Misc,    0, 0, 0          },
         { CCO_Switch,   CCOK_Misc,    0, 0, 0          },
         { CCO_While,    CCOK_Misc,    0, 0, 0          },
@@ -1233,6 +1329,9 @@ struct cco_info ccoInfoTable[] = {
 
         { CCO_CppLine,  CCOK_Misc,   20, 0, 0          },
         { CCO_Comment,  CCOK_Misc,   20, 0, 0          },
+        { CCO_Asm,      CCOK_Misc,   20, 0, 0          },
+        { CCO_AsmGoto,  CCOK_Misc,   20, 0, 0          },
+        { CCO_AsmOperand,CCOK_Misc,  20, 0, 0          },
         { CCO_Many,     CCOK_Misc,    0, 0, 0          },
 
         { CCO_LIMIT,    CCOK_Misc,    0, 0, 0          }

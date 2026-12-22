@@ -1,26 +1,13 @@
 --------------------------   sit_OPmatrx.as   ------------------------
 -- Copyright (c) Marco Codutti 1995
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1995-97
 -----------------------------------------------------------------------------
 
 #include "algebra"
 #include "algebrauid"
 
-#if ALDOC
-\thistype{ExpressionTreeMatrix}
-\History{Marco Codutti}{10 May 95}{created}
-\Usage{import from \this}
-\Descr{\this~is the matrix operator for expression trees.}
-\begin{exports}
-\category{\astype{ExpressionTreeOperator}}\\
-\end{exports}
-\begin{remarks}
-The following function is not yet implemented and produces dummy results :
-{\bf fortran}.
-\end{remarks}
-#endif
 	
 macro {
 	Z	      == MachineInteger;
@@ -30,6 +17,10 @@ macro {
 	RET        == new(1,newline);
 }
 
+-- Historical documentation: ExpressionTreeMatrix: Marco Codutti; 10 May 95; created.
++++: ExpressionTreeMatrix is the matrix operator for expression trees.
++++:
++++: The following function is not yet implemented and produces dummy results : fortran.
 ExpressionTreeMatrix : ExpressionTreeOperator == add
 {
 	import from String, TREE, ExpressionTreeOperatorTools;

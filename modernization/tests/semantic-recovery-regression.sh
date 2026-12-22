@@ -68,6 +68,26 @@ if [ "$anchor_count" -ne 41 ]; then
 fi
 grep -q '^12 @ Integer$' "$OUT/stress.out"
 
+# Layout publication of an imported type must not cache its pre-extension
+# meaning in the interactive Stab. Exercise this without a preceding failure.
+cat >"$OUT/extend-clean.input" <<'EOT'
+#int timing off
+#include "axllib.as"
+SI ==> SingleInteger
+define Foo: Category == with { foo: % -> SI }
+extend SI: Foo == add { foo(x:%):SI == x }
+import from SI
+foo 3
+#quit
+EOT
+"$ROOT/bin/aldor" -Gloop -Mno-release \
+    <"$OUT/extend-clean.input" >"$OUT/extend-clean.out" 2>"$OUT/extend-clean.err"
+grep -q '^3 @ SingleInteger$' "$OUT/extend-clean.out"
+if grep -q 'Program fault\|(Error)\|Unhandled Exception' "$OUT/extend-clean.out" "$OUT/extend-clean.err"; then
+    echo 'semantic-recovery-regression: clean extension lost its export' >&2
+    exit 1
+fi
+
 # A failed first extension replaces committed meanings in the Stab entry by a
 # new extension Syme while semantic analysis is in progress.  Rollback must
 # restore the committed extendees, retire the failed semantic objects, and
@@ -140,5 +160,10 @@ if [ "$existing_count" -lt 2 ]; then
     exit 1
 fi
 # NOTE: no assertion on the third result: deferred to Aldor 1.6.0.
+
+# A warning on a grouped category declaration exposed a lost second export.
+# Exercise the actual source/FOAM/native/interpreter contracts, and retain the
+# source-check diagnostics of the original AX0 clients independently.
+python3 "$SRCROOT/modernization/tests/grouped-category-exports.py" "$ROOT" "$SRCROOT"
 
 printf 'semantic-recovery-regression: PASS\n'

@@ -20,6 +20,7 @@ void testFname(void) { }
 #else
 
 # include "axlgen.h"
+# include "axlobs.h"
 
 #define NFNTEMP 40      /* number of temp files to allocate, */
                         /* > 36 to test base 36 conversion */
@@ -34,6 +35,25 @@ testFname(void)
         FileName *      fnv;
         int             i, j, nvec;
         FILE *          f;
+
+        // Interactive streams have no extension; ordinary extensions retain
+        // their existing case-insensitive matching.
+        struct {
+                FileName file;
+                bool source;
+        } types[] = {
+                {FileName::standardInput(), false},
+                {FileName::standardOutput(), false},
+                {FileName::parse("source"), false},
+                {FileName::parse("source.AS"), true}
+        };
+        for (auto check: types) {
+                if (ftypeHas(check.file, FTYPENO_SRC) != check.source) {
+                        fprintf(stderr, "ftypeHas: incorrect source classification\n");
+                        exitFailure();
+                }
+                check.file.free();
+        }
 
         printf("fnameParse: ");
         fn = FileName::parse("newfile");

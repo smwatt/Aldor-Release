@@ -7,6 +7,7 @@
  ****************************************************************************/
 
 #include "memclim.h"
+#include "store.h"
 
 #define  USE_MEMORY_CLIMATE
 
@@ -28,6 +29,11 @@ int             memclimHistogramV2[MAX_MEMCLIM];
 void
 registerMemoryClimate(MemoryClimate clim, const char * climString)
 {
+        static bool rootsRegistered;
+        if (!rootsRegistered) {
+                stoRootRegion(memclimStringV, memclimStringV + MAX_MEMCLIM);
+                rootsRegistered = true;
+        }
         printf("Registering \"%s\" to have climate = %d\n", climString, clim);
         if (memclimC >= memclimL) {
                 fprintf(stderr, "Too many memory climates %d = \"%s\"\n",

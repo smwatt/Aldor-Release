@@ -10,13 +10,13 @@
 
 #include "algebra"
 
-+++ `VariableType' is a category for multivariate polynomial variables.
-+++ Variables are looked as symbols with additionnal properties such 
-+++ as a total order.
-+++ Author: Marc Moreno Maza
-+++ Date Created: 08/07/01
-+++ Date Last Update: 09/07/01
+-- Author: Marc Moreno Maza
+-- Date Created: 08/07/01
+-- Date Last Update: 09/07/01
 
+-- Historical documentation: VariableType: Marc Moreno Maza; 08/07/01; created.
++++: Multivariate polynomial variables, viewed as symbols with additional properties
++++: including a total order.
 define VariableType: Category == Join(TotallyOrderedType, 
  ExpressionType, HashType, SerializableType, Parsable) 
     with { 
@@ -26,24 +26,3 @@ define VariableType: Category == Join(TotallyOrderedType,
         symbol: % -> Symbol;
           ++ `symbol(x)' returns the symbol associated with `x'.
 }
-
-
-#if ALDOC
-\thistype{VariableType}
-\History{Marc Moreno Maza}{08/07/01}{created}
-\Usage{\this: Category}
-\Descr{\this~is a category for multivariate polynomial variables looked as 
-symbols with additionnal properties such as a total order.}
-\begin{exports}
-\category{\astype{TotallyOrderedType}} \\
-\category{\astype{ExpressionType}} \\
-\category{\astype{Parsable}} \\
-\category{\astype{SerializableType}} \\
-\category{\astype{HashType}} \\
-\alexp{variable}: & \astype{Symbol} $\to$ \astype{Partial} \% & Associated variable, if any \\
-\alexp{symbol}: & \% $\to$ \astype{Symbol}  & Associated symbol \\
-\end{exports}
-#endif
-
-
-

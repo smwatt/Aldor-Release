@@ -164,6 +164,7 @@ void sdbShowPgMap(void);
 #include "btree.h"
 #include "memclim.h"    /* FIXME: This is getting too complicated */
 #include <stdint.h>
+#include "foam_box.h"
 
 /*****************************************************************************
  *
@@ -265,6 +266,9 @@ static String censusName[] = {
         "Fluid",
         "GlobalInfo",
         "SaveState",
+        "BoxCell",
+        "Reserved24", "Reserved25", "Reserved26", "Reserved27",
+        "ScalarStorage", "User29", "User30", "User31",
         "Total",
 };
 #else
@@ -301,6 +305,7 @@ static String censusName[] = {
         "Foam",
         "Lib",
         "Archive",
+        "ScalarStorage", "User29", "User30", "User31",
         "Total",
 };
 #endif
@@ -485,7 +490,7 @@ typedef struct Section  Section;        /* A section of busy pages. */
 typedef struct FxMem    FxMem;          /* Ptr to fixed pcs of a given size. */
 typedef struct MxMem    MxMem;          /* Ptr to mixed pcs of a given size. */
 
-typedef struct MemRegion MemRegion;       /* Range of memory with post-gc callbacks. */
+typedef struct StoReferenceObj MemRegion;       /* Range of memory with post-gc callbacks. */
 
 /*****************************************************************************
  *
@@ -495,6 +500,7 @@ typedef struct MemRegion MemRegion;       /* Range of memory with post-gc callba
 
 local  int              stoInit          (void);
 local  MostAlignedType *stoDefaultError  (int errnum);
+local  MostAlignedType *stoAllocError    (int errnum);
 static StoErrorFun      stoError         = stoDefaultError;
 
 local  CBool    stoNeedsMoreHeadroom(int);
@@ -979,6 +985,8 @@ pgmapExtend(Length count, PgKind kind)
  * The page map may or may not include info about its own pages.
  * If it does, then they may be noted as PgForeign or PgPgMap.
  */
+local void stoGcCandidateRanges(void);
+
 local int
 pagesAdd(Length nBest, Length nMin)
 {
@@ -1019,6 +1027,8 @@ pagesAdd(Length nBest, Length nMin)
         else {
                 /* New store is in middle (formerly foreign). */
         }
+
+        stoGcCandidateRanges();
 
         /* Add pages to heap. */
         pagesPut((Page *) b, nRequest);
@@ -1407,10 +1417,10 @@ stoAllocInner(ULong nbytes, PgKind pgkind)
         if (pages == 0) {
                 printf("stoAllocInner called with %d and %c\n", (int) nbytes, pgkind);
 #ifdef STO_LONGJMP
-                stoAllocInner_ErrorValue = (*stoError)(StoErr_CantBuild);
+                stoAllocInner_ErrorValue = stoAllocError(StoErr_CantBuild);
                 longjmp(stoAllocInner_ErrorCatch, int0);
 #else
-                (*stoError)(StoErr_CantBuild);
+                stoAllocError(StoErr_CantBuild);
                 NotReached(;);
 #endif
         }
@@ -1500,17 +1510,18 @@ mxmemLink(MxMem *mi)
         BTree           bnode;
         int             bix;
 
-        mi    = (MxMem *) ptrCanon(mi); /* For < comp  */
+        mi    = (MxMem *) ptrCanon(mi);
         bnode = btreeSearchEQ(mixedPieces, mi->nbytesThis, &bix);
 
         IF (bnode) {
                 MxMemDLL *dll = (MxMemDLL *) btreeElt(bnode, bix);
                 MxMem    *u, *v;
 
-                /*!! Sorting by address can give bad paging with these DLLs. */
+                /* Equal-sized pieces have identical fit. Insert beside the
+                 * cursor in constant time; physical neighbours are recorded
+                 * separately in the piece headers used by coalescing. */
                 u = dll->pieces;
                 v = u->body.free.linkA;
-                WHILE (mi > u && v) { u = v; v = u->body.free.linkA; }
 
                 mi->body.free.dll         = dll;
                 mi->body.free.linkA       = v;
@@ -1825,8 +1836,9 @@ sdbShowPgMap(void) {
 
 local void      stoGcMarkAndSweep  (void);
 local int       stoGcMark          (void);
-local int       stoGcMarkRangeOuter(void * *lo, void * *hi, int check);
+local int       stoGcMarkRangeOuter(void * *lo, void * *hi, int check, CBool baseOnly = false);
 local int       stoGcMarkRange     (void * *lo, void * *hi, int check);
+local int       stoGcMarkBaseRange (void **lo, void **hi);
 local int       stoGcWorkDrain     (void);
 local int       stoGcRescanMarked  (void);
 local int       stoGcTraceMarked   (void *lo, void *hi);
@@ -1837,10 +1849,19 @@ local void      stoGcWrapUp        (void);
 
 static int      stoGcMarkedFree;
 
+#ifdef FOAM_BOX_GC_DIAGNOSTICS
+static unsigned long stoBoxGcValidatedCandidates;
+unsigned long fiBoxGcValidatedCandidateCount(void)
+{ return stoBoxGcValidatedCandidates; }
+void fiBoxGcResetValidatedCandidateCount(void)
+{ stoBoxGcValidatedCandidates = 0; }
+#endif
+
 /*
  * The marker must not use the C call stack as an unbounded graph stack.
- * Keep pending trace work in a fixed area which is part of the process image,
- * and therefore cannot fail to allocate while a collection is in progress.
+ * The common path uses a fixed area in the process image. A full area can
+ * spill to OS storage without calling the managed allocator. Allocation
+ * failure retains the marked-object restart backstop below.
  *
  * A work item is encoded in one or two uintptr_t words. Heap objects are
  * at least 8-byte aligned on the supported targets, leaving three low bits
@@ -1857,13 +1878,27 @@ static int      stoGcMarkedFree;
  *           endpoints are full-width pointers, so this representation adds
  *           no object-size limit (in particular, no 4 GiB limit).
  *
- * If this bounded work area fills while saving a continuation, the child has
+ * If VM growth fails while saving a continuation, the child has
  * already been marked and the parent scan simply continues. The omitted child
  * is recovered by the marked-object restart pass after retained work drains.
  * This repeats until a pass generates no overflow. Thus capacity affects
  * performance, not correctness.
  */
-#define StoGcWorkBytes       (256UL * 1024UL)
+/* This is a byte capacity, not a count of pending items. Only the isolated
+ * collector regression may override it; ordinary builds have no runtime
+ * setting or test-only branch on the tracing path. */
+#ifdef ALDOR_GC_WORK_TEST_BYTES
+#ifndef GC_WORK_TEST_SEGMENTS
+#error "ALDOR_GC_WORK_TEST_BYTES is restricted to the collector regression"
+#endif
+#define StoGcWorkBytes       ALDOR_GC_WORK_TEST_BYTES
+#else
+#define StoGcWorkBytes       (500UL * 1024UL)
+#endif
+static_assert(StoGcWorkBytes >= 8 * sizeof(uintptr_t),
+              "GC pending-work area must hold at least eight words");
+static_assert(StoGcWorkBytes % (2 * sizeof(uintptr_t)) == 0,
+              "GC pending-work capacity must be a multiple of two words");
 #define StoGcWorkTagBits     3
 #define StoGcWorkTagMask     ((uintptr_t)((1U << StoGcWorkTagBits) - 1U))
 #define StoGcWorkObject      ((uintptr_t)0U)
@@ -1874,6 +1909,25 @@ static uintptr_t stoGcWorkArea[StoGcWorkWordCount];
 static size_t    stoGcWorkTop;
 static CBool     stoGcWorkOverflow;
 static CBool     stoGcWorkActive;
+
+/* Fresh VM mappings cannot overlap the readable root-map snapshot made before
+ * marking. malloc/osAlloc are unsuitable: they may reuse memory inside that
+ * snapshot (and osAlloc extends the managed arena on macOS). Keep mappings
+ * until draining finishes, reuse them within this collection, then unmap them.
+ * Neither stale work nor endpoints become roots in a later collection. */
+struct StoGcWorkSegment {
+        struct StoGcWorkSegment *previous;
+        struct StoGcWorkSegment *allocatedNext;
+        size_t used;
+        size_t mappedBytes;
+        uintptr_t words[StoGcWorkWordCount];
+};
+static struct StoGcWorkSegment *stoGcWorkSegments;
+static struct StoGcWorkSegment *stoGcWorkAllocated;
+static struct StoGcWorkSegment *stoGcWorkSpare;
+static size_t stoGcWorkSavedWords;
+local CBool stoGcWorkSpill(void *, void *);
+local CBool stoGcWorkRestore(void);
 
 struct StoGcWorkStats {
         size_t objectPushes;
@@ -1886,15 +1940,68 @@ struct StoGcWorkStats {
         size_t overflowEvents;
         size_t restartPasses;
         size_t restartObjects;
+        size_t peakPendingWords;
+        size_t segmentAllocations;
+        size_t segmentBytes;
+        size_t liveSegmentBytes;
+        size_t peakSegmentBytes;
+        size_t segmentRestores;
 };
 static struct StoGcWorkStats stoGcWorkStats;
+
+static uintptr_t stoGcCandidateBase;
+static uintptr_t stoGcCandidateSpan;
+static int stoGcRangesDisjoint;
+static int stoGcCommonRange; /* Disjoint images and candidateBase == heapStart. */
+static uintptr_t stoGcRawBounds[2]; /* Only the original heap base/end, never object roots. */
+local void
+stoGcCandidateRanges(void)
+{
+        const uintptr_t base=(uintptr_t)heapStart, limit=(uintptr_t)heapEnd;
+        stoGcRawBounds[0]=base;stoGcRawBounds[1]=limit;
+#if UINTPTR_MAX != UINT64_MAX
+        stoGcCandidateBase = base;
+        stoGcRangesDisjoint = true;
+#else
+#if FOAM_BOX_REP == FOAM_BOX_LOBOX
+        const uintptr_t encodedBase=base<<3, encodedLimit=limit<<3;
+        /* Include the exclusive endpoint: an encoded endpoint wrapping to
+         * zero must select the general scanner, not prove disjointness. */
+        const int bounded = (base>>61) == (limit>>61);
+        const int disjoint = bounded && (limit <= encodedBase || encodedLimit <= base);
+#else
+        const int disjoint = limit <= UINT64_C(0x7ffe000000000000) ||
+                             base >= UINT64_C(0x8000000000000000);
+#endif
+#if FOAM_BOX_REP == FOAM_BOX_LOBOX
+        stoGcCandidateBase = bounded ? (base < encodedBase ? base : encodedBase) : 0;
+#else
+        stoGcCandidateBase = base < UINT64_C(0x7ffe000000000000) ? base : UINT64_C(0x7ffe000000000000);
+#endif
+        stoGcRangesDisjoint = disjoint;
+#endif
+#if FOAM_BOX_REP == FOAM_BOX_LOBOX && UINTPTR_MAX == UINT64_MAX
+        uintptr_t upper=limit+1 > encodedLimit ? limit+1 : encodedLimit;
+#elif UINTPTR_MAX == UINT64_MAX
+        uintptr_t upper=limit+1 > UINT64_C(0x8000000000000000) ? limit+1 : UINT64_C(0x8000000000000000);
+#else
+        uintptr_t upper=limit+1;
+#endif
+        stoGcCandidateSpan=upper-stoGcCandidateBase;
+        stoGcCommonRange=stoGcRangesDisjoint && stoGcCandidateBase==base;
+}
 
 local void
 stoGcWorkBegin(void)
 {
+        stoGcCandidateRanges();
         memset(&stoGcWorkStats, 0, sizeof(stoGcWorkStats));
-        memset(stoGcWorkArea, 0, sizeof(stoGcWorkArea));
+        /* Only [0, top) is read, and every push initializes its whole item.
+         * The entire workspace is excluded from conservative root scanning,
+         * including stale words beyond top. Clearing its capacity here adds
+         * work proportional to capacity even for an empty collection. */
         stoGcWorkTop = 0;
+        assert(!stoGcWorkSegments && !stoGcWorkAllocated && !stoGcWorkSavedWords);
         stoGcWorkOverflow = false;
         stoGcWorkActive = true;
         stoGcWorkStats.heapBytes =
@@ -1916,16 +2023,14 @@ stoGcWorkPushObject(void *object)
         uintptr_t base = (uintptr_t)object;
 
         /* Tagged control words require three free low address bits. */
-        if ((base & StoGcWorkTagMask) != 0) {
+        if ((base & StoGcWorkTagMask) != 0) [[unlikely]] {
                 stoGcWorkOverflow = true;
                 stoGcWorkStats.overflowEvents++;
                 return false;
         }
 
         if (StoGcWorkWordCount - stoGcWorkTop < 1U) {
-                stoGcWorkOverflow = true;
-                stoGcWorkStats.overflowEvents++;
-                return false;
+                return stoGcWorkSpill(object, NULL);
         }
 
         stoGcWorkArea[stoGcWorkTop++] = base | StoGcWorkObject;
@@ -1942,7 +2047,7 @@ stoGcWorkPushRange(void *lo, void *hi)
         if (!ptrLT(lo, hi)) return true;
 
         /* Tagged control words require three free low address bits. */
-        if ((base & StoGcWorkTagMask) != 0) {
+        if ((base & StoGcWorkTagMask) != 0) [[unlikely]] {
                 stoGcWorkOverflow = true;
                 stoGcWorkStats.overflowEvents++;
                 return false;
@@ -1950,9 +2055,7 @@ stoGcWorkPushRange(void *lo, void *hi)
 
         /* Multi-word pushes are atomic: never leave half an item. */
         if (StoGcWorkWordCount - stoGcWorkTop < 2U) {
-                stoGcWorkOverflow = true;
-                stoGcWorkStats.overflowEvents++;
-                return false;
+                return stoGcWorkSpill(lo, hi);
         }
 
         stoGcWorkArea[stoGcWorkTop++] = (uintptr_t)hi;
@@ -1960,6 +2063,144 @@ stoGcWorkPushRange(void *lo, void *hi)
         stoGcWorkStats.rangePushes++;
         stoGcWorkRecordPeak();
         return true;
+}
+
+/* Called at segment boundaries only. The existing hot peak check measures
+ * the current segment, whose saved-word offset is constant until a boundary. */
+local void
+stoGcWorkRecordTotalPeak(void)
+{
+        size_t total = stoGcWorkSavedWords + stoGcWorkStats.peakWords;
+        if (total > stoGcWorkStats.peakPendingWords)
+                stoGcWorkStats.peakPendingWords = total;
+}
+
+local CBool
+stoGcWorkSpill(void *lo, void *hi)
+{
+        struct StoGcWorkSegment *segment = stoGcWorkSpare;
+        if (segment) stoGcWorkSpare = segment->previous;
+        else {
+                int savedErrno = errno;
+                size_t bytes = sizeof(*segment);
+                void *p = NULL;
+#if defined(OS_WINDOWS)
+                DWORD savedError = GetLastError();
+#endif
+#if defined(OS_UNIX) && (defined(MAP_ANON) || defined(MAP_ANONYMOUS))
+                long page = sysconf(_SC_PAGESIZE);
+                if (page > 0 && bytes <= SIZE_MAX - (size_t)page + 1) {
+                        bytes = ((bytes + (size_t)page - 1) / (size_t)page) * (size_t)page;
+#if defined(MAP_ANONYMOUS)
+                        p = mmap(NULL, bytes, PROT_READ | PROT_WRITE,
+                                 MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+#else
+                        p = mmap(NULL, bytes, PROT_READ | PROT_WRITE,
+                                 MAP_PRIVATE | MAP_ANON, -1, 0);
+#endif
+                        if (p == MAP_FAILED) p = NULL;
+                }
+#elif defined(OS_WINDOWS)
+                SYSTEM_INFO info;
+                GetSystemInfo(&info);
+                size_t page = info.dwPageSize;
+                if (page && bytes <= SIZE_MAX - page + 1) {
+                        bytes = ((bytes + page - 1) / page) * page;
+                        p = VirtualAlloc(NULL, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+                }
+#endif
+                errno = savedErrno;
+#if defined(OS_WINDOWS)
+                SetLastError(savedError);
+#endif
+                if (p) {
+                        segment = ::new (p) StoGcWorkSegment;
+                        segment->mappedBytes = bytes;
+                        segment->allocatedNext = stoGcWorkAllocated;
+                        stoGcWorkAllocated = segment;
+                        ++stoGcWorkStats.segmentAllocations;
+                        stoGcWorkStats.segmentBytes += bytes;
+                        stoGcWorkStats.liveSegmentBytes += bytes;
+                        stoGcWorkStats.peakSegmentBytes = stoGcWorkStats.liveSegmentBytes;
+                }
+        }
+        if (!segment) {
+                stoGcWorkOverflow = true;
+                stoGcWorkStats.overflowEvents++;
+                return false;
+        }
+        segment->previous = stoGcWorkSegments;
+        segment->used = stoGcWorkTop;
+        memcpy(segment->words, stoGcWorkArea,
+               stoGcWorkTop * sizeof(uintptr_t));
+        stoGcWorkRecordTotalPeak();
+        stoGcWorkSavedWords += stoGcWorkTop;
+        stoGcWorkSegments = segment;
+        stoGcWorkTop = 0;
+        stoGcWorkStats.peakWords = 0;
+        return hi ? stoGcWorkPushRange(lo, hi) : stoGcWorkPushObject(lo);
+}
+
+__attribute__((noinline)) local CBool
+stoGcWorkRestore(void)
+{
+        struct StoGcWorkSegment *segment = stoGcWorkSegments;
+        if (!segment) return false;
+        stoGcWorkRecordTotalPeak();
+        /* Refill at most half an area (plus one word to finish an item).
+         * Restoring a full area could immediately spill it again. This slack
+         * makes copying amortized linear in pushes, even near the boundary. */
+        size_t count = 0;
+        while (count < StoGcWorkWordCount / 2 && count < segment->used) {
+                uintptr_t tag = segment->words[segment->used-count-1] & StoGcWorkTagMask;
+                size_t item;
+                if (tag == StoGcWorkObject) item = 1;
+                else if (tag == StoGcWorkRange) item = 2;
+                else { bug("Unknown garbage-collector work tag"); return false; }
+                assert(item <= segment->used-count);
+                count += item;
+        }
+        segment->used -= count;
+        stoGcWorkTop = count;
+        memcpy(stoGcWorkArea, segment->words + segment->used,
+               stoGcWorkTop * sizeof(uintptr_t));
+        stoGcWorkSavedWords -= count;
+        stoGcWorkStats.peakWords = stoGcWorkTop;
+        ++stoGcWorkStats.segmentRestores;
+        if (!segment->used) {
+                stoGcWorkSegments = segment->previous;
+                segment->previous = stoGcWorkSpare;
+                stoGcWorkSpare = segment;
+        }
+        return true;
+}
+
+__attribute__((noinline)) local void
+stoGcWorkRelease(void)
+{
+        assert(!stoGcWorkSegments && !stoGcWorkSavedWords && !stoGcWorkTop);
+        int savedErrno = errno;
+#if defined(OS_WINDOWS)
+        DWORD savedError = GetLastError();
+#endif
+        struct StoGcWorkSegment *segment = stoGcWorkAllocated;
+        while (segment) {
+                struct StoGcWorkSegment *next = segment->allocatedNext;
+#if defined(OS_UNIX) && (defined(MAP_ANON) || defined(MAP_ANONYMOUS))
+                if (munmap(segment, segment->mappedBytes))
+                        bug("Cannot release garbage-collector workspace");
+#elif defined(OS_WINDOWS)
+                if (!VirtualFree(segment, 0, MEM_RELEASE))
+                        bug("Cannot release garbage-collector workspace");
+#endif
+                segment = next;
+        }
+        stoGcWorkAllocated = stoGcWorkSpare = NULL;
+        stoGcWorkStats.liveSegmentBytes = 0;
+        errno = savedErrno;
+#if defined(OS_WINDOWS)
+        SetLastError(savedError);
+#endif
 }
 
 local void
@@ -1970,7 +2211,8 @@ stoGcWorkReport(void)
         fprintf(osStderr,
                 "[GC work: heap=%zu free=%zu, peak=%zu/%zu words "
                 "(%zu bytes), object=%zu/%zu, range=%zu/%zu, "
-                "overflow=%zu, restart=%zu, rescanned=%zu]\n",
+                "overflow=%zu, restart=%zu, rescanned=%zu, "
+                "segments=%zu, workspace=%zu, workspacePeak=%zu]\n",
                 stoGcWorkStats.heapBytes, stoGcWorkStats.freeBytes,
                 stoGcWorkStats.peakWords, (size_t)StoGcWorkWordCount,
                 stoGcWorkStats.peakWords * sizeof(uintptr_t),
@@ -1978,7 +2220,10 @@ stoGcWorkReport(void)
                 stoGcWorkStats.rangePushes, stoGcWorkStats.rangePops,
                 stoGcWorkStats.overflowEvents,
                 stoGcWorkStats.restartPasses,
-                stoGcWorkStats.restartObjects);
+                stoGcWorkStats.restartObjects,
+                stoGcWorkStats.segmentAllocations,
+                stoGcWorkStats.segmentBytes,
+                stoGcWorkStats.peakSegmentBytes);
         fflush(osStderr);
 }
 
@@ -1988,16 +2233,22 @@ stoGcWorkReport(void)
  *
  */
 
-struct MemRegion {
+struct StoReferenceObj {
     void * base;
     void * limit;
-    void (*collectOneAction)(void * *);
+    union {
+        void (*collectOneAction)(void **);
+        void *retainedBase;             /* Individual foreign registration. */
+    };
     void (*collectDoneAction)(void);
-    struct MemRegion *next;
+    struct StoReferenceObj *next;
 };
 
 MemRegion *weakRegions = 0;
 MemRegion *rootRegions = 0;
+/* Explicit persistent roots supplement unconditional native execution roots. */
+local CBool stoGcBase(uintptr_t, Section **, int *);
+static int stoGcRegisteredMarks;
 
 struct FxMem *blankRegions = 0;  /* Free list for weakRegions and root Regions. */
 
@@ -2006,9 +2257,17 @@ fxmemAllocRegion(void * base, void * limit)
 {
         MemRegion *mr;
 
-        if (!blankRegions) blankRegions = stoAllocInner(sizeof(MemRegion), PgRegion);
-        mr = (MemRegion *)  blankRegions;
-        blankRegions = blankRegions->next;
+        /* Registration metadata must not trigger collection before the new
+         * region is known. Native allocation cannot collect or reenter Aldor.
+         * Failed registration follows the existing CantBuild error contract. */
+        if (blankRegions) {
+                mr = (MemRegion *)blankRegions;
+                blankRegions = blankRegions->next;
+        }
+        else {
+                mr = (MemRegion *)malloc(sizeof(MemRegion));
+                if (!mr) { stoAllocError(StoErr_CantBuild); NotReached(return NULL;); }
+        }
 
         mr->base  = base;
         mr->limit = limit;
@@ -2028,12 +2287,69 @@ doRegionsOverlap(void * base1, void * limit1, void * base2, void * limit2) {
 
 
 
-void
-stoRootRegion(void * base, void * limit)
+/* Native metadata allocation cannot collect. Publish the new region before
+ * marking it when called from a creator tracer after root discovery. No stack
+ * registration survives an exceptional/nonlocal transfer. */
+local MemRegion *
+stoAddRoot(void *base, void *limit)
 {
         MemRegion *mr = fxmemAllocRegion(base, limit);
         mr->next = rootRegions;
         rootRegions = mr;
+        if (stoGcWorkActive)
+                stoGcRegisteredMarks += stoGcMarkRangeOuter((void **)base,
+                                                           (void **)limit, 1, true);
+        return mr;
+}
+
+void
+stoRootRegion(void *base, void *limit)
+{
+        if (ptrLT(base, limit)) (void)stoAddRoot(base, limit);
+}
+
+local void
+stoUnlinkRoot(MemRegion **link)
+{
+        MemRegion *mr = *link;
+        *link = mr->next;
+        mr->retainedBase = NULL;
+        ((struct FxMem *)mr)->next = blankRegions;
+        blankRegions = (struct FxMem *)mr;
+}
+
+void
+stoRemoveRootRegion(void *base, void *limit)
+{
+        for (MemRegion **link = &rootRegions; *link; link = &(*link)->next)
+                if ((*link)->base == base && (*link)->limit == limit) {
+                        stoUnlinkRoot(link);
+                        return;             /* Remove one independent registration. */
+                }
+}
+
+StoReference
+stoExportReference(void *applicationBase)
+{
+        Section *section; int quantum;
+        if (!stoIsInit || !stoGcBase((uintptr_t)applicationBase, &section, &quantum))
+                return NULL;
+        MemRegion *mr = stoAddRoot(&applicationBase, &applicationBase + 1);
+        mr->retainedBase = applicationBase;
+        mr->base = &mr->retainedBase;
+        mr->limit = &mr->retainedBase + 1;
+        return mr;
+}
+
+int
+stoReleaseReference(StoReference reference)
+{
+        for (MemRegion **link = &rootRegions; *link; link = &(*link)->next)
+                if (*link == reference && (*link)->base == &(*link)->retainedBase) {
+                        stoUnlinkRoot(link);
+                        return 1;
+                }
+        return 0;
 }
 
 
@@ -2276,9 +2592,10 @@ stoMarkCountTest(int i)
 
 /*
  * Mark the pieces currently in use.
- * Use the stack, static data, and foreign dynamic data as roots.
+ * Use native execution state and explicitly registered persistent storage.
  * Return the number of busy pieces marked.
  */
+
 
 local int
 stoGcMark(void)
@@ -2289,8 +2606,11 @@ stoGcMark(void)
         int i, j;
 #endif
 
-        mm = osMemMap(OSMEM_STACK | OSMEM_IDATA | OSMEM_DDATA);
-        if (!mm) return 0;
+        mm = osMemMap(OSMEM_STACK);
+        if (!mm) {
+                fputs("Cannot enumerate native GC roots.\n", stderr);
+                abort();
+        }
 
         /* Pointer classification only available in debug version */
         stoDEBUG({
@@ -2304,173 +2624,24 @@ stoGcMark(void)
         });
 
         stoGcMarkedFree = 0;
+        stoGcRegisteredMarks = 0;
         n  = 0;
         stoGcWorkBegin();
 
-if (0) {
-printf("In stoGcMark *************************************************\n");
-        struct osMemMap **nn = mm;
-        for (int i = 0; nn[i]->use != OSMEM_END; i++) {
-            printf("Mem region is [%p, %p) len %ld %s\n",
-                   nn[i]->lo,
-                   nn[i]->hi,
-                   (long)(char *)(nn[i]->hi) - (long)(char *)(nn[i]->lo),
-
-                   nn[i]->use == OSMEM_STACK ? "stack" :
-                   nn[i]->use == OSMEM_IDATA ? "idata" :
-                   nn[i]->use == OSMEM_DDATA ? "ddata" :
-                   "?????"
-            );
-        }
-}
-/*TODO: REVIEW THIS -- It is all suspect*/
-        for ( ; (*mm)->use != OSMEM_END; mm++) {
-                stoDEBUG({
-                        /* Memory type being traced (for classification) */
-                        stoMarkArea     = MEM_HEAP;
-                        stoMarkChildren = 0;
-                });
-
-                switch ((*mm)->use) {
-                case OSMEM_STACK:
-                        stoDEBUG(stoMarkArea++);
-                        /* Fall through */
-                case OSMEM_IDATA:
-                        stoDEBUG(stoMarkArea++);
-                        /*
-                         * Top-level call to stoGcMarkRangeOuter requires
-                         * page check under Win98.
-                         */
-                        n += stoGcMarkRangeOuter((void * *)((*mm)->lo),
-                                                 (void * *)((*mm)->hi), 1);
-
-                /* Some compilers, e.g. Watcom, define 1 byte aligned
-                 * pointers even packing structures with a 4 bytes alignment.
-                 */
-#if defined(CC_ONE_BYTE_ALIGNED_POINTERS)
-                        {
-                            int i;
-                            for (i = 1; i < sizeof(char*); i++)
-                                n += stoGcMarkRangeOuter(
-                                        (void * *)ptrOff((*mm)->lo, i),
-                                        (void * *)((*mm)->hi), 1);
-                        }
-#endif /* CC_ONE_BYTE_ALIGNED_POINTERS_ */
-
-                        break;
-                case OSMEM_DDATA: {
-#if defined(OS_WINDOWS) && defined(AXL_EDIT_1_1_13_08)
-                        /*
-                         * We have to be careful - this segment may contain
-                         * just part of the heap.
-                         */
-                        char *p;
-                        int  i, inbottom = 0, intop = 0;
-
-                        stoDEBUG(stoMarkArea = MEM_DDATA);
-
-                        /* Scan from (*mm)->lo to heapStart? */
-                        if ((void *)heapStart >= (*mm)->lo &&
-                                (void *)heapStart < (*mm)->hi)
-                        {
-                          inbottom = 1;
-                          n += stoGcMarkRangeOuter((void * *)((*mm)->lo),
-                                                   (void * *)(heapStart), 1);
-                        }
-
-                        /* Scan from heapEnd to (*mm)->hi? */
-                        if ( (void *)heapEnd >= (*mm)->lo &&
-                                (void *)heapEnd < (*mm)->hi)
-                        {
-                          intop = 1;
-                          n += stoGcMarkRangeOuter((void * *)(heapEnd),
-                                                   (void * *)((*mm)->hi), 1);
-                        }
-
-                        /* If the heap is in the segment, scan foreign pages */
-                        if (inbottom || intop)
-                        {
-                          /* Compute start and finish page */
-                          int first = inbottom ? 0 : pgNo((void *)(*mm)->lo);
-                          int last = intop ? pgMapSize : pgNo((void *)(*mm)->hi);
-
-                          /* Scan foreign pages in heap in the segment */
-                          for (i = first; i < last; i++) {
-                            if (pgMap[i] != PgForeign) continue;
-                            p = (char *) pgAt(i);
-                            n += stoGcMarkRangeOuter((void * *)(p),
-                                                     (void * *)(p+PgSize), 1);
-                          }
-                        }
-                        else {
-                          /* Scan the whole segment */
-                          n += stoGcMarkRangeOuter((void * *)((*mm)->lo),
-                                                   (void * *)((*mm)->hi), 1);
-                        }
-#else
-                        /*
-                         * Assume that if heapStart lies within this
-                         * segment then heapEnd does also.
-                         */
-                        int  i;
-                        char *p;
-
-                        stoDEBUG(stoMarkArea = MEM_DDATA);
-                        if ( (void *) heapStart >= (*mm)->lo &&
-                                (void *) heapStart < (*mm)-> hi)
-                        {
-                          n += stoGcMarkRangeOuter((void * *)((*mm)->lo),
-                                                   (void * *)(heapStart), 1);
-                          n += stoGcMarkRangeOuter((void * *)(heapEnd),
-                                                   (void * *)((*mm)->hi),1 );
-
-#if defined(OS_MAC_OSX)
-              /*
-                DGC:
-                On Mac OS X the heap is not necessarily contiguous.
-                There may be PgForeign pages, but there may also be
-                gaps in VM.  Avoid trying to mark non-existent memory.
-
-                I suspect that this may be a bug for other systems
-                too,  and the fix should work for any system, but
-                I'll leave it OS_MAC_OSX specific for now.
-              */
-              int mm_hi_pgNo = pgNo((*mm)->hi) ;
-              int iMax =  (mm_hi_pgNo<pgMapSize) ? mm_hi_pgNo : (unsigned) pgMapSize ;
-              for (i = 0; i < iMax; i++) {
-                            p = (char *) pgAt(i);
-                n += stoGcMarkRangeOuter((void * *)(p),
-                                         (void * *)(p+PgSize), 1    );
-                          }
-#else  /* !defined(OS_MAC_OSX) */
-                          for (i = 0; i < pgMapSize; i++) {
-                            if (pgMap[i] != PgForeign) continue;
-                            p = (char *) pgAt(i);
-                            n += stoGcMarkRangeOuter((void * *)(p),
-                                                     (void * *)(p+PgSize), 1    );
-                          }
-#endif  /* defined(OS_MAC_OSX) */
-                        }
-                        else {
-                          n += stoGcMarkRangeOuter((void * *)((*mm)->lo),
-                                                   (void * *)((*mm)->hi), 1);
-                        }
-#endif
-                        break;
-
-                  }
-                  default:
-                        assert(false); /*mem type is silly*/
-                        break;
-                }
+        for (; (*mm)->use != OSMEM_END; ++mm) {
+                if ((*mm)->use != OSMEM_STACK) continue;
+                stoDEBUG(stoMarkArea = MEM_HEAP + 1; stoMarkChildren = 0;);
+                n += stoGcMarkRangeOuter((void **)(*mm)->lo,
+                                         (void **)(*mm)->hi, 1);
         }
         /* Scan additional marked root sets.  */
         MemRegion *rr;
         for (rr = rootRegions; rr; rr = rr->next)
-            n += stoGcMarkRangeOuter((void * *) rr->base, (void * *) rr->limit, 1);
+            n += stoGcMarkRangeOuter((void * *) rr->base, (void * *) rr->limit, 1, true);
 
         /* Trace all heap objects reached from the root ranges. */
         n += stoGcWorkDrain();
+        n += stoGcRegisteredMarks;
         stoGcWorkActive = false;
         stoGcWorkReport();
 
@@ -2567,53 +2738,11 @@ stoAbout(void * p) {
  */
 
 local int
-stoGcMarkRangeOuter(void * *lo, void * *hi, int check)
+stoGcMarkRangeOuter(void * *lo, void * *hi, int check, CBool baseOnly)
 {
-    void *base = (void *) lo, *limit = (void *) hi;
-    void *workBase = (void *)&stoGcWorkArea[0];
-    void *workLimit = (void *)&stoGcWorkArea[StoGcWorkWordCount];
+    void *base = (void *)lo, *limit = (void *)hi;
     int n = 0;
 
-    /*
-     * The fixed pending-work area is collector metadata, not a root set.
-     * It resides in static writable storage and may therefore lie inside an
-     * OSMEM_DDATA range.  Split any root range that overlaps it so tagged
-     * control words and saved heap addresses cannot keep objects alive.
-     * The recursion is bounded to the two non-overlapping pieces.
-     */
-    if (ptrLT(base, workLimit) && ptrLT(workBase, limit)) {
-        if (ptrLT(base, workBase))
-            n += stoGcMarkRangeOuter((void **)base, (void **)workBase, check);
-        if (ptrLT(workLimit, limit))
-            n += stoGcMarkRangeOuter((void **)workLimit, (void **)limit, check);
-        return n;
-    }
-
-    /* Mark from all the parts outside of weak pointer regions. */
-    while (ptrLT(base, limit)) {
-        void *newBase, *newLimit;
-
-        newBase = stoFirstOutsideOfWeak(base, limit, &newLimit);
-        if (!newBase) break;
-
-        n += stoGcMarkRange((void * *) newBase, (void * *) newLimit, check);
-        base = newLimit;
-    }
-    return n;
-}
-
-local int
-stoGcMarkRange(void * *lo, void * *hi, int check)
-{
-        void *         p, **pp, **plo, **phi, **hi0;
-        static int      pgno, qmno;
-        static PgInfo   pgtag;
-        static QmInfo   qmtag;
-        static Section *sect;
-        int             n = 0;
-#ifdef STO_DEBUG_DISPLAY
-        int             oldStoMarkArea;
-#endif
 #if defined(OS_WINDOWS) && defined(AXL_EDIT_1_1_13_08)
         MEMORY_BASIC_INFORMATION minfo;
         int access;
@@ -2706,207 +2835,432 @@ stoGcMarkRange(void * *lo, void * *hi, int check)
 PagesOkay: {}
 #endif   /* WINDOWS CHECK FOR PAGES STILL OK */
 
-/*****************************************/
-/*****************************************/
-/*****************************************/
-/****                                 ****/
-/**** GENERAL CASE REALLY STARTS HERE ****/
-/****                                 ****/
-/*****************************************/
-/*****************************************/
-/*****************************************/
+    /* Iteratively omit collector metadata as well as existing weak regions.
+     * No graph-depth recursion is introduced by the number of VM segments. */
+    while (ptrLT(base, limit)) {
+        void *upper = limit;
+        void *workBase = (void *)&stoGcWorkArea[0];
+        void *workLimit = (void *)&stoGcWorkArea[StoGcWorkWordCount];
+        if (ptrLT(base, workLimit) && ptrLT(workBase, upper)) {
+            if (!ptrLT(base, workBase)) { base = workLimit; continue; }
+            upper = workBase;
+        }
+        bool skip = false;
+        for (struct StoGcWorkSegment *segment = stoGcWorkAllocated;
+             segment; segment = segment->allocatedNext) {
+            workBase = (void *)segment;
+            workLimit = (void *)((char *)segment + segment->mappedBytes);
+            if (ptrLT(base, workLimit) && ptrLT(workBase, upper)) {
+                if (!ptrLT(base, workBase)) { base = workLimit; skip = true; break; }
+                upper = workBase;
+            }
+        }
+        if (skip) continue;
+        void *newLimit;
+        void *newBase = stoFirstOutsideOfWeak(base, upper, &newLimit);
+        if (!newBase) { base = upper; continue; }
+        n += baseOnly ? stoGcMarkBaseRange((void **)newBase, (void **)newLimit)
+                      : stoGcMarkRange((void **)newBase, (void **)newLimit, check);
+        base = newLimit;
+    }
+    return n;
+}
 
-        /* Pointer classification */
-        stoDEBUG(oldStoMarkArea = stoMarkArea);
-
-        stoWatchMarkFrom(lo);
-        stoWatchMarkTo  (hi);
-
-TailRecursion:
-        hi  = (void * *) ptrCanon(hi);
-        hi0 = (void * *) ptrOff(((char *) hi), 1 - sizeof(char *));
-
-        for (pp = lo; ptrLT(pp, hi0);
-             pp = (void * *) ptrOff((char *) pp, cportAlignof(void *))) {
-                p = *pp;
-
-#ifndef HAS_POINTER_TEST
-                /* Verify pointer is into heap. */
-                if (!isInHeap(p)) continue;
-                stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_HEAP]++);
-
-
-                /* Verify pointer is to busy page. */
-                pgno  = pgNo(p);
-                pgtag = pgMap[pgno];
-                if (pgtag != PgBusyFirst && pgtag != PgBusyFollow) continue;
-                stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_HEAP]--);
-                stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_BUSY]++);
-
-
-                /* Grab section header. */
-                while (pgtag == PgBusyFollow) pgtag = pgMap[--pgno];
-                sect = sectAt(pgno);
-
-                /* Verify pointed-to quantum. */
-                if (ptrLT(p, sect->data)) continue;
-                stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_BUSY]--);
-                stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_DATA]++);
-
-
-#ifdef STO_DIVISION_BY_LOOKUP
-                /* If interior of object, point to beginning. */
-                /* Use shift operations where possible */
-                if (sect->isFixed) {
-                        if (sect->qmLog) {
-                                qmno = qmLogNo(p, sect);
-                                p = ptrOff((char *) sect->data, qmno << sect->qmLog);
-                        }
-                        else {
-                                qmno  = qmDivNo(p, sect);
-                                assert(qmno == qmNo(p, sect));
-                                p = ptrOff((char *) sect->data, qmno * sect->qmSize);
-                        }
-                }
-                else {
-                        qmno  = qmNo(p, sect);
-                        p = ptrOff((char *) sect->data, qmno * sect->qmSize);
-                }
+extern "C++" {
+template<bool Ambiguous>
+__attribute__((always_inline)) static inline unsigned
+stoGcCandidateSkip16(void **pp, uintptr_t base, uintptr_t span, uintptr_t heapSpan, uintptr_t &word) {
+#if UINTPTR_MAX == UINT64_MAX && (defined(CC_GCC) || defined(CC_CLANG))
+    typedef uintptr_t Words2 __attribute__((vector_size(16)));
+    const Words2 lower={base,base}, extent={span,span};
+#if FOAM_BOX_REP == FOAM_BOX_NANBOX
+    const Words2 rawExtent={heapSpan,heapSpan}, shift={49,49}, tag={0x3fff,0x3fff};
+#endif
+    {
+      Words2 w0; __builtin_memcpy(&w0,pp+0,sizeof(w0));
+      Words2 m0;
+      if constexpr(Ambiguous) m0=(Words2)(w0>=lower);
+      else {
+#if FOAM_BOX_REP == FOAM_BOX_NANBOX
+        m0=(Words2)((w0-lower)<rawExtent) | (Words2)((w0>>shift)==tag);
 #else
-                /* If interior of object, point to beginning. */
-                /* Use shift operations where possible */
-                if (sect->isFixed && sect->qmLog) {
-                        qmno = qmLogNo(p, sect);
-                        p = ptrOff((char *) sect->data, qmno << sect->qmLog);
-                }
-                else {
-                        qmno  = qmNo(p, sect);
-                        /* If interior of object, point to beginning. */
-                        p = ptrOff((char *) sect->data, qmno * sect->qmSize);
-                }
-#endif /* STO_DIVISION_BY_LOOKUP */
-
+        m0=(Words2)((w0-lower)<extent);
+#endif
+      }
+      Words2 w2; __builtin_memcpy(&w2,pp+2,sizeof(w2));
+      Words2 m2;
+      if constexpr(Ambiguous) m2=(Words2)(w2>=lower);
+      else {
+#if FOAM_BOX_REP == FOAM_BOX_NANBOX
+        m2=(Words2)((w2-lower)<rawExtent) | (Words2)((w2>>shift)==tag);
 #else
-                p = stoPointerToPcStartMS(p, true, &sect, &qmno);
-                if (!p) continue;
-#endif /* HAS_POINTER_TEST */
+        m2=(Words2)((w2-lower)<extent);
+#endif
+      }
+      Words2 w4; __builtin_memcpy(&w4,pp+4,sizeof(w4));
+      Words2 m4;
+      if constexpr(Ambiguous) m4=(Words2)(w4>=lower);
+      else {
+#if FOAM_BOX_REP == FOAM_BOX_NANBOX
+        m4=(Words2)((w4-lower)<rawExtent) | (Words2)((w4>>shift)==tag);
+#else
+        m4=(Words2)((w4-lower)<extent);
+#endif
+      }
+      Words2 w6; __builtin_memcpy(&w6,pp+6,sizeof(w6));
+      Words2 m6;
+      if constexpr(Ambiguous) m6=(Words2)(w6>=lower);
+      else {
+#if FOAM_BOX_REP == FOAM_BOX_NANBOX
+        m6=(Words2)((w6-lower)<rawExtent) | (Words2)((w6>>shift)==tag);
+#else
+        m6=(Words2)((w6-lower)<extent);
+#endif
+      }
+      Words2 w8; __builtin_memcpy(&w8,pp+8,sizeof(w8));
+      Words2 m8;
+      if constexpr(Ambiguous) m8=(Words2)(w8>=lower);
+      else {
+#if FOAM_BOX_REP == FOAM_BOX_NANBOX
+        m8=(Words2)((w8-lower)<rawExtent) | (Words2)((w8>>shift)==tag);
+#else
+        m8=(Words2)((w8-lower)<extent);
+#endif
+      }
+      Words2 w10; __builtin_memcpy(&w10,pp+10,sizeof(w10));
+      Words2 m10;
+      if constexpr(Ambiguous) m10=(Words2)(w10>=lower);
+      else {
+#if FOAM_BOX_REP == FOAM_BOX_NANBOX
+        m10=(Words2)((w10-lower)<rawExtent) | (Words2)((w10>>shift)==tag);
+#else
+        m10=(Words2)((w10-lower)<extent);
+#endif
+      }
+      Words2 w12; __builtin_memcpy(&w12,pp+12,sizeof(w12));
+      Words2 m12;
+      if constexpr(Ambiguous) m12=(Words2)(w12>=lower);
+      else {
+#if FOAM_BOX_REP == FOAM_BOX_NANBOX
+        m12=(Words2)((w12-lower)<rawExtent) | (Words2)((w12>>shift)==tag);
+#else
+        m12=(Words2)((w12-lower)<extent);
+#endif
+      }
+      Words2 w14; __builtin_memcpy(&w14,pp+14,sizeof(w14));
+      Words2 m14;
+      if constexpr(Ambiguous) m14=(Words2)(w14>=lower);
+      else {
+#if FOAM_BOX_REP == FOAM_BOX_NANBOX
+        m14=(Words2)((w14-lower)<rawExtent) | (Words2)((w14>>shift)==tag);
+#else
+        m14=(Words2)((w14-lower)<extent);
+#endif
+      }
+      Words2 any=m0|m2|m4|m6|m8|m10|m12|m14;
+      if ((any[0]|any[1])!=0) {
+        if (m0[0]) { word=w0[0]; return 0; }
+        if (m0[1]) { word=w0[1]; return 1; }
+        if (m2[0]) { word=w2[0]; return 2; }
+        if (m2[1]) { word=w2[1]; return 3; }
+        if (m4[0]) { word=w4[0]; return 4; }
+        if (m4[1]) { word=w4[1]; return 5; }
+        if (m6[0]) { word=w6[0]; return 6; }
+        if (m6[1]) { word=w6[1]; return 7; }
+        if (m8[0]) { word=w8[0]; return 8; }
+        if (m8[1]) { word=w8[1]; return 9; }
+        if (m10[0]) { word=w10[0]; return 10; }
+        if (m10[1]) { word=w10[1]; return 11; }
+        if (m12[0]) { word=w12[0]; return 12; }
+        if (m12[1]) { word=w12[1]; return 13; }
+        if (m14[0]) { word=w14[0]; return 14; }
+        if (m14[1]) { word=w14[1]; return 15; }
+      }
+    }
+#else
+    word=(uintptr_t)pp[0]; if (Ambiguous ? word>=base : word-base<span) return 0;
+    word=(uintptr_t)pp[1]; if (Ambiguous ? word>=base : word-base<span) return 1;
+    word=(uintptr_t)pp[2]; if (Ambiguous ? word>=base : word-base<span) return 2;
+    word=(uintptr_t)pp[3]; if (Ambiguous ? word>=base : word-base<span) return 3;
+    word=(uintptr_t)pp[4]; if (Ambiguous ? word>=base : word-base<span) return 4;
+    word=(uintptr_t)pp[5]; if (Ambiguous ? word>=base : word-base<span) return 5;
+    word=(uintptr_t)pp[6]; if (Ambiguous ? word>=base : word-base<span) return 6;
+    word=(uintptr_t)pp[7]; if (Ambiguous ? word>=base : word-base<span) return 7;
+    word=(uintptr_t)pp[8]; if (Ambiguous ? word>=base : word-base<span) return 8;
+    word=(uintptr_t)pp[9]; if (Ambiguous ? word>=base : word-base<span) return 9;
+    word=(uintptr_t)pp[10]; if (Ambiguous ? word>=base : word-base<span) return 10;
+    word=(uintptr_t)pp[11]; if (Ambiguous ? word>=base : word-base<span) return 11;
+    word=(uintptr_t)pp[12]; if (Ambiguous ? word>=base : word-base<span) return 12;
+    word=(uintptr_t)pp[13]; if (Ambiguous ? word>=base : word-base<span) return 13;
+    word=(uintptr_t)pp[14]; if (Ambiguous ? word>=base : word-base<span) return 14;
+    word=(uintptr_t)pp[15]; if (Ambiguous ? word>=base : word-base<span) return 15;
+#endif
+    return 16;
+}
+}
 
-/*
-printf("Marking reached object %p\n", p);
-*/
-                /* Verify not already marked. */
-                qmtag = sect->info[qmno];
-                if (QmInfoMark(qmtag)) continue;
-/*
-printf("%p and its children now ned to be marked.\n", p);
-*/
-                stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_DATA]--);
-                stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_NEW]++);
-
-
-                /* Add mark bits quanta in piece.  Determine data bounds. */
-                if (sect->isFixed) {
-                        QmInfoSetMark(sect->info[qmno]);
-                        plo = (void * *) p;
-                        phi = (void * *) ptrOff((char *) plo, sect->qmSize);
+/* Direct application-base recognition. Mixed headers already carry their
+ * section owner, so this path never searches backwards for a boundary. */
+local CBool
+stoGcBase(uintptr_t p, Section **ps, int *pq)
+{
+        const uintptr_t base = (uintptr_t)heapStart;
+        if ((p & (sizeof(void *) - 1)) || p - base >= (uintptr_t)heapEnd - base)
+                return false;
+        Length page = pgNo((void *)p);
+        PgInfo kind = pgMap[page];
+        if (kind != PgBusyFirst && kind != PgBusyFollow) return false;
+        Section *s = kind == PgBusyFirst ? sectAt(page) : NULL;
+        if (s && s->isFixed) {
+                uintptr_t offset = p - (uintptr_t)s->data;
+                if (offset >= s->qmCount * s->qmSize) return false;
+                int q;
+                if (s->qmLog) {
+                        if (offset & (s->qmSize-1)) return false;
+                        q = offset >> s->qmLog;
                 }
                 else {
-                        MxMem   *pc;
-                        size_t  sz, nq, qi;
-
-                        while (QmInfoKind(qmtag) == QmFollow)
-                                qmtag = sect->info[--qmno];
-
-                        pc = (MxMem *)ptrOff((char *)sect->data,
-                                             qmno*sect->qmSize);
-                        sz = (size_t)pc->nbytesThis;
-                        nq = sz/sect->qmSize;
-
-                        for (qi = qmno; qi < qmno + nq; qi++)
-                                QmInfoSetMark(sect->info[qi]);
-
-                        sz -= MxMemHeadSize;
-                        plo = (void * *) (&pc->body.busy.data);
-                        phi = (void * *) ptrOff((char *) plo, sz);
+                        q = offset / s->qmSize;
+                        if (offset != (size_t)q * s->qmSize) return false;
                 }
+                if (QmInfoKind(s->info[q]) != QmBusyFirst) return false;
+                *ps = s; *pq = q;
+                return true;
+        }
+        uintptr_t header = p - MxMemHeadSize;
+        if ((header & (MixedSizeQuantum - 1)) || header < base) return false;
+        MxMem *pc = (MxMem *)header;
+        if (!s) s = pc->sect;
+        uintptr_t owner = (uintptr_t)s;
+        if ((owner & (PgSize - 1)) || owner - base >= (uintptr_t)heapEnd - base ||
+            pgMap[pgNo(s)] != PgBusyFirst || s->isFixed) return false;
+        uintptr_t offset = header - (uintptr_t)s->data;
+        if (offset >= s->qmCount * s->qmSize || offset % s->qmSize) return false;
+        int q = offset / s->qmSize;
+        if (QmInfoKind(s->info[q]) != QmBusyFirst) return false;
+        *ps = s; *pq = q;
+        return true;
+}
 
-                /* Verify piece is in use. */
-                if (QmInfoKind(qmtag) == QmFreeFirst) {
-                        stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_NEW]--);
-                        stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_FREE]++);
-                        stoGcMarkedFree++;
-
+/* Conservative roots alone may need a containing-allocation search. Private
+ * allocator headers are excluded even when the allocation is otherwise live. */
+local CBool
+stoGcContaining(uintptr_t p, Section **ps, int *pq, uintptr_t *end)
+{
+        if (p - (uintptr_t)heapStart >= (uintptr_t)heapEnd - (uintptr_t)heapStart)
+                return false;
+        Length page = pgNo((void *)p);
+        if (pgMap[page] != PgBusyFirst && pgMap[page] != PgBusyFollow) return false;
+        Section *s = sectFor((void *)p);
+        uintptr_t offset = p - (uintptr_t)s->data;
+        if (offset >= s->qmCount * s->qmSize) return false;
+        int q = offset / s->qmSize;
+        if (!s->isFixed)
+                while (q && QmInfoKind(s->info[q]) == QmFollow) --q;
+        if (QmInfoKind(s->info[q]) != QmBusyFirst) {
 #ifdef STO_CAN_BLACKLIST
-                        /* We only blacklist fixed-sized pages currently */
-                        if (GcCanBlacklist && sect->isFixed)
-                                sect->info[qmno] = QmInfoMake0(QmBlacklisted);
+                if (s->isFixed && GcCanBlacklist && QmInfoKind(s->info[q]) == QmFreeFirst)
+                        s->info[q] = QmInfoMake0(QmBlacklisted);
 #endif
-                        continue;
-                }
+                return false;
+        }
+        uintptr_t first = (uintptr_t)s->data + (size_t)q * s->qmSize;
+        if (s->isFixed) *end = first + s->qmSize;
+        else {
+                MxMem *pc = (MxMem *)first;
+                *end = first + pc->nbytesThis;
+                first += MxMemHeadSize;
+        }
+        if (p < first || p >= *end) return false;
+        *ps = s; *pq = q;
+        return true;
+}
 
-#ifdef STO_CAN_BLACKLIST
-                if (QmInfoKind(qmtag) == QmBlacklisted) continue;
-#endif
-                n++;
-
-                /* Check that this contains pointers.
-                 * This test should use a bit in the tag, not the code.
-                 */
-                if (QmIsPtrFree(qmtag)) continue;
-
-#if STO_USER_CAN_TRACE
-                /*
-                 * Creator-supplied tracers may call stoMarkObject(). Keep
-                 * those whole-object obligations as one-word OBJECT items;
-                 * they are rare and do not determine the normal DFS depth.
-                 */
-                if (QmAldorTraced(qmtag) || QmCTraced(qmtag)) {
-                        (void)stoGcWorkPushObject(plo);
-                        continue;
-                }
-#endif
-
-                /*
-                 * Follow ordinary objects depth-first without using the C
-                 * call stack. If this reference occurs before the end of the
-                 * current scan range, save the unscanned tail as a two-word
-                 * RANGE continuation and immediately descend into the child.
-                 * The last-child case needs no continuation at all.
-                 *
-                 * If the bounded work area is full, the child is already
-                 * marked. Continue scanning the parent; the marked-object
-                 * restart pass will eventually trace the omitted child.
-                 */
-                if (ptrEQ(pp, hi-1)) {
-                        stoDEBUG({
-                                if (stoMarkArea < MEM_MAX_TYPE) {
-                                        oldStoMarkArea = stoMarkArea;
-                                        stoMarkArea += MEM_MAX_TYPE;
-                                }
-                        });
-                        lo = plo;
-                        hi = phi;
-                        goto TailRecursion;
-                }
-                else {
-                        void **next = (void **)ptrOff((char *)pp,
-                                                       cportAlignof(void *));
-                        if (stoGcWorkPushRange(next, hi)) {
-                                stoDEBUG({
-                                        if (stoMarkArea < MEM_MAX_TYPE) {
-                                                oldStoMarkArea = stoMarkArea;
-                                                stoMarkArea += MEM_MAX_TYPE;
-                                        }
-                                });
-                                lo = plo;
-                                hi = phi;
-                                goto TailRecursion;
-                        }
+#ifdef STO_DEBUG_DISPLAY
+/* Legacy classification remains diagnostic-only. Count recognition attempts;
+ * independent interpretations and endpoint neighbours need not be one object
+ * per candidate word. The detailed PGC1 oracle records those separately. */
+local void
+stoGcClassify(uintptr_t p, CBool bases)
+{
+        Section *s; int q;
+        if (!stoPointerToPcStartMS((void *)p, true, &s, &q)) return;
+        if (q < 0 || (size_t)q >= s->qmCount) return;
+        while (q && QmInfoKind(s->info[q]) == QmFollow) --q;
+        QmInfo info = s->info[q];
+        if (QmInfoKind(info) == QmFreeFirst) {
+                --stoMarkCount[stoMarkArea][PTR_INTO_DATA];
+                ++stoMarkCount[stoMarkArea][PTR_INTO_FREE];
+        }
+        else if (QmInfoKind(info) == QmBusyFirst && !QmInfoMark(info)) {
+                uintptr_t first=(uintptr_t)s->data+(size_t)q*s->qmSize;
+                if (!s->isFixed) first+=MxMemHeadSize;
+                if (!bases || first==p) {
+                        --stoMarkCount[stoMarkArea][PTR_INTO_DATA];
+                        ++stoMarkCount[stoMarkArea][PTR_INTO_NEW];
                 }
         }
+}
+#endif
 
-        /* Pointer classification */
-        stoDEBUG(stoMarkArea = oldStoMarkArea);
+/* Both scanners use the same busy-state/mark transition. Return a newly
+ * reached object's fields for the existing bounded, iterative traversal. */
+local int
+stoGcMarkAllocation(Section *s, int q, void ***lo, void ***hi)
+{
+        *lo = *hi = NULL;
+        QmInfo info = s->info[q];
+        if (QmInfoKind(info) != QmBusyFirst || QmInfoMark(info)) return 0;
+        char *first = (char *)s->data + (size_t)q * s->qmSize;
+        size_t bytes = s->qmSize;
+        if (s->isFixed) QmInfoSetMark(s->info[q]);
+        else {
+                MxMem *pc = (MxMem *)first;
+                size_t count = pc->nbytesThis / s->qmSize;
+                assert(count && count <= s->qmCount - q);
+                for (size_t i = 0; i < count; ++i) QmInfoSetMark(s->info[q+i]);
+                bytes = pc->nbytesThis - MxMemHeadSize;
+                first += MxMemHeadSize;
+        }
+        if (QmIsPtrFree(info)) return 1;
+#if STO_USER_CAN_TRACE
+        if (QmAldorTraced(info) || QmCTraced(info)) {
+                (void)stoGcWorkPushObject(first);
+                return 1;
+        }
+#endif
+        *lo = (void **)first;
+        *hi = (void **)(first + bytes);
+        return 1;
+}
+
+local int
+stoGcMarkBase(uintptr_t p, void ***lo, void ***hi)
+{
+        stoDEBUG(stoGcClassify(p, true));
+        Section *s; int q;
+        *lo = *hi = NULL;
+        if (!stoGcBase(p, &s, &q)) return 0;
+        return stoGcMarkAllocation(s, q, lo, hi);
+}
+
+/* Scanner 2: only application bases, for all recursive managed-object scans.
+ * LoBox's low managed tags cannot be an aligned ordinary allocation base.
+ * Proven disjoint address images also avoid a redundant decoding attempt.
+ * Child descent retains the existing two-word parent continuation protocol. */
+local int
+stoGcMarkBaseRange(void **lo, void **hi)
+{
+        stoWatchMarkFrom(lo); stoWatchMarkTo(hi);
+        int n = 0;
+        const uintptr_t base = (uintptr_t)heapStart;
+        const uintptr_t span = (uintptr_t)heapEnd - base;
+NextRange:
+        for (uintptr_t at = (uintptr_t)lo, end = (uintptr_t)hi;
+             at < end && end - at >= sizeof(void *); at += cportAlignof(void *)) {
+                uintptr_t word;
+                if (cportAlignof(void *)==sizeof(void *) && end-at>=16*sizeof(void *)) {
+                        unsigned skip=stoGcRangesDisjoint
+                            ? stoGcCandidateSkip16<false>((void **)at,stoGcCandidateBase,stoGcCandidateSpan,span,word)
+                            : stoGcCandidateSkip16<true>((void **)at,stoGcCandidateBase,stoGcCandidateSpan,span,word);
+                        at += skip*sizeof(void *);
+                        if (skip==16) { at-=cportAlignof(void *); continue; }
+                }
+                else memcpy(&word, (void *)at, sizeof(word));
+                if (word < stoGcCandidateBase) continue;
+                void **child = NULL, **limit = NULL;
+                CBool ordinary = word - base < span;
+                if (ordinary) n += stoGcMarkBase(word, &child, &limit);
+#if UINTPTR_MAX == UINT64_MAX
+                uintptr_t decoded;
+                if ((!ordinary || !stoGcRangesDisjoint) &&
+                    foamBoxGcReferent((FoamBoxWord)word, &decoded)) {
+                        void **other, **otherLimit;
+                        int count = stoGcMarkBase(decoded, &other, &otherLimit);
+#ifdef FOAM_BOX_GC_DIAGNOSTICS
+                        if (count) ++stoBoxGcValidatedCandidates;
+#endif
+                        n += count;
+                        if (other) {
+                                if (child) (void)stoGcWorkPushRange(other, otherLimit);
+                                else { child = other; limit = otherLimit; }
+                        }
+                }
+#endif
+                if (child) {
+                        void **next = (void **)(at + cportAlignof(void *));
+                        if ((uintptr_t)next < end && !stoGcWorkPushRange(next, (void **)end))
+                                continue; /* Restart recovers the already marked child. */
+                        lo = child; hi = limit;
+                        goto NextRange;
+                }
+        }
+        return n;
+}
+
+local int
+stoGcMarkRootAllocation(Section *s, int q)
+{
+        void **lo, **hi;
+        int n = stoGcMarkAllocation(s, q, &lo, &hi);
+        if (lo) (void)stoGcWorkPushRange(lo, hi);
+        return n;
+}
+
+/* Scanner 1: independent ordinary base/interior/endpoint and decoded-base
+ * interpretations. At an adjacent endpoint/base both allocations are marked.
+ * All reached object contents go through Scanner 2, never this root scanner. */
+local int
+stoGcMarkRange(void **lo, void **hi, int check)
+{
+        stoWatchMarkFrom(lo); stoWatchMarkTo(hi);
+        int n = 0;
+
+
+
+        const uintptr_t base = (uintptr_t)heapStart, endHeap = (uintptr_t)heapEnd;
+        for (uintptr_t at = (uintptr_t)lo, end = (uintptr_t)ptrCanon(hi);
+             at < end && end - at >= sizeof(void *); at += cportAlignof(void *)) {
+                uintptr_t word;
+                if (cportAlignof(void *)==sizeof(void *) && end-at>=16*sizeof(void *)) {
+                        unsigned skip=stoGcRangesDisjoint
+                            ? stoGcCandidateSkip16<false>((void **)at,stoGcCandidateBase,stoGcCandidateSpan,endHeap-base+1,word)
+                            : stoGcCandidateSkip16<true>((void **)at,stoGcCandidateBase,stoGcCandidateSpan,endHeap-base+1,word);
+                        at += skip*sizeof(void *);
+                        if (skip==16) { at-=cportAlignof(void *); continue; }
+                }
+                else memcpy(&word, (void *)at, sizeof(word));
+                if (word < stoGcCandidateBase) continue;
+                Section *s; int q; uintptr_t allocationEnd;
+                CBool ordinary = word - base <= endHeap - base;
+                if (ordinary) {
+                        stoDEBUG(stoGcClassify(word, false));
+                        if (stoGcContaining(word, &s, &q, &allocationEnd)) {
+                                n += stoGcMarkRootAllocation(s, q);
+                                // Only adjacent fixed pieces can share a user endpoint/base.
+                                if (s->isFixed && q &&
+                                    word == (uintptr_t)s->data + (size_t)q*s->qmSize)
+                                        n += stoGcMarkRootAllocation(s, q-1);
+                        }
+                        else if (word > base &&
+                                 stoGcContaining(word - 1, &s, &q, &allocationEnd) &&
+                                 word == allocationEnd)
+                                n += stoGcMarkRootAllocation(s, q);
+                }
+#if UINTPTR_MAX == UINT64_MAX
+                uintptr_t decoded;
+                if ((!ordinary || !stoGcRangesDisjoint) &&
+                    foamBoxGcReferent((FoamBoxWord)word, &decoded)) {
+                        void **child, **limit;
+                        int count = stoGcMarkBase(decoded, &child, &limit);
+#ifdef FOAM_BOX_GC_DIAGNOSTICS
+                        if (count) ++stoBoxGcValidatedCandidates;
+#endif
+                        n += count;
+                        if (child) (void)stoGcWorkPushRange(child, limit);
+                }
+#endif
+        }
         return n;
 }
 
@@ -2927,12 +3281,8 @@ stoGcTraceMarked(void *vlo, void *vhi)
         int oldStoMarkArea = stoMarkArea;
 #endif
 
-        if (!isInHeap(vlo) || !(sect = sectFor(vlo))) return 0;
-
-        qmno = qmNo(vlo, sect);
+        if (!stoGcBase((uintptr_t)vlo, &sect, &qmno)) return 0;
         qmtag = sect->info[qmno];
-        while (QmInfoKind(qmtag) == QmFollow && qmno > 0)
-                qmtag = sect->info[--qmno];
 
         if (!QmInfoMark(qmtag) || QmInfoKind(qmtag) != QmBusyFirst)
                 return 0;
@@ -2960,7 +3310,7 @@ stoGcTraceMarked(void *vlo, void *vhi)
 
         stoDEBUG(stoMarkArea = MEM_HEAP + MEM_MAX_TYPE);
         {
-                int n = stoGcMarkRange(lo, hi, 0);
+                int n = stoGcMarkBaseRange(lo, hi);
                 stoDEBUG(stoMarkArea = oldStoMarkArea);
                 return n;
         }
@@ -3052,8 +3402,7 @@ stoGcWorkDrain(void)
                                 assert(stoGcWorkTop != 0);
                                 hi = (void *)stoGcWorkArea[--stoGcWorkTop];
                                 stoGcWorkStats.rangePops++;
-                                n += stoGcMarkRange((void **)lo,
-                                                    (void **)hi, 0);
+                                n += stoGcMarkBaseRange((void **)lo, (void **)hi);
                                 break;
                         }
 
@@ -3062,6 +3411,10 @@ stoGcWorkDrain(void)
                         }
                 }
 
+                if (stoGcWorkSegments) {
+                        stoGcWorkRestore();
+                        continue;
+                }
                 if (!stoGcWorkOverflow) break;
 
                 /*
@@ -3073,6 +3426,9 @@ stoGcWorkDrain(void)
                 n += stoGcRescanMarked();
         }
 
+        stoGcWorkRecordTotalPeak();
+        stoGcWorkStats.peakWords = stoGcWorkStats.peakPendingWords;
+        if (stoGcWorkAllocated) stoGcWorkRelease();
         return n;
 }
 
@@ -3963,7 +4319,6 @@ stoInit(void)
 {
         int     i, j, sz0, sz;
         gcTraceFile = 0;
-
         stoInitFromEnvironment();
 #ifdef USE_MEMORY_CLIMATE
         limitNumberOfMemoryClimates(QmCodeMask);
@@ -3990,16 +4345,22 @@ stoInit(void)
 
         /* Page map */
         pgmapInit();
+        if (!pgMap) return false;
 
         /* Heap */
         heapStart = (char *) ptrOff((char *) pgMap, long0);
         heapEnd   = (char *) ptrOff((char *) pgMap, pgMapUses*PgSize);
         pgmapMod((Page *) pgMap, pgMapUses, PgPgMap);
 
-        /* Get a few pages for allocator structures. */
-/*
-        if (!pagesAdd(5,5)) (*stoError)(StoErr_CantBuild);
-*/
+        /* Experiment: provision 100 MiB of free backing store before the
+         * first application allocation. Keep the ordinary collector and its
+         * subsequent growth policy; do not enlarge the compiler's own heap. */
+#ifdef FOAM_RTS
+        const Length initialPages = pgLen(100UL * 1024UL * 1024UL);
+        if (!pagesAdd(initialPages, initialPages) ||
+            (Length) pgmapCountFree() < initialPages)
+                return false;
+#endif
 
         /* Fixed pieces */
         for (sz0 = 0, i = 0; i < FixedSizeCount; sz0 = sz+1, i++) {
@@ -4046,10 +4407,14 @@ stoInit(void)
         /* All objects contain pointers */
         for (i = 0;i < STO_CENSUS_LIMIT; i++)
         {
-                stoRegister(i, 1);
+                if (!stoObRegistered[i]) stoRegister(i, true);
         }
 #endif
-
+        /* Register known whole-scalar kinds after defaults, before allocating
+         * application objects. Compiler bootstrap must not overwrite them. */
+        stoRegister(STO_INTEGER_FORMAT_CODE, false);
+        stoRegister(STO_STRING_FORMAT_CODE, false);
+        stoRegister(STO_SCALAR_CODE, false);
 
         /* Mixed pieces */
         mixedPieces   = 0;
@@ -4061,6 +4426,23 @@ stoInit(void)
         for (i = 0;i < OB_MAX;i++) stoObCTracer[i] = (StoTraceFun)0;
 
         stoIsInit     =  pgMap != 0;
+        if (stoIsInit)
+                stoRootRegion(stoObAldorTracer, stoObAldorTracer + OB_MAX);
+
+#ifndef FOAM_RTS
+        /* The compiler explicitly owns its program-image data. Register this
+         * coherent static-root storage once; shared-library data and native
+         * allocator heaps are not part of that range. Native container backing
+         * storage registers separately through StoRootAllocator. */
+        if (stoIsInit) {
+                struct osMemMap **roots = osMemMap(OSMEM_IDATA);
+                if (!roots) return false;
+                for (; (*roots)->use != OSMEM_END; ++roots)
+                        if ((*roots)->use == OSMEM_IDATA)
+                                stoRootRegion((*roots)->lo, (*roots)->hi);
+        }
+#endif
+
 
         stoGcTimer.time = 0;
         stoGcTimer.live = 0;
@@ -4088,7 +4470,7 @@ allocate(unsigned code, ULong nbytes)
         MostAlignedType *ap;
 
         if (!stoIsInit && !stoInit())
-                return (*stoError)(StoErr_CantBuild);
+                return stoAllocError(StoErr_CantBuild);
 
 #ifdef USE_MEMORY_CLIMATE
         code = getMemoryClimate();
@@ -4105,7 +4487,7 @@ allocate(unsigned code, ULong nbytes)
 
                 if (!pc) {
                         pc = piecesGetFixed(nbytes);
-                        if (!pc) return (*stoError)(StoErr_OutOfMemory);
+                        if (!pc) return stoAllocError(StoErr_OutOfMemory);
                 }
 
                 fixedPieces[si] = pc->next;
@@ -4154,7 +4536,7 @@ allocate(unsigned code, ULong nbytes)
                 nb = ROUND_UP(nbytes + MxMemHeadSize, MixedSizeQuantum);
                 pc = pieceGetMixed(nb);
 
-                if (!pc) return (*stoError)(StoErr_OutOfMemory);
+                if (!pc) return stoAllocError(StoErr_OutOfMemory);
 
                 p  = (void *) (&pc->body.busy.data);
 
@@ -5364,6 +5746,7 @@ stoWritablePointer(void * p)
 void
 stoSetAldorTracer(int code, void * clos)
 {
+        if (!stoIsInit) stoInit();
         if (code >= OB_MAX)
                 bug("Too many object types");
 
@@ -5382,6 +5765,7 @@ stoSetAldorTracer(int code, void * clos)
 void
 stoSetTracer(int code, void * fun)
 {
+        if (!stoIsInit) stoInit();
         if (code >= OB_MAX)
                 bug("Too many object types");
 
@@ -5393,141 +5777,19 @@ stoSetTracer(int code, void * fun)
 
 
 /*
- * Given a pointer, try to mark the object pointed to.
- * IMPORTANT: the code here must perform exactly the same
- *            checks as the code in stoGcMarkRange(). We
- *            don't do blacklisting though.
+ * Explicit creator tracers report application-object bases, following the
+ * same base validation as Scanner 2. Reached children use Scanner 2 too.
+ * Extended native-root recognition does not apply to this interface.
  */
 int
-stoMarkObject(void * p)
+stoMarkObject(void *p)
 {
-        void **plo, **phi;
-        static int      pgno, qmno;
-        static PgInfo   pgtag;
-        static QmInfo   qmtag;
-        static Section *sect;
-        int             n = 0;
-#ifdef STO_DEBUG_DISPLAY
-        int             oldStoMarkArea = stoMarkArea;
-#endif
-
-
-        /* Verify pointer is into heap. */
-        if (!isInHeap(p)) return 0;
-        stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_HEAP]++);
-
-
-        /* Verify pointer is to busy page. */
-        pgno  = pgNo(p);
-        pgtag = pgMap[pgno];
-        if (pgtag != PgBusyFirst && pgtag != PgBusyFollow) return 0;
-        stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_HEAP]--);
-        stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_BUSY]++);
-
-
-        /* Grab section header. */
-        while (pgtag == PgBusyFollow) pgtag = pgMap[--pgno];
-        sect = sectAt(pgno);
-
-
-        /* Verify pointed-to quantum. */
-        if (ptrLT(p, sect->data)) return 0;
-        stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_BUSY]--);
-        stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_DATA]++);
-
-
-#ifdef STO_DIVISION_BY_LOOKUP
-        /* If interior of object, point to beginning. */
-        /* Use shift operations where possible */
-        if (sect->isFixed)
-        {
-                qmno = (sect->qmLog) ? qmLogNo(p, sect) : qmDivNo(p, sect); /* TTT */
-                assert(qmno == qmNo(p, sect));
-                p = (sect->qmLog) ? ptrOff((char *) sect->data, qmno << sect->qmLog) :
-                  ptrOff((char *) sect->data, qmno * sect->qmSize);
-        }
-        else
-        {
-                qmno  = qmNo(p, sect);
-                p = ptrOff((char *) sect->data, qmno * sect->qmSize);
-        }
-#else
-        /* If interior of object, point to beginning. */
-        /* Use shift operations where possible */
-        if (sect->isFixed && sect->qmLog) {
-                qmno = qmLogNo(p, sect);
-                p = ptrOff((char *) sect->data, qmno << sect->qmLog);
-        }
-        else {
-                qmno  = qmNo(p, sect);
-                /* If interior of object, point to beginning. */
-                p = ptrOff((char *) sect->data, qmno * sect->qmSize);
-        }
-#endif
-
-
-        /* Verify not already marked. */
-        qmtag = sect->info[qmno];
-        if (QmInfoMark(qmtag)) return 0;
-        stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_DATA]--);
-        stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_NEW]++);
-
-
-        /* Add mark bits quanta in piece.  Determine data bounds. */
-        if (sect->isFixed) {
-                QmInfoSetMark(sect->info[qmno]);
-                plo = (void * *) p;
-                phi = (void * *) ptrOff((char *) plo, sect->qmSize);
-        }
-        else {
-                MxMem   *pc;
-                size_t  sz, nq, qi;
-
-                while (QmInfoKind(qmtag) == QmFollow)
-                        qmtag = sect->info[--qmno];
-
-                pc = (MxMem *)ptrOff((char *)sect->data,
-                                     qmno*sect->qmSize);
-                sz = (size_t)pc->nbytesThis;
-                nq = sz/sect->qmSize;
-
-                for (qi = qmno; qi < qmno + nq; qi++)
-                        QmInfoSetMark(sect->info[qi]);
-
-                sz -= MxMemHeadSize;
-                plo = (void * *) (&pc->body.busy.data);
-                phi = (void * *) ptrOff((char *) plo, sz);
-        }
-
-
-        /* Verify piece is in use. */
-        if (QmInfoKind(qmtag) == QmFreeFirst) {
-                stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_NEW]--);
-                stoDEBUG(stoMarkCount[stoMarkArea][PTR_INTO_FREE]++);
-                stoGcMarkedFree++;
-                return 0;
-        }
-
-
-        /* Check that this contains pointers
-         * This test should use a bit in the tag, not the code.
-         */
-        if (QmIsPtrFree(qmtag)) return 0;
-
-
-        /* We have marked this piece */
-        n++;
-
-
-        /*
-         * stoMarkObject is used by creator-supplied tracers during GC.
-         * Queue the newly marked object instead of descending recursively.
-         * Its tracer, if any, is invoked when the work item is popped.
-         */
+        Section *s; int q;
         assert(stoGcWorkActive);
-        (void)stoGcWorkPushObject(plo);
-
-        return n;
+        if (!stoGcBase((uintptr_t)p, &s, &q)) return 0;
+        CBool scalar = QmIsPtrFree(s->info[q]);
+        int n = stoGcMarkRootAllocation(s, q);
+        return scalar ? 0 : n; /* Preserve the legacy tracer count convention. */
 }
 
 
@@ -5541,15 +5803,31 @@ stoDefaultError(int errnum)
         String msg;
 
         switch (errnum) {
-        case StoErr_OutOfMemory:  return 0;
+        case StoErr_OutOfMemory:  msg = "out of memory";                   break;
         case StoErr_UsedNonalloc: msg = "using non-allocated space";      break;
         case StoErr_CantBuild:    msg = "can't build internal structure"; break;
         case StoErr_FreeBad:      msg = "attempt to free unknown space";  break;
         default:                  msg = "unexpected";                     break;
         }
-        fprintf(osStderr, "Storage allocation error (%s).\n", msg);
+        fprintf(osStderr ? osStderr : stderr, "Storage allocation error (%s).\n", msg);
+        /* Compiler exit cleanup can itself allocate. Do not invoke it when
+         * storage is exhausted or its bookkeeping could not be constructed. */
+        if (errnum == StoErr_OutOfMemory || errnum == StoErr_CantBuild)
+                osExit(EXIT_FAILURE);
         exitFailure();
         NotReached(return 0);
+}
+
+/* Only allocation failure edges call this; successful allocation is unchanged.
+ * A handler may recover nonlocally, or supply replacement storage for OOM.
+ * Returning NULL cannot make an ordinary required allocation fallible. */
+NoInlinePlease ColdPlease
+local MostAlignedType *
+stoAllocError(int errnum)
+{
+        MostAlignedType *p = (*stoError)(errnum);
+        if (!p || errnum == StoErr_CantBuild) return stoDefaultError(errnum);
+        return p;
 }
 
 StoErrorFun

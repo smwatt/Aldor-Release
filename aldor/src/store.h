@@ -21,6 +21,12 @@
 ALDOR_C_BEGIN
 
 # define STO_CODE_LIMIT 32
+/* Reserved whole-payload scalar storage; outside compiler codes0..27. */
+# define STO_SCALAR_CODE 28
+/* Native BInt user areas contain inline headers/digits, never managed refs. */
+# define STO_INTEGER_FORMAT_CODE 2
+/* Code7 is byte Strings in the compiler and numeric raw formats at runtime. */
+# define STO_STRING_FORMAT_CODE 7
 
 extern ULong            stoBytesOwn;
 extern ULong            stoBytesAlloc;
@@ -65,7 +71,8 @@ extern MostAlignedType* stoRecode       (void * p, unsigned code);
  * A storage manager may support garbage collection.
  * If it doesn't, make gc and stoXxxxRegion no-ops.
  *
- * 'stoRootRegion' declares pointers in the region keep objects alive on gc.
+ * 'stoRootRegion' registers persistent base references (ordinary or Box).
+ * Native execution-state roots are scanned separately and conservatively.
  *
  * 'stoWeakRegion' declares any pointers in a region are weak.
  *    That is, any pointer from this region does not keep an object alive on gc.
@@ -77,8 +84,22 @@ extern MostAlignedType* stoRecode       (void * p, unsigned code);
  *    LIMITATION: Can be applied only to non-heap regions.
  */
 
+/* The collector actually compiled into this runtime, independent of integers. */
+extern int              stoUsesBdw      (void);
 extern void             stoGc           (void);
-extern void             stoRootRegion   (void * base, void * limit);
+/* Controlled slots store application-object bases (ordinary or Box encoded).
+ * Remove movable foreign transport regions before their memory is released. */
+extern void             stoRootRegion(void *base, void *limit);
+extern void             stoRemoveRootRegion(void *base, void *limit);
+/* Storage-domain exits: each successful export is an independent retention.
+ * The object must be an allocated application-visible base. NULL/invalid bases
+ * return NULL. Release each token once; it is invalid after release. */
+#ifndef ALDOR_STO_REFERENCE_DEFINED
+#define ALDOR_STO_REFERENCE_DEFINED
+typedef struct StoReferenceObj *StoReference;
+#endif
+extern StoReference     stoExportReference(void *applicationBase);
+extern int              stoReleaseReference(StoReference);
 extern void             stoWeakRegion   (void * base, void * limit,
                                          void (*collectOneAction) (void * *),
                                          void (*collectDoneAction)(void));
@@ -105,6 +126,7 @@ extern int              stoWritablePointer      (void *);
 
 extern void             stoSetAldorTracer       (int, void *);
 extern void             stoSetTracer            (int, void *);
+/* Creator tracers report application-object bases; recursive scanning is base-only. */
 extern int              stoMarkObject           (void *);
 
 /*
@@ -137,7 +159,12 @@ extern int              stoCtl          (int cmd, ...);
                          */
 
 /*
- * Install handler for error situations.
+ * Install handler for error situations; NULL restores the default. The default
+ * terminates on exhaustion. Nonzero allocations and replacement allocations
+ * for resize are required: an OOM handler must terminate, recover nonlocally,
+ * or supply suitable non-null replacement storage. A returned NULL falls back
+ * to the fatal default. CantBuild cannot recover by returning storage.
+ * Internal provider attempts remain fallible; zero-size behavior is unchanged.
  */
 typedef MostAlignedType*        (*StoErrorFun)  (int errnum);
 
@@ -155,5 +182,35 @@ extern  StoErrorFun             stoSetHandler   (StoErrorFun);
 typedef int (*StoTraceFun)(void * *, void * *);
 
 ALDOR_C_END
+
+#ifdef __cplusplus
+#include <cstring>
+#include <memory>
+#include <type_traits>
+#include <vector>
+
+/* Native container storage is not recursively traced by Store. Register its
+ * backing ranges explicitly when elements contain persistent managed bases.
+ * Rebinding also covers associative-container nodes. No managed layout changes. */
+template<class T> struct StoRootAllocator {
+        using value_type = T;
+        using is_always_equal = std::true_type;
+        StoRootAllocator() = default;
+        template<class U> StoRootAllocator(const StoRootAllocator<U>&) {}
+        T *allocate(std::size_t n) {
+                T *p = std::allocator<T>{}.allocate(n);
+                std::memset(static_cast<void *>(p), 0, n * sizeof(T));
+                stoRootRegion(p, reinterpret_cast<char *>(p) + n * sizeof(T));
+                return p;
+        }
+        void deallocate(T *p, std::size_t n) {
+                stoRemoveRootRegion(p, reinterpret_cast<char *>(p) + n * sizeof(T));
+                std::allocator<T>{}.deallocate(p, n);
+        }
+};
+template<class T, class U>
+bool operator==(const StoRootAllocator<T>&, const StoRootAllocator<U>&) { return true; }
+template<class T> using StoRootVector = std::vector<T, StoRootAllocator<T>>;
+#endif
 
 #endif /* !_STORE_H_ */

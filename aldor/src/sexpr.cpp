@@ -748,6 +748,7 @@ sx0EvalFeatureForm(SExpr f, SExpr errval)
 
 int             sxiIoMixedCase   = 0;           /* This is settable */
 int             sxiIoKeepSrcPos  = 0;           /* This is settable */
+int             sxiIoGuile       = 0;
 int             sxiIoOutPackages = 0;           /* This is settable */
 /*
  * One byte of info is stored for each character.
@@ -784,6 +785,9 @@ sxiIoTableInit(void)
 
         for (c = 0; c <= MAX_BYTE; c++)
                 sxiIoTable[c] = SX_IoIllegal;
+        // Textual FOAM transports UTF-8 bytes. Bar-escaped names preserve host
+        // reader case; UTF-8 validation belongs to the Aldor source boundary.
+        for (c = 128; c <= MAX_BYTE; c++) sxiIoTable[c] = SX_IoConstit;
 
         s = (UByte *)
                 "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -911,10 +915,16 @@ sxiIoIsPotentialNumber(String s)
                         t++;
                 }
                 if (nDecimals == 1) {
+                        bool integerDigits = isdigit(*t);
                         while (isdigit(*t)) t++;
                         if (*t != '.') goto notFloat;
                         t++;
-                        if (!isdigit(*t)) goto notFloat;
+                        // The canonical float writer can emit 1.e0. Its
+                        // documented grammar allows an empty fraction before
+                        // an exponent when integer mantissa digits exist.
+                        if (!isdigit(*t) &&
+                            !(integerDigits && sxiIoIsExptMarker(*t)))
+                                goto notFloat;
                         while (isdigit(*t)) t++;
                         /* At exponent marker or End */
                 }
@@ -976,6 +986,7 @@ sxiIoIsNeedingEscape(String s)
         if (sxiIoKind(*t) == SX_IoNonTMac) return SX_IoEscForSpecials;
 
         for ( ; *t; t++) {
+                if (*t >= 128) return SX_IoEscForSpecials;
                 if (*t == ':' && *(t+1) == ':')
                         return SX_IoEscForDoubleColon;
                 if ((k = sxiIoKind(*t)) != SX_IoConstit && k != SX_IoNonTMac)
@@ -1640,7 +1651,11 @@ T_multi:/* In multi-escape collection. Dispatch on char. */
                 sxiRdGetcOrGoto(&c, inf, T_done);
                 goto T_norm;
         case SX_IoIllegal:
-                sxiRdError(SX_ErrBadChar, c);
+                // Escaped names retain non-NUL control bytes just like source.
+                if (!c) sxiRdError(SX_ErrBadChar, c);
+                sxiIoBufAdd(c);
+                sxiRdGetcOrElse(&c, inf);
+                goto T_multi;
         default:
                 bugBadCase(c);
         }
@@ -1760,12 +1775,14 @@ sxiWrite(FILE *outf, SExpr s, ULong iomode)
         Fluid fluidBinding_sxiIoMixedCase(sxiIoMixedCase);
         Fluid fluidBinding_sxiIoKeepSrcPos(sxiIoKeepSrcPos);
         Fluid fluidBinding_sxiIoOutPackages(sxiIoOutPackages);
+        Fluid fluidBinding_sxiIoGuile(sxiIoGuile);
 
         if (iomode & SXRW_MixedCase) sxiIoMixedCase   = 1;
         if (iomode & SXRW_FoldCase)  sxiIoMixedCase   = 0;
         if (iomode & SXRW_SrcPos)    sxiIoKeepSrcPos  = 1;
         if (iomode & SXRW_NoSrcPos)  sxiIoKeepSrcPos  = 0;
         if (iomode & SXRW_Packages)  sxiIoOutPackages = 1;
+        sxiIoGuile = (iomode & SXRW_Guile) != 0;
 
         sxiWrLead       = 0;
         sxiShareVStart();
@@ -1995,11 +2012,11 @@ sxiWrWidth(SExpr s)
 
                 if ((f -= -1) != 0) {
                         sxiShareVAdd(-1, s);
-                        sprintf(buf, "#%d=", sxiShareVIx);
+                        snprintf(buf, sizeof buf, "#%d=", sxiShareVIx);
                         nmore = strlen(buf);
                 }
                 else {
-                        sprintf(buf, "#%d#", f);
+                        snprintf(buf, sizeof buf, "#%d#", f);
                         return strlen(buf);
                 }
         }
@@ -2092,7 +2109,7 @@ sxiWrUnscanToken(SExpr s)
 
                 if (bintIsSmall(b)) {
                         char    buf[50];
-                        sprintf(buf, "%ld", (long) bintSmall(b));
+                        snprintf(buf, sizeof buf, "%ld", (long) bintSmall(b));
                         sxiIoBufPuts(buf);
                 }
                 else {
@@ -2128,15 +2145,15 @@ sxiWrUnscanToken(SExpr s)
                 int     c = sxiToChar(s);
 
                 switch (c) {
-                case ' ':       sprintf(buf, "#\\Space");       break;
-                case '\n':      sprintf(buf, "#\\Newline");     break;
-                case '\f':      sprintf(buf, "#\\Page");        break;
-                case '\t':      sprintf(buf, "#\\Tab");         break;
-                case '\b':      sprintf(buf, "#\\Backspace");   break;
-                case '\r':      sprintf(buf, "#\\Return");      break;
-                case RUBOUT:    sprintf(buf, "#\\Rubout");      break;
-                case 0:         sprintf(buf, "#.(code-char 0)"); break;
-                default:        sprintf(buf, "#\\%c", c);       break;
+                case ' ':       snprintf(buf, sizeof buf, "#\\Space");       break;
+                case '\n':      snprintf(buf, sizeof buf, "#\\Newline");     break;
+                case '\f':      snprintf(buf, sizeof buf, "#\\Page");        break;
+                case '\t':      snprintf(buf, sizeof buf, "#\\Tab");         break;
+                case '\b':      snprintf(buf, sizeof buf, "#\\Backspace");   break;
+                case '\r':      snprintf(buf, sizeof buf, "#\\Return");      break;
+                case RUBOUT:    snprintf(buf, sizeof buf, "#\\Rubout");      break;
+                case 0:         snprintf(buf, sizeof buf, "#.(code-char 0)"); break;
+                default:        snprintf(buf, sizeof buf, "#\\%c", c);       break;
                 }
                 for (str = buf; *str; str++)
                         sxiIoBufAdd(*str);
@@ -2189,6 +2206,33 @@ sxiWrUnscan0SymbolName(SExpr sym)
 {
         char    *str = sxiToTheString(sxSymbolName(sym));
         int     nesc = (sym)->sxSymbol.wrInfo;
+        if (sxiIoGuile) {
+                bool extended = false;
+                for (const unsigned char *p = (const unsigned char *) str; *p;
+                     ++p)
+                        if (*p <= 32 || *p >= 127 || strchr("\\|\"'(),;`#", *p))
+                                extended = true;
+                if (extended) {
+                        // Guile bars are literal name bytes, unlike CL bars.
+                        // Its extended-symbol syntax quotes the same identity.
+                        sxiIoBufPuts("#{|");
+                        for (const unsigned char *p =
+                                     (const unsigned char *) str;
+                             *p; ++p) {
+                                if (*p < 32 || *p == 127 || *p == '\\' ||
+                                    *p == '#' || *p == '}') {
+                                        char byte[8];
+                                        snprintf(byte, sizeof byte, "\\x%02X;",
+                                                 *p);
+                                        sxiIoBufPuts(byte);
+                                }
+                                else
+                                        sxiIoBufAdd(*p);
+                        }
+                        sxiIoBufPuts("|}#");
+                        return;
+                }
+        }
 
         if (sxiIoMixedCase)
                 switch (nesc) {

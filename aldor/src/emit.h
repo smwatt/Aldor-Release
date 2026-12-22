@@ -16,6 +16,7 @@
 #define _EMIT_H_
 
 # include "axlobs.h"
+namespace aldor::documentation { struct Document; }
 
 /*
  * Controlling options.
@@ -51,6 +52,8 @@ typedef struct emitInfo {
         FileNameList    flist;
         bool            isAXLmain; /* Is the generated file invoking "entry"? */
         bool            isStdIn;
+        struct DocSourceAttachments *sourceDocumentation;
+        aldor::documentation::Document *documentation;
 } *EmitInfo;
 
 extern EmitInfo emitInfoNew             (FileName srcfn);
@@ -89,6 +92,7 @@ extern SymeList emitCollectIntermedSymes(Stab, Foam);
 extern void     emitTheIncluded          (EmitInfo, SrcLineList);
 extern void     emitTheOldAbSyn          (EmitInfo, AbSyn);
 extern void     emitTheAbSyn             (EmitInfo, AbSyn);
+extern void     emitTheDocumentation     (EmitInfo);
 extern void     emitTheIntermed          (EmitInfo, SymeList, Foam, AbSyn);
 extern void     emitTheDependencies      (EmitInfo);
 extern void     emitTheSymbolExpr        (EmitInfo, SymeList, AbSyn);

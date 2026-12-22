@@ -16,12 +16,15 @@
 # include "genfoam.h"
 # include "gf_util.h"
 # include "gf_prog.h"
+# include "gf_data.h"
+# include "gf_generic.h"
 # include "gf_add.h"
 # include "gf_imps.h"
 # include "gf_rtime.h"
 # include "gf_seq.h"
 # include "of_util.h"
 # include "of_inlin.h"
+# include "tinfer.h"
 
 #if EDIT_1_0_n1_06
 local Foam         gen0AddBody1           (AbSyn, Stab, AbSyn);
@@ -82,6 +85,30 @@ local void         gen0StrRegister           (int, String);
 
 static ExportState      gen0ExportState;
 static Foam             gen0HasSelf;
+
+// Publish a proven layout before exposing a constructed domain or its self.
+// An ordinary Type constraint proves Generic Word; missing DataType metadata
+// does not. Keep bootstrap runtime compilation independent of its own exports.
+local Foam
+gen0DomainLayout(Foam domain, Stab scope)
+{
+        if (genIsRuntime()) return domain;
+        AbSyn owner = gen0ProgGetExporter();
+        AInt code = owner && abIsId(owner) && abSyme(owner)
+                  ? gen0DataLayoutCode(tfFullFrAbSyn(scope,owner)) : 0;
+        if (!(owner && abIsId(owner) && abSyme(owner)) && scope) {
+                Syme self = stabGetSelf(scope);
+                TForm kind = self ? tfDefineeType(symeType(self)) : tfUnknown;
+                if (tfSatDom(kind) && !tfIsDataCategory(kind)) code = 1288;
+        }
+        if (!code) return domain;
+        Foam result = gen0BuiltinCCall(FOAM_Word, "domainWithLayout!", "runtime",
+                                      2, domain, foamNewCast(FOAM_Word,foamNewSInt(code)));
+        // Both callers supply a fresh constructor. Updating only that object's
+        // vector preserves its existing purity, including unused-self removal.
+        foamPure(result) = foamPure(domain);
+        return result;
+}
 
 bool    genfExportDebug = false;
 bool    gfaddDebug      = false;
@@ -243,6 +270,7 @@ gen0AddBody0(AbSyn base, AbSyn body, Stab stab, AbSyn defaultsAb)
                 clos = gen0BuiltinCCall(FOAM_Word, "domainMake", "runtime",
                                         1, clos);
                 foamPure(clos) = true;
+                clos = gen0DomainLayout(clos, stab);
         }
         return clos;
 }
@@ -392,8 +420,10 @@ gen0MakeDefaultPackage(AbSyn base, Stab stab, bool inCatForm, Syme syme)
         gen0AddInit(foamNewDef(foamCopy(gen0ExportState->self),
                                foamNewPar(1)));
         gen0ExportState->selfHash = gen0TempLex(FOAM_SInt);
-        gen0AddInit(foamNewSet(foamCopy(gen0ExportState->selfHash),
-                               gen0RtDomainHash(gen0ExportState->self)));
+        // B41.6a: templates can be prepared without an implementing domain.
+        // Install this initializer only if generation actually needs %'s hash.
+        gen0AddInit(foamNewNOp());
+        gen0ExportState->selfHashPlace = gen0State->inits;
 
         gen0TypeInitDefaults();
         gen0MakeCategoryParents(base);
@@ -506,7 +536,7 @@ gen0TypeInit()
 {
         ExportState exportState;
         List<Syme>        symes;
-        Foam            szVar = gen0TempLocal(FOAM_SInt);
+        Foam            szVar = gen0TempLocal(gen0IndexType());
         Foam            names, types, vals;
         List<Foam>        place;
 
@@ -546,13 +576,15 @@ gen0TypeInit()
         exportState->types    = types;
         exportState->vals     = vals;
         exportState->selfSyme = NULL;
+        exportState->selfHashPlace = NULL;
         return exportState;
 }
 
 local void
 gen0TypeOpen(Foam type, String exporterName)
 {
-        Foam size = gen0ExportState->szVar;
+        // The exported Array record retains its historical SInt count ABI.
+        Foam size = gen0IndexAsSInt(foamCopy(gen0ExportState->szVar));
         Foam names, types, vals;
 
         /* Create the Aldor arrays for the domain vectors. */
@@ -562,6 +594,7 @@ gen0TypeOpen(Foam type, String exporterName)
 
         gen0AddStmt(gen0BuiltinCCall(FOAM_NOp, exporterName, "runtime", 4,
                                      type, names, types, vals), NULL);
+        foamFree(size);
 }
 
 local void
@@ -573,7 +606,7 @@ gen0TypeFini()
 
         setcar(gen0ExportState->setPlace,
                foamNewSet(foamCopy(gen0ExportState->szVar),
-                          foamNewSInt(gen0ExportState->size)));
+                          gen0Index(gen0ExportState->size)));
 
         listFree<Syme>(gen0ExportState->domExportList);
         gen0ExportState->domInittedTbl.free();
@@ -663,8 +696,12 @@ gen0TypeAddExportSlot(Syme syme)
         val  = foamCopy(lhs);
 
 
-        /* Wrap non-word exports */
-        if (gen0Type(tf, NULL) != FOAM_Word)
+        /* Natural values use typed storage, independently of their size. */
+        if (gen0DataStoredValue(tf)) {
+                symeSetDataValueABI(syme, 1);
+                val = gen0GenericAdapt(tf, val, false);
+        }
+        else if (gen0Type(tf, NULL) != FOAM_Word)
                 val = foamNewCast(FOAM_Word, val);
 
         gen0AddStmt(gen0ASet(gen0ExportState->names,
@@ -747,6 +784,7 @@ gen0MakeDomainSelf()
         result = gen0BuiltinCCall(FOAM_Word, "domainMakeDispatch",
                                           "runtime", 1, foamNewPar(int0));
         foamPure(result) = true;
+        result = gen0DomainLayout(result, gen0State->stab);
         gen0AddInit(foamNewSet(foamCopy(gen0ExportState->self), result));
         /* Tacky --- stabGetSelf gives an inner version,
            so we go look for outer */
@@ -822,8 +860,8 @@ gen0TypeAddDefaultSelfSlot()
 local Foam
 gen0MakeLazyCategory(Foam category)
 {
-        GenFoamState    saved;
-        Foam            foam, clos, call;
+        GenFoamState saved;
+        Foam         foam, clos, call;
 
         assert(foamTag(category) == FOAM_Glo);
 
@@ -832,8 +870,7 @@ gen0MakeLazyCategory(Foam category)
 
         saved = gen0ProgSaveState(PT_ExFn);
 
-        gen0AddParam(foamNewDecl(FOAM_SInt, strCopy("idx"),
-                                 emptyFormatSlot));
+        gen0AddParam(foamNewDecl(FOAM_SInt, strCopy("idx"), emptyFormatSlot));
         gen0AddStmt(foamNewReturn(category), NULL);
 
         gen0ProgPushFormat(emptyFormatSlot);
@@ -843,8 +880,8 @@ gen0MakeLazyCategory(Foam category)
 
         gen0ProgRestoreState(saved);
 
-        call = gen0BuiltinCCall(FOAM_Word, "rtLazyCatFrInit",
-                                "runtime", 2, clos, foamNewSInt(int0));
+        call = gen0BuiltinCCall(FOAM_Word, "rtLazyCatFrInit", "runtime", 2,
+                                clos, foamNewSInt(int0));
         foamPure(call) = true;
         return call;
 }
@@ -984,13 +1021,13 @@ gen0MakeCatParentsIf(AbSyn ab, Foam pars, int idx)
          *   low++;
          * L4
          */
-        low  = gen0TempLocal(FOAM_SInt);
+        low  = gen0TempLocal(gen0IndexType());
 
         gen0AddStmt(foamNewIf(genFoamBit(ab->abIf.test), l1), ab);
         ablogAndPush(&gfCondKnown, &saveCond, nTest, false); /* COND-DEF */
         idx1 = gen0MakeCatParents0(ab->abIf.elseAlt, pars, idx);
         ablogAndPop (&gfCondKnown, &saveCond); /* COND-DEF */
-        gen0AddStmt(foamNewSet(foamCopy(low), foamNewSInt(idx1)), ab);
+        gen0AddStmt(foamNewSet(foamCopy(low), gen0Index(idx1)), ab);
 
         gen0AddStmt(foamNewGoto(l2), ab);
         gen0AddStmt(foamNewLabel(l1), ab);
@@ -998,15 +1035,13 @@ gen0MakeCatParentsIf(AbSyn ab, Foam pars, int idx)
         ablogAndPush(&gfCondKnown, &saveCond, nTest, true); /* COND-DEF */
         idx2 = gen0MakeCatParents0(ab->abIf.thenAlt, pars, idx);
         ablogAndPop (&gfCondKnown, &saveCond); /* COND-DEF */
-        gen0AddStmt(foamNewSet(foamCopy(low), foamNewSInt(idx2)), ab);
+        gen0AddStmt(foamNewSet(foamCopy(low), gen0Index(idx2)), ab);
         gen0AddStmt(foamNewLabel(l2), ab);
 
         idx = idx1>idx2 ? idx1 : idx2;
 
         gen0AddStmt(foamNewLabel(l3), ab);
-        gen0AddStmt(foamNewIf(foamNew(FOAM_BCall, 3, FOAM_BVal_SIntEQ,
-                                      foamNewSInt(idx),
-                                      foamCopy(low)),
+        gen0AddStmt(foamNewIf(gen0IndexEqual(gen0Index(idx), foamCopy(low)),
                               l4), ab);
         gen0AddStmt(foamNewSet(foamNewAElt(FOAM_Word,
                                            foamCopy(low),
@@ -1014,9 +1049,7 @@ gen0MakeCatParentsIf(AbSyn ab, Foam pars, int idx)
                                foamNewCast(FOAM_Word, foamNewNil())),
                     ab);
         gen0AddStmt(foamNewSet(foamCopy(low),
-                               foamNew(FOAM_BCall, 2,
-                                       FOAM_BVal_SIntNext,
-                                       foamCopy(low))),
+                               gen0IndexNext(foamCopy(low))),
                     ab);
         gen0AddStmt(foamNewGoto(l3), ab);
         gen0AddStmt(foamNewLabel(l4), ab);
@@ -1183,8 +1216,11 @@ gen0TryForceLazy(Foam self, Syme syme, Foam lazy)
         flag = gen0AddImportPlace(&topLines);
 
 
-        /* Export values must fit into a word */
-        tmpvar = gen0TempLocal(FOAM_Word);
+        /* Extract only on the found branch. An absent deferred export must
+         * never be passed to an unbox operation. */
+        bool typed = gen0DataStoredValue(symeType(syme));
+        FoamTag carrier = typed ? gen0Type(symeType(syme), NULL) : FOAM_Word;
+        tmpvar = gen0TempLocal(carrier);
 
 
         /* Create the "has" test */
@@ -1197,7 +1233,9 @@ gen0TryForceLazy(Foam self, Syme syme, Foam lazy)
 
 
         /* Export not found: use a neutral value/bad pointer */
-        val = foamNewCast(FOAM_Word, foamNewSInt(int0));
+        val = carrier == FOAM_RepCell
+            ? gen0DataPack(foamNewSInt(int0), FOAM_SInt)
+            : foamNewCast(carrier, foamNewSInt(int0));
         gen0AddStmt(foamNewSet(foamCopy(tmpvar), val), absyn);
 
 
@@ -1239,7 +1277,7 @@ gen0InitExport(Syme syme)
 
         foamSyme(val) = syme;
 
-        if (gen0IsLazyConst(symeType(syme)))
+        if (gen0IsLazyImport(syme))
                 val = gen0TryForceLazy(self, syme, val);
 
         gen0AddStmt(foamNewSet(gen0Syme(syme), val), NULL);
@@ -1316,6 +1354,9 @@ gen0EqualMods(Sefo sefo)
 
         while (changed)
                 switch (abTag(sefo)) {
+                case AB_Paren:
+                        sefo = sefo->abParen.expr;
+                        break;
                 case AB_PretendTo:
                         sefo = sefo->abPretendTo.expr;
                         break;
@@ -1933,10 +1974,9 @@ gen0RtSefoHashExporter(Sefo sf)
 {
         Foam    hash, hi;
 
+        sf = gen0EqualMods(sf);
         if (genIsRuntime() || sf == NULL || abHasTag(sf, AB_With))
                 return foamNewSInt(int0);
-
-        sf = gen0EqualMods(sf);
 
         switch(abTag(sf)) {
           case AB_Id:
@@ -2029,9 +2069,10 @@ gen0RtSymSpecialTag(Symbol sym)
 local Foam
 gen0RtSefoHashSpecialExporter(Sefo sf, Sefo osf)
 {
+        FoamTag indexType = gen0RuntimeIndexType();
         Foam    Tt = gen0TempLocal(FOAM_Word);
-        Foam    Tn = gen0TempLocal(FOAM_SInt);
-        Foam    Ti = gen0TempLocal(FOAM_SInt);
+        Foam    Tn = gen0TempLocal(indexType);
+        Foam    Ti = gen0TempLocal(indexType);
         Foam    Th = gen0TempLocal(FOAM_SInt);
 
 #if AXL_EDIT_1_1_13_18
@@ -2073,11 +2114,10 @@ gen0RtSefoHashSpecialExporter(Sefo sf, Sefo osf)
                 arg = arg->abDeclare.id;
 
                 GSTAT(GSET(Tt, genFoamVal(arg)));
-                GSTAT(GSET(Tn, gen0NewTupleSizeRef(foamCopy(Tt))));
-                GSTAT(GSET(Ti, foamNewSInt(int0)));
+                GSTAT(GSET(Tn, gen0IndexFromSInt(gen0NewTupleSizeRef(foamCopy(Tt)), indexType)));
+                GSTAT(GSET(Ti, gen0Index(0, indexType)));
                 GSTAT(foamNewLabel(TS));
-                GSTAT(foamNewIf(foamNew(FOAM_BCall, 3, FOAM_BVal_SIntEQ,
-                                        foamCopy(Ti), foamCopy(Tn)), TE));
+                GSTAT(foamNewIf(gen0IndexEqual(foamCopy(Ti), foamCopy(Tn), indexType), TE));
 #if AXL_EDIT_1_1_13_18
                 /* Extra hash code merged in at the correct moment */
                 if (hashPoint && (i == hashPoint)) {
@@ -2091,11 +2131,26 @@ gen0RtSefoHashSpecialExporter(Sefo sf, Sefo osf)
                 if (inEnum)
                         val = gen0BuiltinCCall(FOAM_SInt, "stringHash", "runtime", 1,
                                                val);
+                else if (op->abId.sym == ssymCross) {
+                        // Cross(T: C, T) has a nil placeholder for the
+                        // component that depends on T. As in the static
+                        // hash of an unbound parameter, give that position
+                        // a zero contribution without calling domainHash!.
+                        int  done = gen0State->labelNo++;
+                        Foam component = gen0TempLocal(FOAM_SInt);
+                        GSTAT(GSET(component, foamNewSInt(int0)));
+                        Foam absent =
+                                foamNew(FOAM_BCall, 2, FOAM_BVal_PtrIsNil,
+                                        foamNewCast(FOAM_Ptr, foamCopy(val)));
+                        GSTAT(foamNewIf(absent, done));
+                        GSTAT(GSET(component, gen0RtDomainHash(val)));
+                        GSTAT(foamNewLabel(done));
+                        val = component;
+                }
                 else
                         val = gen0RtDomainHash(val);
                 GSTAT(GSET(Th, gen0CombineHash(val, foamCopy(Th))));
-                GSTAT(GSET(Ti, foamNew(FOAM_BCall, 3, FOAM_BVal_SIntPlus,
-                                       foamCopy(Ti), foamNewSInt(1))));
+                GSTAT(GSET(Ti, gen0IndexNext(foamCopy(Ti), indexType)));
                 GSTAT(foamNewGoto(TS));
                 GSTAT(foamNewLabel(TE));
         }
@@ -2134,10 +2189,10 @@ gen0RtSefoHash(Sefo sf, Sefo osf)
         Foam    hash;
         String msg;
 
+        sf = gen0EqualMods(sf);
         if (genIsRuntime() || sf == NULL || abHasTag(sf, AB_With))
                 return foamNewSInt(int0);
 
-        sf  = gen0EqualMods(sf);
         osf = gen0EqualMods(osf);
 
         tf = gen0AbType(sf);
@@ -2175,6 +2230,15 @@ gen0RtSefoHashId(Sefo sf, Sefo osf)
         if (gen0HasSelf && symeIsSelf(syme))
                 hash = gen0RtDomainHash(foamCopy(gen0HasSelf));
         else if (gen0ExportState && symeIsSelf(syme)) {
+                if (gen0ExportState->selfHashPlace) {
+                        FoamList place = gen0ExportState->selfHashPlace;
+                        foamFree(car(place));
+                        setcar(place,
+                               foamNewSet(foamCopy(gen0ExportState->selfHash),
+                                          gen0RtDomainHash(foamCopy(
+                                                  gen0ExportState->self))));
+                        gen0ExportState->selfHashPlace = NULL;
+                }
                 hash = foamCopy(gen0ExportState->selfHash);
                 gen0AddLexLevels(hash,
                         gen0State->foamLevel - gen0ExportState->foamLevel);
@@ -2635,8 +2699,10 @@ local Foam
 gen0Map(AbSyn absyn)
 {
         Foam    opFoam, argFoam, retFoam, foam;
-        AbSyn   arg = abMapArg(absyn);
-        AbSyn   ret = abMapRet(absyn);
+        // Map signature delimiters describe the component types of the
+        // argument/result tuples, rather than one grouped multi-value.
+        AbSyn   arg = abSkipParens(abMapArg(absyn));
+        AbSyn   ret = abSkipParens(abMapRet(absyn));
         AbSyn   *argv;
         Length  argc;
 
@@ -2695,6 +2761,20 @@ gen0ApplySpecialOthers(AbSyn absyn)
                abIdSym(op) == ssymRawRecord ||
                abIdSym(op) == ssymRecord ||
                abIdSym(op) == ssymUnion);
+
+        // A tuple-valued argument already has the constructor's Tuple Type
+        // representation. Pack individual Type arguments only. In particular,
+        // Tuple(T) used as a field type is Type-valued and must stay a singleton.
+        if (argc == 1) {
+                AbSyn arg = abDefineeTypeOrElse(argv[0], argv[0]);
+                if (tfIsTuple(gen0AbType(arg)) && gen0AllSymesAllocated(arg)) {
+                        tupl = genFoamType(arg);
+                        foam = foamNew(FOAM_CCall, 3, FOAM_Word, genFoamVal(op),
+                                       tupl);
+                        foamPure(foam) = true;
+                        return foam;
+                }
+        }
 
         gen0MakeEmptyTuple(foamNewSInt(argc), vars, absyn);
         tupl = vars[0];
@@ -2897,10 +2977,12 @@ gen0CollectWithImports(AbSyn with)
         AbSyn base = with->abWith.base;
         int i;
 
+        // DataType refines the kind; it is not a runtime category parent.
+        if (abIsTheId(base, ssymDataType)) base = abNewNothing(abPos(base));
         lst = gen0CollectAux(with->abWith.within);
 
         if (!lst)
-                return with->abWith.base;
+                return base;
 
         if (abIsJoin(base)) {
                 for (i=abApplyArgc(base)-1; i >= 0; i--)
@@ -2951,6 +3033,24 @@ genHas(AbSyn absyn)
 
         dom = absyn->abHas.expr;
         cat = absyn->abHas.property;
+        TForm property = tiGetTForm(stabFile(), cat);
+        if (tfHasOperationProperties(property)) {
+                Fluid conditions(abCondKnown);
+                abCondKnown = gfCondKnown ? gfCondKnown : ablogTrue();
+                SatMask proof = tfSatArg(tfSatHasMask(), dom, property);
+                if (!tfSatSucceed(proof) || tfSatPending(proof)) {
+                        comsgError(
+                                absyn, ALDOR_E_ExplicitMsg,
+                                "Operation-dependent property cannot be established statically");
+                        return foamNewBool(false);
+                }
+                // Preserve evaluation and effects of both original operands.
+                gen0AddStmt(foamNewSet(gen0Temp(FOAM_Word), genFoamVal(dom)),
+                            dom);
+                gen0AddStmt(foamNewSet(gen0Temp(FOAM_Word), genFoamVal(cat)),
+                            cat);
+                return foamNewBool(true);
+        }
 
         /* should replace with tfSubstHasSelf */
         self  = gen0Temp(FOAM_Word);
@@ -3236,9 +3336,13 @@ gen0NameId(AbSyn id, bool atExporter, bool isEnum)
         else if (tfSatCat(tf))
                 foam = gen0BuiltinCCall(FOAM_Word, "categoryName", "runtime",
                                         1, genFoamVal(id));
-        else
+        else {
+                Foam value = genFoamVal(id);
+                if (gen0DataStoredValue(tf))
+                        value = gen0GenericAdapt(tf, value, false);
                 foam = gen0BuiltinCCall(FOAM_Word, "namePartFrOther",
-                                        "runtime", 1, genFoamVal(id));
+                                        "runtime", 1, value);
+        }
         return foam;
 }
 
@@ -3246,36 +3350,38 @@ local Foam
 gen0NameTuple(Syme id, TForm tf, bool isEnum)
 {
         Foam tuple, n, newarr, foam, refexpr;
+        FoamTag indexType = gen0RuntimeIndexType();
         Foam t2[2];
         int l1 = gen0State->labelNo++;
         int l2 = gen0State->labelNo++;
 
         tuple = gen0Syme(id);
-        n     = gen0TempLocal(FOAM_SInt);
+        n     = gen0TempLocal(indexType);
 
         /*
          * Generate:
          *   n := size(tuple);
          *   t2 := Tuple(n);
          * l1:
+         *   if zero? n goto l2;  (modern unsigned count)
          *   n := n - 1;
-         *   if negative? n goto l2;
+         *   if negative? n goto l2;  (historical signed count)
          *   t2.n := domainName tuple.n;
          *   goto l1;
          * l2:
          *   buildName(t2);
          */
-        gen0AddStmt(foamNewSet(foamCopy(n), gen0NewTupleSizeRef(tuple)), NULL);
-        gen0MakeEmptyTuple(foamCopy(n), t2, NULL);
+        gen0AddStmt(foamNewSet(foamCopy(n),
+                               gen0IndexFromSInt(gen0NewTupleSizeRef(tuple), indexType)), NULL);
+        gen0MakeEmptyTuple(gen0IndexAsSInt(foamCopy(n), indexType), t2, NULL);
         newarr = t2[1];
         gen0AddStmt(foamNewLabel(l1), NULL);
-        gen0AddStmt(foamNewSet(foamCopy(n),
-                               foamNew(FOAM_BCall, 2,
-                                       FOAM_BVal_SIntPrev,
-                                       foamCopy(n))),
-                    NULL);
-        gen0AddStmt(foamNewIf(foamNew(FOAM_BCall, 2, FOAM_BVal_SIntIsNeg,
-                                      foamCopy(n)), l2), NULL);
+        if (indexType != FOAM_SInt)
+                gen0AddStmt(foamNewIf(gen0IndexEqual(foamCopy(n), gen0Index(0, indexType), indexType), l2), NULL);
+        gen0AddStmt(foamNewSet(foamCopy(n), gen0IndexPrevious(foamCopy(n), indexType)), NULL);
+        if (indexType == FOAM_SInt)
+                gen0AddStmt(foamNewIf(foamNew(FOAM_BCall, 2, FOAM_BVal_SIntIsNeg,
+                                             foamCopy(n)), l2), NULL);
 
         refexpr = foamNewAElt(FOAM_Word, foamCopy(n),
                               gen0NewTupleValsRef(tuple));

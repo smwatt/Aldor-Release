@@ -75,7 +75,8 @@ FiWord
 fiDoubleHexPrintToString(FiWord f) 
 {
     /* TODO: Clean up in case 64-bit int. */
-    sprintf(double_hex_print_string,"%.8x %.8x",*(int *)f,*((int *)f+1));
+    snprintf(double_hex_print_string, sizeof double_hex_print_string,
+             "%.8x %.8x", *(int *) f, *((int *) f + 1));
     return (FiWord) double_hex_print_string;
 }
 
@@ -122,14 +123,14 @@ fiIeeeSetExceptionStatus(FiWord s)
 FiWord
 fiIeeeGetEnabledExceptions()
 {
-    return DecodeExcepts(cportFenvGetEnabledExcepts());
+        return DecodeExcepts(cportFenvGetEnabledExcepts());
 }
 
 FiWord
 fiIeeeSetEnabledExceptions(FiWord s)
 {
-    int old = cportFenvSetEnabledExcepts(EncodeExcepts(s));
-    return DecodeExcepts(old);
+        int old = cportFenvSetEnabledExcepts(EncodeExcepts(s));
+        return DecodeExcepts(old);
 }
 
 

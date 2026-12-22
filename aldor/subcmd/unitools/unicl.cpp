@@ -106,6 +106,9 @@ String helpInfo[100] = {
     "an environment variable named UNICL.  This variable should contain",
     "valid command line options. These options are processed before those",
     "on the command line.",
+    "Native build environments may set ALDOR_UNICL_CC/ALDOR_UNICL_LINK to",
+    "literal driver paths. Explicit -Wconfig and non-native -Wsys choices",
+    "retain their configured drivers; ordinary portable defaults are unchanged.",
 
     0
 };
@@ -189,6 +192,7 @@ static FILE  *uclOptFile;
 static ConfigItemList uclOptions;
 
 static int dbgLevel;
+static bool uclNativeBuildTools;
 
 /* Needed to keep linker happy */
 CREATE_LIST(MutString);
@@ -238,12 +242,31 @@ main(int argc, char *argv[])
 	initState();
 	uclSysName = getCfgName(largc, largv);
 	uclOptFile = getCfgFile(largc, largv);
+        /* A native build may select concrete tools without changing the
+         * portable configuration. Explicit configuration files and foreign
+         * target systems retain their independent driver contracts. */
+        uclNativeBuildTools = strEqual(uclSysName, CONFIGSYS) &&
+            getOption(largc, largv, "-Wconfig=", NULL) == NULL;
+
 
     void * p = stoAlloc(0, 10000000);
     stoFree(p);
 	if (!uclOptFile) exitWith(2);
 
 	loadConfiguration();
+        /* Native build SDK paths are literal values, not space-split UNICL
+         * text. Explicit command-line SDK options are appended afterward. */
+#if defined(OS_MAC_OSX)
+        if (uclNativeBuildTools) {
+                const char *sdk = osGetEnv("ALDOR_MACOS_SDK");
+                if (sdk && *sdk) {
+                        uclStartOptions = listNConcat(MutString)(uclStartOptions,
+                            listSingleton(MutString)(strCopy("-isysroot")));
+                        uclStartOptions = listNConcat(MutString)(uclStartOptions,
+                            listSingleton(MutString)(strCopy(sdk)));
+                }
+        }
+#endif
 	handleOptions(largc, largv);
 
 	if (!setupState()) exitWith(2);
@@ -402,6 +425,24 @@ handleOptions(int argc, char **argv)
 static void
 handleOption(int i, int *pNewI, char **argv)
 {
+	/* build-fns supplies the same SDK option to direct compilers and unicl.
+	 * Keep both native spellings; otherwise testaldor's explicit unicl path
+	 * diagnoses and drops an SDK selected for the rest of the build. */
+	if (strncmp(argv[i], "-isysroot", 9) == 0) {
+		String sdk = argv[i] + 9;
+		if (!*sdk) {
+			if (!argv[i+1] || !*argv[i+1]) {
+				fprintf(smw_stderr, "unicl: -isysroot requires a path.\n");
+				exitWith(2);
+			}
+			sdk = argv[++i];
+		}
+		uclStartOptions = listNConc1(MutString, uclStartOptions,
+		                            strCopy("-isysroot"));
+		uclStartOptions = listNConc1(MutString, uclStartOptions, strCopy(sdk));
+		*pNewI = i + 1;
+		return;
+	}
 	switch (argv[i][1]) {
 	case 'W':
 		handleSysArgument(i, pNewI, argv);
@@ -470,7 +511,8 @@ handleSysArgument(int i, int *pNewI, char **argv)
 	 */
 	if (hasArgumentPrefix(argv[i], "Wconfig="))
 		/* Dunnit */;
-	else if (hasArgumentPrefix(argv[i], "Wsys="))
+	else if (hasArgumentPrefix(argv[i], "Wsys=") ||
+	         hasArgumentPrefix(argv[i], "WSYS="))
 		/* Dunnit */;
 	else if (hasArgumentPrefix(argv[i], "Wopts="))
 		uclAddSysArgs(&uclStartOptions, argv[i] + strlen("-Wopts="));
@@ -671,6 +713,11 @@ static MutStringList uclConstructOptList(String name, MutStringList given);
 static MutString
 uclGetCommandName()
 {
+        if (uclNativeBuildTools) {
+                const char *selected = osGetEnv(uclIsCompileOnly
+                    ? "ALDOR_UNICL_CC" : "ALDOR_UNICL_LINK");
+                if (selected && *selected) return strCopy(selected);
+        }
 	MutString str = uclGetKeyName("name");
 	str = cfgLookupString(str, uclOptions);
 	return str;

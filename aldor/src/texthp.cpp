@@ -77,6 +77,6 @@ txtColourHP(ColourHP cp)
 {
         static char result[HP_ESCAPE_MAXLEN+1];
         String fmt = term_escapes[termType()-FirstHPTerm][sp_cap];
-        (void)sprintf(result, fmt, cp);
+        (void)snprintf(result, sizeof result, fmt, cp);
         return result;
 }

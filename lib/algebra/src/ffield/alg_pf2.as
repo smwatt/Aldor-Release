@@ -6,16 +6,9 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{PrimeField2}
-\History{Julien Ohler}{17/06/2002}{created}
-\Usage{ import from \this }
-\Descr{\this implements the finite field with two elements.}
-\begin{exports}
-\category{\altype{SmallPrimeFieldCategory}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: PrimeField2: Julien Ohler; 17/06/2002; created.
++++: PrimeField2 implements the finite field with two elements.
 PrimeField2:SmallPrimeFieldCategory == add {
 	Rep == MachineInteger;
 	import from Rep;

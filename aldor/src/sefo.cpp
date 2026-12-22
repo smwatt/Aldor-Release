@@ -571,6 +571,7 @@ sstIsMarked(ULong mark)
 #define sstSymeIsMarked(syme)   sstIsMarked(symeMark(syme))
 #define sstTFormIsMarked(tf)    sstIsMarked(tformMark(tf))
 
+#define sstUnmarkSyme(syme) symeSetMark(syme, symeMark(syme) & ~sstBit())
 #endif /* defined(MarkScheme1) */
 
 
@@ -697,6 +698,7 @@ sstDone0(void)
 
 #endif /* EDIT_1_0_n1_07 */
 
+#define sstUnmarkSyme(syme) sstClearSyme(syme)
 #endif /* defined(MarkScheme2) */
 
 
@@ -786,6 +788,15 @@ sstMarkTForm(TForm tf)
 #define sstTFormIsMarked(tf) \
         (sstMarkDepth == 1 ? tformMark(tf) == sstMarkRound \
          : sstMarkTable && sstMarkTable.get((void *) tf, nullptr))
+
+local void
+sstUnmarkSyme(Syme syme)
+{
+        if (sstMarkDepth == 1)
+                symeSetMark(syme, 0);
+        else if (sstMarkTable)
+                sstMarkTable.drop((void *) syme);
+}
 
 #endif /* defined(MarkScheme3) */
 
@@ -1686,6 +1697,39 @@ sefoEqual0(List<Syme> mods, Sefo sefo1, Sefo sefo2)
         return result;
 }
 
+/* Ordinary type/value-parameter category assertions retain their structural
+ * comparison. Resolved operation arguments additionally carry binding
+ * identity; use the existing domain-kind authority to distinguish them. */
+bool
+sefoHasOperationParameters(Sefo assertion)
+{
+        assertion = sefoEqualMods(assertion);
+        if (!assertion || !abIsApply(assertion)) return false;
+        Sefo operation = sefoEqualMods(abApplyOp(assertion));
+        if (sefoHasOperationParameters(operation)) return true;
+        TForm signature = NULL;
+        if (operation && abState(operation) == AB_State_HasUnique)
+                signature = abTUnique(operation);
+        else if (operation && abIsId(operation) && abSyme(operation))
+                signature = symeType(abSyme(operation));
+        // A missing resolved signature cannot prove the structural fast path.
+        if (!signature) return true;
+        signature = tfDefineeType(signature);
+        tfFollow(signature);
+        if (!tfIsAnyMap(signature)) return true;
+        for (Length i = 0; i < tfMapArgc(signature); ++i)
+                if (tfIsAnyMap(tfDefineeType(tfMapArgN(signature, i))))
+                        return true;
+        // A Type argument can itself be a constructor applied to operations.
+        // An operation used to compute an ordinary value argument is not a
+        // property parameter: retain that category's existing runtime semantics.
+        for (Length i = 0; i < abApplyArgc(assertion) && i < tfMapArgc(signature); ++i)
+                if (tfSatDom(tfDefineeType(tfMapArgN(signature, i))) &&
+                    sefoHasOperationParameters(abApplyArg(assertion, i)))
+                        return true;
+        return false;
+}
+
 local bool
 symeEqual0(List<Syme> mods, Syme syme1, Syme syme2)
 {
@@ -1738,23 +1782,21 @@ symeEqual0(List<Syme> mods, Syme syme1, Syme syme2)
                 return false;
 
         else if (symeIsSelfSelf(syme1)) {
-                TForm   tf1;
-                TForm   tf2;
-
-                if (symeHash(syme1) && symeHash(syme2) &&
-                    symeHash(syme1) != symeHash(syme2))
-                        return false;
-
-                tf1 = symeType(syme1);
-                tf2 = symeType(syme2);
-
+                TForm tf1 = symeType(syme1), tf2 = symeType(syme2);
                 tfFollow(tf1);
                 tfFollow(tf2);
-
-                assert (tfIsGeneral(tf1) && tfIsGeneral(tf2));
-                result = (sefoListEqual0(mods, symeCondition(syme1),
-                                         symeCondition(syme2)) &&
-                          abEqualModDeclares(tfGetExpr(tf1), tfGetExpr(tf2)));
+                assert(tfIsGeneral(tf1) && tfIsGeneral(tf2));
+                sstMarkSyme(syme1);
+                bool semantic = sefoHasOperationParameters(tfGetExpr(tf1)) ||
+                                sefoHasOperationParameters(tfGetExpr(tf2));
+                if (!semantic && symeHash(syme1) && symeHash(syme2) &&
+                    symeHash(syme1) != symeHash(syme2)) {
+                        sstUnmarkSyme(syme1);
+                        return false;
+                }
+                result = sefoListEqual0(mods, symeCondition(syme1), symeCondition(syme2)) &&
+                        (semantic ? sefoEqual0(mods, tfGetExpr(tf1), tfGetExpr(tf2))
+                                  : abEqualModDeclares(tfGetExpr(tf1), tfGetExpr(tf2)));
         }
 
         else if (symeIsTwin(syme1, syme2)) {
@@ -1766,10 +1808,15 @@ symeEqual0(List<Syme> mods, Syme syme1, Syme syme2)
 
         else {
                 sstMarkSyme(syme1);
-                result = (symeOriginEqual0(mods, syme1, syme2) &&
-                          sefoListEqual0(mods, symeCondition(syme1),
-                                         symeCondition(syme2)) &&
-                          symeTypeEqual0(mods, syme1, syme2));
+                result = symeOriginEqual0(mods, syme1, syme2);
+                /* Delta expansion can retry an import after its exporter
+                 * comparison fails. That is not a recursive back edge. */
+                if (!result)
+                        sstUnmarkSyme(syme1);
+                else
+                        result = sefoListEqual0(mods, symeCondition(syme1),
+                                               symeCondition(syme2)) &&
+                                 symeTypeEqual0(mods, syme1, syme2);
         }
 
         sefoEqualDEBUG({
@@ -2159,6 +2206,9 @@ sefoEqualMods(Sefo sefo)
 
         while (changed)
                 switch (abTag(sefo)) {
+                case AB_Paren:
+                        sefo=sefo->abParen.expr;
+                        break;
                 case AB_PretendTo:
                         sefo = sefo->abPretendTo.expr;
                         break;
@@ -2177,6 +2227,79 @@ sefoEqualMods(Sefo sefo)
                 }
 
         return sefo;
+}
+
+/* Type equality may compare corresponding parameters from different scopes.
+ * A condition about one evaluated binding is not a condition about another.
+ * Keep this extra check local to condition interning, after ordinary semantic
+ * equality, and use the same transparent-node normalization as that equality. */
+local bool
+sefoConditionBindingsEqual(Sefo left, Sefo right)
+{
+        left = sefoEqualMods(left);
+        right = sefoEqualMods(right);
+        if (left == right || !left || !right)
+                return true;
+
+        if (abIsLeaf(left) && abIsLeaf(right)) {
+                Syme a = abSyme(left), b = abSyme(right);
+
+                if (!a || !b)
+                        return a == b && abEqual(left, right);
+                if (a == b)
+                        return true;
+                bool localA = symeIsParam(a) || symeIsLexVar(a) ||
+                              symeIsLexConst(a) || symeIsFluid(a);
+                bool localB = symeIsParam(b) || symeIsLexVar(b) ||
+                              symeIsLexConst(b) || symeIsFluid(b);
+
+                /* A defined type alias was already compared by its semantic
+                 * value. Its declaration's location is not type identity. */
+                if ((symeIsLexConst(a) && sefoIsDefinedType(left)) ||
+                    (symeIsLexConst(b) && sefoIsDefinedType(right)))
+                        return true;
+                return !localA || !localB ||
+                       symeDefLevel(a) == symeDefLevel(b);
+        }
+
+        /* Different structures can be equal through defined-type expansion.
+         * Do not impose the unexpanded alias's structure on that comparison. */
+        if (abTag(left) != abTag(right) || abArgc(left) != abArgc(right))
+                return true;
+        for (Length i = 0; i < abArgc(left); ++i)
+                if (!sefoConditionBindingsEqual(abArgv(left)[i],
+                                                 abArgv(right)[i]))
+                        return false;
+        return true;
+}
+
+local bool
+sefoConditionHasUnknownNames(Sefo value)
+{
+        if (!value)
+                return false;
+        if (abIsId(value) && !abSyme(value))
+                return true;
+        if (abIsLeaf(value))
+                return false;
+        for (Length i = 0; i < abArgc(value); ++i)
+                if (sefoConditionHasUnknownNames(abArgv(value)[i]))
+                        return true;
+        return false;
+}
+
+bool
+sefoEqualCondition(Sefo left, Sefo right)
+{
+        /* Type equality assumes selected meanings. Before selection, two
+         * different identifiers can both carry NULL symes. Preserve the full
+         * syntax (including infix provenance) until those names are resolved. */
+        if (sefoConditionHasUnknownNames(left) ||
+            sefoConditionHasUnknownNames(right))
+                return abEqual(left, right) &&
+                       sefoConditionBindingsEqual(left, right);
+        return sefoEqual(left, right) &&
+               sefoConditionBindingsEqual(left, right);
 }
 
 /*****************************************************************************
@@ -2779,6 +2902,21 @@ absFrSymes(Stab stab, List<Syme> symes, Sefo sefo)
 List<Syme>
 symeListSubstSelf(Stab stab, TForm tf, List<Syme> osymes)
 {
+        // Preserve proven ownership before substitution drops the qualifier
+        // from original signatures. These existing optional syme bits survive
+        // AO loading; a coincidentally named type in another domain is unmarked.
+        TForm owner = tfDefineeType(tf);
+        bool modern=tfIsTheId(owner,Symbol::internConst("MachineNew"));
+        if (modern || tfIsTheId(owner, ssymMachine) ||
+            tfIsTheId(owner, ssymBasic)) {
+                for (auto p = osymes; p; p = cdr(p)) {
+                        Syme origin = symeOriginal(car(p));
+                        symeSetXBit(origin, SYME_XBIT_MACHINE);
+                        if (modern) {
+                                symeSetXBit(origin, SYME_XBIT_MACHINE_NEW);
+                        }
+                }
+        }
         AbSub           sigma = absFrSymes(stab, tfGetDomSelf(tf), tfExpr(tf));
         List<Syme>        nsymes, symes;
 
@@ -2920,21 +3058,19 @@ local bool
 sefoDependsOnRuntimeValue(AbSub sigma, Sefo sefo)
 {
         if (abIsLeaf(sefo)) {
-                Syme    syme = abSyme(sefo);
+                Syme syme = abSyme(sefo);
 
                 if (syme) {
                         Sefo replacement = absLookup(syme, NULL, sigma);
 
-                        if (replacement &&
-                            (!abIsLeaf(replacement) ||
-                             abSyme(replacement) != syme))
+                        if (replacement && (!abIsLeaf(replacement) ||
+                                            abSyme(replacement) != syme))
                                 return sefoDependsOnRuntimeValue(sigma,
                                                                  replacement);
                 }
 
-                return syme &&
-                        (symeIsParam(syme) || symeIsLexVar(syme) ||
-                         symeIsSelf(syme));
+                return syme && (symeIsParam(syme) || symeIsLexVar(syme) ||
+                                symeIsSelf(syme));
         }
 
         for (Length i = 0; i < abArgc(sefo); i += 1)
@@ -2951,8 +3087,8 @@ sefoHeadSyme(AbSub sigma, Sefo sefo)
                 return sefoHeadSyme(sigma, abApplyOp(sefo));
 
         if (abIsLeaf(sefo)) {
-                Syme    syme = abSyme(sefo);
-                Sefo    replacement;
+                Syme syme = abSyme(sefo);
+                Sefo replacement;
 
                 if (!syme)
                         return NULL;
@@ -2971,9 +3107,9 @@ sefoHeadSyme(AbSub sigma, Sefo sefo)
 local bool
 symeImplOwnedByExporter(AbSub sigma, Syme nsyme, Syme rsyme)
 {
-        TForm   exporter = symeExporter(nsyme);
-        Syme    owner;
-        Lib     ownerLib, implLib;
+        TForm exporter = symeExporter(nsyme);
+        Syme  owner;
+        Lib   ownerLib, implLib;
 
         if (!tfIsGeneral(exporter))
                 return false;
@@ -2984,7 +3120,7 @@ symeImplOwnedByExporter(AbSub sigma, Syme nsyme, Syme rsyme)
                 return false;
 
         ownerLib = symeConstLib(owner);
-        implLib  = symeConstLib(rsyme);
+        implLib = symeConstLib(rsyme);
 
         return ownerLib && implLib && libEqual(ownerLib, implLib);
 }
@@ -3022,8 +3158,7 @@ symeListSubstUseConstants(AbSub sigma, List<Syme> mods, List<Syme> osymes,
                         if (symeId(osyme) == symeId(rsyme) &&
                             tformEqualMod(mods, symeType(osyme),
                                           symeType(rsyme))) {
-                                if (runtimeExporter &&
-                                    !symeHasDefault(rsyme) &&
+                                if (runtimeExporter && !symeHasDefault(rsyme) &&
                                     !symeImplOwnedByExporter(sigma, nsyme,
                                                              rsyme)) {
                                         symeClearImplInfo(nsyme);
@@ -3175,7 +3310,7 @@ tformSubstSkipCategory(TForm tf)
         tf = tfDefineeTypeSubst(tf);
 
         /*!! The first if clause is really not quite right. */
-        if (tfIsType(tf) || tfIsTypeSyntax(tf) || tfIsSyntax(tf))
+        if (tfIsType(tf) || tfIsDataType(tf) || tfIsTypeSyntax(tf) || tfIsSyntax(tf))
                 return true;
 
         if (tfIsCategory(tf) || tfIsCategorySyntax(tf) || tfIsThird(tf))
@@ -3191,7 +3326,7 @@ tformSubstSkipDomain(TForm tf)
         tf = tfDefineeTypeSubst(tf);
 
         /*!! The first if clause is really not quite right. */
-        if (tfIsType(tf) || tfIsTypeSyntax(tf) || tfIsSyntax(tf))
+        if (tfIsType(tf) || tfIsDataType(tf) || tfIsTypeSyntax(tf) || tfIsSyntax(tf))
                 return true;
 
         if (tfIsWith(tf) || tfIsWithSyntax(tf) || tfIsIf(tf) ||
@@ -3507,10 +3642,22 @@ freeVarSubst0(AbSub sigma, FreeVar fv)
 local List<Syme>
 parentListSubst0(AbSub sigma, List<Syme> symes)
 {
-        if (absSelf(sigma))
-                return listCopy<Syme>(symes);
-        else
-                return symeListSubst0(sigma, symes);
+        /* An associated category may mention the enclosing self in its
+         * parameters. Retain that substitution in its cached parent exports. */
+        List<Syme> parents = listNil<Syme>;
+        for (; symes; symes = cdr(symes)) {
+                Syme    parent = car(symes);
+                Syme    subst = symeSubst0(sigma, parent);
+
+                /* The same substitution can already map an export to the
+                 * corresponding imported value. A parent is a declaration:
+                 * give it a private cache key instead of reusing that value
+                 * binding or changing the kind of the shared import. */
+                if (!symeIsExport(subst) && !symeIsExtend(subst))
+                        subst = symeSubst0(sigma, symeCopy(parent));
+                parents = listCons<Syme>(subst, parents);
+        }
+        return listNReverse<Syme>(parents);
 }
 
 local List<Sefo>
@@ -4462,6 +4609,8 @@ tformFrBuffer(Lib lib, Buffer buf)
                         /* TTT */
                         return tf;
                         break;
+                case TF_DataType:
+                        return tfDataType;
                 case TF_Category:
                         tf = tfCategory;
                         break;

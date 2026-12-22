@@ -1,7 +1,7 @@
 --------------------------- sit_zpf.as ----------------------------------
 -- Copyright (c) Manuel Bronstein 1995
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it �INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
 -- Copyright (c) Swiss Federal Polytechnic Institute Zurich, 1995-97
 -----------------------------------------------------------------------------
 
@@ -13,19 +13,13 @@ macro {
 	A == PrimitiveArray;
 }
 
-#if ALDOC
-\thistype{ZechPrimeField}
-\History{Manuel Bronstein}{24/5/95}{created}
-\Usage{import from \this~p}
-\Params{ {\em p} & \altype{MachineInteger} & The characteristic\\ }
-\Descr{\this~p implements the finite field $\ZZ / p \ZZ$, using
-discrete logarithm and exponential tables for multiplication, where $p\in \ZZ$
-is a word--size prime.}
-\begin{exports}
-\category{\altype{SmallPrimeFieldCategory}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: ZechPrimeField: Manuel Bronstein; 24/5/95; created.
++++: ZechPrimeField p implements the finite field $ℤ / p ℤ$, using discrete
++++: logarithm and exponential tables for multiplication, where $p∈ ℤ$ is a
++++: word-size prime.
++++:
++++: $p$ denotes the characteristic.
 ZechPrimeField(p:Z): SmallPrimeFieldCategory == {
         -- sanity checks on the parameters
         assert(p > 2);

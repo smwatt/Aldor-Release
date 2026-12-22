@@ -17,6 +17,7 @@
 
 # include "axlobs.h"
 
+extern  void            emPromoteUnit   (Foam);
 extern  void            emMergeUnit     (Foam);
 extern  void            emSetNoAlias    (void);
 #endif /* !_OF_EMERG_H_ */

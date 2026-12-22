@@ -14,79 +14,17 @@
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{Character}
-\History{Manuel Bronstein}{1/10/98}{created}
-\Usage{import from \this}
-\Descr{\this~implements machine characters.}
-\begin{exports}
-\category{\altype{HashType}}\\
-\category{\altype{InputType}}\\
-\category{\altype{OutputType}}\\
-\category{\altype{PackableType}}\\
-\category{\altype{SerializableType}}\\
-\category{\altype{TotallyOrderedType}}\\
-\alexp{char}: & \altype{MachineInteger} $\to$ \% & create a character\\
-\alexp{digit?}: & \% $\to$ \altype{Boolean} & test for a decimal digit\\
-\alexp{eof}: & \% & end--of--file character\\
-\alexp{letter?}: & \% $\to$ \altype{Boolean} & test for a letter\\
-\alexp{lower}: & \% $\to$ \% & convert to lower case\\
-\alexp{newline}: & \% & newline character\\
-\alexp{null}: & \% & null character\\
-\alexp{ord}: & \% $\to$ \altype{MachineInteger} & character code\\
-\alexp{space?}: & \% $\to$ \altype{Boolean} & test for a blank space\\
-\alexp{tab}: & \% & tab character\\
-\alexp{upper}: & \% $\to$ \% & convert to upper case\\
-\end{exports}
-
-\alpage{char,ord}
-\altarget{char}
-\altarget{ord}
-\Usage{char~n\\ord~c}
-\Signatures{
-char: & \altype{MachineInteger} $\to$ \%\\
-ord: & \% $\to$ \altype{MachineInteger}\\
-}
-\Params{
-{\em n} & \altype{MachineInteger} & a character code\\
-{\em c} & \% & a character\\
-}
-\Retval{char(n) returns the character whose code is n, while ord(c) returns
-the code corresponding to the character c.}
-
-\alpage{digit?,letter?,space?}
-\altarget{digit?}
-\altarget{letter?}
-\altarget{space?}
-\Usage{digit?~c\\letter?~c\\space?~c}
-\Signature{\%}{\altype{Boolean}}
-\Params{ {\em c} & \% & a character\\ }
-\Retval{digit?(c) returns \true if c is in the range '0'--'9', \false otherwise,
-while letter?(c) returns \true if c is in the range 'a'--'z' or the range
-'A'--'Z', \false otherwise and space?(c) returns \true if c is a blank space,
-\ie a space or a tab, \false otherwise.}
-
-\alpage{eof,newline,null,tab}
-\altarget{eof}
-\altarget{newline}
-\altarget{null}
-\altarget{tab}
-\Usage{eof\\ newline\\ null\\ tab}
-\alconstant{\%}
-\Retval{eof is the end--of--file character, newline is the newline character,
-null is the 0-character (used to terminate strings) and tab is the
-tab character.}
-
-\alpage{lower,upper}
-\altarget{lower}
-\altarget{upper}
-\Usage{lower~c\\upper~c}
-\Signature{\%}{\%}
-\Params{ {\em c} & \% & a character\\ }
-\Retval{lower(c) and upper(c) return c converted to lower, respectively upper,
-case.}
-#endif
 -- characters are read and written the same way, whether in text or binary
+-- Historical documentation: Character: Manuel Bronstein; 1/10/98; created.
++++: Machine characters.
++++: The char operation returns the character for a numeric code; ord returns a
++++: character's code.
++++: The digit? predicate recognizes '0' through '9'; letter? recognizes 'a' through 'z'
++++: or 'A' through 'Z'; space? recognizes a space or tab.
++++: The constants eof, newline, null and tab denote the end-of-file, newline,
++++: zero-terminator and tab characters respectively.
++++: The lower and upper operations convert a character to lower and upper case
++++: respectively.
 extend Character:
 	Join(SerializableType, InputType, OutputType, HashType, PackableType,
 		TotallyOrderedType) == add {

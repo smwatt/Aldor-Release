@@ -6,7 +6,7 @@ CmmDir="$SrcDir/../cmm"
 
 FoamFiles="
         axlport.h platform.h cconfig.h cport.h fenvport.h
-        os_unix.c0 os_macosx_vm.c0 os_windows.c0
+        os_unix.c0 os_vm_posix.c0 os_vm_arena.c0 os_macosx_vm.c0 os_windows.c0
         editlevels.h axlgen.h axlgen0.h debug.h
         fluid.h format.h test.h opsys.h
         btree.h bigint.h dword.h util.h table.h format.h xfloat.h

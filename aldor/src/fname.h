@@ -10,22 +10,30 @@ public:
         FileName() = default;
         constexpr FileName(std::nullptr_t) noexcept : rep_(nullptr) {}
 
-        static FileName create(String dir, String name, String type);
-        static FileName standardInput();
-        static FileName standardOutput();
-        static FileName parse(String);
-        static FileName parseStatic(String);
-        static FileName parseStaticWithin(String, String dir);
-        static FileName temp(String, String, String);
+        static FileName  create(String dir, String name, String type);
+        static FileName  standardInput();
+        static FileName  standardOutput();
+        static FileName  parse(String);
+        static FileName  parseStatic(String);
+        static FileName  parseStaticWithin(String, String dir);
+        static FileName  temp(String, String, String);
         static FileName *tempVector(String, String, String *);
 
-        bool      isNull() const noexcept { return rep_ == nullptr; }
-        explicit  operator bool() const noexcept { return !isNull(); }
-        bool      isStdin() const;
-        bool      isStdout() const;
-        bool      equals(FileName) const;
-        bool      hasDir() const;
-        bool      hasType() const;
+        bool
+        isNull() const noexcept
+        {
+                return rep_ == nullptr;
+        }
+        explicit
+        operator bool() const noexcept
+        {
+                return !isNull();
+        }
+        bool isStdin() const;
+        bool isStdout() const;
+        bool equals(FileName) const;
+        bool hasDir() const;
+        bool hasType() const;
 
         MutString dir() const noexcept;
         MutString name() const noexcept;
@@ -34,9 +42,9 @@ public:
         void      setName(String);
         void      setType(String);
 
-        FileName  copy() const;
-        FileName  withType(String) const;
-        void      free();
+        FileName copy() const;
+        FileName withType(String) const;
+        void     free();
 
         MutString unparse() const;
         MutString unparseStatic() const;
@@ -44,18 +52,32 @@ public:
         MutString unparseStaticWithout() const;
 
         friend bool operator==(FileName, FileName);
-        friend bool operator!=(FileName a, FileName b) { return !a.equals(b); }
-        friend bool operator==(FileName a, std::nullptr_t) noexcept { return a.isNull(); }
-        friend bool operator!=(FileName a, std::nullptr_t) noexcept { return !a.isNull(); }
+        friend bool
+        operator!=(FileName a, FileName b)
+        {
+                return !a.equals(b);
+        }
+        friend bool
+        operator==(FileName a, std::nullptr_t) noexcept
+        {
+                return a.isNull();
+        }
+        friend bool
+        operator!=(FileName a, std::nullptr_t) noexcept
+        {
+                return !a.isNull();
+        }
 
-private:
+      private:
         struct Rep;
-        explicit constexpr FileName(Rep *rep) noexcept : rep_(rep) {}
+        explicit constexpr FileName(Rep *rep) noexcept : rep_(rep)
+        {
+        }
         static FileName templateName();
         static FileName tempVectorStatic(String, String, String *);
-        MutString *parts() const noexcept;
-        void setPartRaw(int, MutString) noexcept;
-        Rep *rep_;
+        MutString      *parts() const noexcept;
+        void            setPartRaw(int, MutString) noexcept;
+        Rep            *rep_;
 };
 
 static_assert(sizeof(FileName) == sizeof(void *));

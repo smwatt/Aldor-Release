@@ -9,21 +9,14 @@
 
 macro Z == Integer;
 
-#if ALDOC
-\thistype{Fraction}
-\History{Laurent Bernardin}{1/12/94}{created}
-\History{Manuel Bronstein}{6/6/96}{made auto-normalizing, algos from Knuth}
-\Usage{import from \this~R}
-\Params{ {\em R} & \altype{GcdDomain} & a gcd domain\\ }
-\Descr{
-\this~R forms the fraction field of the gcd domain {\em R}. Fractions
-are automatically normalized in this field.
-}
-\begin{exports}
-\category{\altype{FractionFieldCategory} R}\\
-\end{exports}
-#endif
 
+-- Historical documentation: Fraction: Laurent Bernardin; 1/12/94; created.
+-- Historical documentation: Fraction: Manuel Bronstein; 6/6/96; made auto-normalizing,
+-- algos from Knuth.
++++: Fraction R forms the fraction field of the gcd domain R. Fractions are automatically
++++: normalized in this field.
++++:
++++: $R$ denotes a gcd domain.
 Fraction(R:GcdDomain): FractionFieldCategory R == add {
 	Rep == Record(Numer:R, Denom:R);
 

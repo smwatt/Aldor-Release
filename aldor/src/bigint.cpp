@@ -34,6 +34,14 @@
 
 # include "axlgen.h"
 # include "foam_c.h"
+#include "machineops.h"
+
+#ifdef STO_INTEGER_FORMAT_CODE
+static_assert(OB_BInt == STO_INTEGER_FORMAT_CODE);
+#endif
+#ifdef STO_STRING_FORMAT_CODE
+static_assert(OB_String == STO_STRING_FORMAT_CODE);
+#endif
 
 /*
  * The following symbols are used to conditionalize code in this file:
@@ -215,33 +223,26 @@ typedef ULong   BIntD;          /* To contain two BInt digits. */
 Length
 uintLength(unsigned long u)
 {
-        Length i;
-        UIInt  p;
-
-        /* Eventually the unsigned quantity p is bigger than u = abs(n). */
-        /* At each stage of the loop, any u < p can fit in i bits. */
-        for (i = 1, p = 2; ; i += 1, p <<= 1)
-                if (!p || u < p) break;
-        return i;
+        return u ? (Length)(64-machine_clz64((uint64_t)u)) : 1;
 }
 
 Length
 intLength(long n)
 {
-        return uintLength((n < 0) ? -n : n);
+        return uintLength(n < 0 ? (ULong)0 - (ULong)n : (ULong)n);
 }
 
 
 CBool
 uintBit(unsigned long si, Length ix)
 {
-        return (ix < bitsizeof(UIInt)) && ( ((ULong)si) & (1L<<ix)) != 0;
+        return ix >= 0 && ix < bitsizeof(UIInt) && (si & (1UL << ix)) != 0;
 }
 
 CBool
 intBit(long si, Length ix)
 {
-        return uintBit((si < 0) ? -si : si, ix);
+        return uintBit(si < 0 ? (ULong)0 - (ULong)si : (ULong)si, ix);
 }
 
 /****************************************************************************
@@ -364,7 +365,7 @@ bintIntoString(MutString s, BInt b)
         BIntS   r;
 
         if (IsImmed(b)) {
-                sprintf(s, "%ld", BIntToInt(b));
+                snprintf(s, bintStringSize(b), "%ld", BIntToInt(b));
                 return s;
         }
 
@@ -827,7 +828,7 @@ bintFrPlacevS(CBool isNeg, Length placec, U16 *data)
         if (placec & 1)
                 bint_data = (BIntS*) data;
         else
-                bint_data = (BIntS*) stoAlloc(OB_Other, placec + 1);
+                bint_data = (BIntS*) stoAlloc(CENSUS_ScalarStorage, placec + 1);
         newc = (placec+1)/2;
         for (i = 0; i < newc-1; i++)
                 bint_data[i] = data[2*i] + (data[2*i+1] << bitsizeof(U16));
@@ -854,7 +855,7 @@ bintToPlacevS(BInt b, int *psize, U16 **pdata)
         b = xintStore(b);
         placec = b->placec;
 
-        data = (U16*) stoAlloc(OB_Other, 2*placec*sizeof(U16));
+        data = (U16*) stoAlloc(CENSUS_ScalarStorage, 2*placec*sizeof(U16));
 
         for (i=0; i < placec; i++) {
                 data[2*i]   =  b->placev[i] & 0x0000FFFF;
@@ -1553,18 +1554,22 @@ bintShiftRem(BInt b, int n)
 {
         BInt r;
         int  i, top;
-        /* Returns lowest `n' bits from b. */
-
+        /* Returns lowest `n' bits from b (nonnegative width). */
+        if (n == 0) return bintNew(0);
+        /* A positive value shorter than n needs neither a huge mask nor reads
+         * beyond its allocated limbs. Negative-input conventions are unchanged. */
+        if (!bintIsNeg(b) && n >= 0 && (ULong)n >= bintLength(b)) return bintCopy(b);
         if (IsImmed(b)) {
                 IInt x = BIntToInt(b);
-                return (BInt) (x & ((1 << n) - 1));
+                return bintNew((long)(x & (((ULong)1 << n) - 1)));
         }
 
         r = bintAlloc(n);
 
         for (i=0; i<Placea(r) - 1; i++) Placev(r)[i] = Placev(b)[i];
         top = n - BINT_LG_RADIX*(Placec(r) - 1);
-        Placev(r)[i] = Placev(b)[i] & ((1<< top) - 1);
+        Placev(r)[i] = Placev(b)[i] & (((ULong)1 << top) - 1);
+        while (Placec(r) && !Placev(r)[Placec(r)-1]) --Placec(r);
 
         return xintImmedIfCan(r);
 }
@@ -1585,7 +1590,8 @@ xintStoreI(long n)
         ULong   u;
         IInt    a;
 
-        u = (n < 0) ? -n : n;
+        /* Unsigned subtraction also represents |LONG_MIN|. */
+        u = n < 0 ? (ULong)0 - (ULong)n : (ULong)n;
         for (a = 1; ; a += 1, u >>= BINT_LG_RADIX)
                 if( u < BINT_RADIX ) break;
         b = bintAllocPlaces(a);
@@ -1667,7 +1673,7 @@ xintCopyInI(BInt b, long n)
         IInt    i, c, a;
         assert(!IsImmed(b));
 
-        u = (n<0)? -n : n;
+        u = n < 0 ? (ULong)0 - (ULong)n : (ULong)n;
         c = Placea(b);
 
         /* Quick test for usual case. */

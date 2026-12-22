@@ -4,7 +4,7 @@
 --
 -- Copyright (c) Helene Prieto 2000
 -- Copyright (c) INRIA 2000, Version 9-2-2000
--- Logiciel Salli ©INRIA 2000, dans sa version du 9/2/2000
+-- Logiciel Salli Â©INRIA 2000, dans sa version du 9/2/2000
 ---------------------------------------------------------------------------
 
 #include "aldor"
@@ -14,62 +14,21 @@ macro {
 	PTR == Pointer;
 }
 
-#if ALDOC
-\thistype{GMPInteger}
-\History{Helene Prieto}{9/2/2000}{created}
-\Usage{import from \this}
-\Descr{\this~implements arbitrary precision integers with the integer
-arithmetic provided by GMP.}
-\begin{exports}
-\category{\altype{CopyableType}}\\
-\category{\altype{IntegerType}}\\
-\alexp{coerce}: & \altype{AldorInteger} $\to$ \% & conversion\\
-\alexp{coerce}: & \% $\to$ \altype{AldorInteger} & conversion\\
-\alexp{limbs}:
-& \% $\to$ \altype{Generator} \altype{MachineInteger} & iteration\\
-\alexp{new}: & () $\to$ \% & initialization (for calling GMP)\\
-\end{exports}
-#endif
 
+-- Historical documentation: GMPInteger: Helene Prieto; 9/2/2000; created.
++++: Arbitrary-precision integers using GMP arithmetic.
 GMPInteger: Join(CopyableType, IntegerType) with {
 	coerce: AldorInteger -> %;
+	+++: Converts a GMP integer to an Aldor virtual-machine integer. This can take quadratic
+	+++: time in the number of bits.
 	coerce: % -> AldorInteger;
-#if ALDOC
-\alpage{coerce}
-\Usage{m::\%\\ n::\altype{AldorInteger}}
-\Signatures{
-\name: & \altype{AldorInteger} $\to$ \%\\
-\name: & \% $\to$ \altype{AldorInteger}\\
-}
-\Params{
-{\em m} & \% & an \aldor integer\\
-{\em n} & \altype{AldorInteger} & a gmp integer\\
-}
-\Descr{Those functions convert between \aldor and GMP integers.}
-\Remarks{The conversion to an \altype{AldorInteger} can be
-quadratic in the number of bits of the integer, which is expensive.}
-#endif
+	+++: Yields the limbs from least to most significant, independently of machine size.
+	+++: They describe $|n|$; combine them with the sign when a complete description of
+	+++: $n$ is required.
 	limbs: % -> Generator Z;
-#if ALDOC
-\alpage{limbs}
-\Usage{ for d in \name~n repeat \{ \dots \} }
-\Signature{\%}{\altype{Generator} \altype{MachineInteger}}
-\Params{ {\em n} & \% & an integer\\ }
-\Descr{This function allows the individual limbs of a GMP integer
-to be iterated independently of the machine size.
-This generator yields the limbs from the least to the most significant.}
-\Remarks{The limbs of $n$ describe $|n|$, so combine it with
-\alfunc{OrderedArithmeticType}{sign}
-if you need a complete description of $n$.}
-#endif
+	+++: Creates initialized GMP integer storage without setting its value. The result is
+	+++: for use only as an argument to explicit GMP mpz_ calls.
 	new: () -> %;
-#if ALDOC
-\alpage{new}
-\Signature{()}{\%}
-\Retval{Returns an initialized GMP integer but with no value
-stored into it. Results from this function can be used only
-as parameters to explicit calls to {\tt mpz\_} functions.}
-#endif
 	export from IntegerSegment %;
 } == add {
 	Rep == PTR;

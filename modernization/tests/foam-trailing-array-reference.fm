@@ -1,0 +1,28 @@
+; A managed record reference survives storage and recovery in a tail slot.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init))
+ (DDecl Consts (Decl Prog "smoke" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+ (DDecl Records (Decl SInt "payload" -1 4))
+ (DDecl TrailingArray (Decl NOp "" -1 0)
+  (Decl Rec "nested" -1 5)))
+ (DDef
+  (Def (Const 0) (Prog 0 2 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals (Decl TR "array" -1 6) (Decl Rec "original" -1 5))
+   (DFluid) (DEnv 4)
+   (Seq
+    (Set (Loc 0) (TRNew 6 (SInt 1)))
+    (Set (Loc 1) (RNew 5))
+    (Set (RElt 5 (Loc 1) 0) (SInt 41))
+    (Set (TRElt 6 (Loc 0) (SInt 0) 0) (Loc 1))
+    (Set (RElt 5 (TRElt 6 (Loc 0) (SInt 0) 0) 0) (SInt 42))
+    (If (BCall SIntEQ (RElt 5 (Loc 1) 0) (SInt 42)) 0)
+    (BCall Halt (SInt 105)) (Label 0)
+    (Set (Loc 1) (Cast Rec (Nil)))
+    (BCall StoForceGC)
+    (If (BCall SIntEQ
+      (RElt 5 (TRElt 6 (Loc 0) (SInt 0) 0) 0)
+      (SInt 42)) 1)
+    (BCall Halt (SInt 106)) (Label 1)
+    (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))))

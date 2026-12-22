@@ -16,9 +16,11 @@
 #define _OF_PEEP_H_
 
 #include "axlobs.h"
+#include "foamscalarsem.h"
 
-extern Foam peepUnit    (Foam,bool);
-extern Foam peepProg    (Foam,bool);
+// B41.3: a supplied context selects typed constant controls, not new algebra.
+extern Foam peepUnit    (Foam,bool,const aldor::scalar::Target * = nullptr);
+extern Foam peepProg    (Foam,bool,const aldor::scalar::Target * = nullptr);
 
 #endif /* !_OF_PEEP_H_ */
 

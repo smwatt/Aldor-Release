@@ -1,0 +1,74 @@
+; D081: Flo128's established Bits128 carrier through Rec fields and calls.
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init))
+ (DDecl Consts (Decl Prog "smoke" -1 4) (Decl Prog "relayRec" -1 4)
+  (Decl Prog "replaceRec" -1 4) (Decl Prog "identityFlo128" -1 4))
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv)
+ (DDecl Records (Decl Bits128 "flo128Carrier" -1 4)))
+ (DDef
+  (Def (Const 0) (Prog 0 8 NOp 0 8192 0 0 0 (DDecl Params)
+   (DDecl Locals (Decl Rec "record" -1 5) (Decl Rec "alias" -1 5)
+    (Decl Rec "returned" -1 5) (Decl Bits128 "value" -1 4))
+   (DFluid) (DEnv 4)
+   (Seq
+    (Set (Loc 0) (RNew 5))
+    ; +0 round trip through the field.
+    (Set (RElt 5 (Loc 0) 0)
+     (ScalarOp Flo128_BitcastBits128 (Bits128 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0)))
+    (Set (Loc 3) (Cast Bits128 (RElt 5 (Loc 0) 0)))
+    (If (Cast Bool (BCall Bits128_EQ (Loc 3)
+     (Bits128 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0))) 0)
+    (BCall Halt (SInt 181)) (Label 0)
+    ; -0 round trip must retain the sign bit.
+    (Set (RElt 5 (Loc 0) 0)
+     (ScalarOp Flo128_BitcastBits128 (Bits128 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 128)))
+    (Set (Loc 3) (Cast Bits128 (RElt 5 (Loc 0) 0)))
+    (If (Cast Bool (BCall Bits128_EQ (Loc 3)
+     (Bits128 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 128))) 1)
+    (BCall Halt (SInt 182)) (Label 1)
+    ; 1.5 is a nontrivial finite binary128 encoding.
+    (Set (RElt 5 (Loc 0) 0)
+     (ScalarOp Flo128_BitcastBits128 (Bits128 0 0 0 0 0 0 0 0 0 0 0 0 0 0 128 63)))
+    (Set (Loc 3) (Cast Bits128 (RElt 5 (Loc 0) 0)))
+    (If (Cast Bool (BCall Bits128_EQ (Loc 3)
+     (Bits128 0 0 0 0 0 0 0 0 0 0 0 0 0 0 128 63))) 2)
+    (BCall Halt (SInt 183)) (Label 2)
+    ; A caller alias observes the callee's replacement through the Rec field.
+    (Set (Loc 1) (Loc 0))
+    (Set (Loc 2) (OCall Rec (Const 2) (Env 0) (Loc 1)
+     (ScalarOp Flo128_BitcastBits128
+      (Bits128 1 0 0 0 0 0 0 0 0 0 0 0 0 128 255 127))))
+    (Set (Loc 3) (Cast Bits128 (RElt 5 (Loc 0) 0)))
+    (If (Cast Bool (BCall Bits128_EQ (Loc 3)
+     (Bits128 1 0 0 0 0 0 0 0 0 0 0 0 0 128 255 127))) 3)
+    (BCall Halt (SInt 184)) (Label 3)
+    (If (BCall PtrEQ (Cast Ptr (Loc 0)) (Cast Ptr (Loc 2))) 4)
+    (BCall Halt (SInt 185)) (Label 4)
+    (Set (Loc 2) (OCall Rec (Const 1) (Env 0) (Loc 2)))
+    (If (BCall PtrEQ (Cast Ptr (Loc 0)) (Cast Ptr (Loc 2))) 5)
+    (BCall Halt (SInt 186)) (Label 5)
+    ; A Flo128 value passes and returns directly in its Bits128 carrier.
+    (Set (Loc 3) (OCall Bits128 (Const 3) (Env 0)
+     (ScalarOp Flo128_BitcastBits128
+      (Bits128 1 0 0 0 0 0 0 0 0 0 0 0 0 128 255 127))))
+    (If (Cast Bool (BCall Bits128_EQ (Loc 3)
+     (Bits128 1 0 0 0 0 0 0 0 0 0 0 0 0 128 255 127))) 6)
+    (BCall Halt (SInt 187)) (Label 6)
+    (Set (Loc 3) (OCall Bits128 (Const 3) (Env 0)
+     (ScalarOp Flo128_BitcastBits128
+      (Bits128 0 0 0 0 0 0 0 0 0 0 0 0 0 0 128 63))))
+    (If (Cast Bool (BCall Bits128_EQ (Loc 3)
+     (Bits128 0 0 0 0 0 0 0 0 0 0 0 0 0 0 128 63))) 7)
+    (BCall Halt (SInt 188)) (Label 7)
+    (Return (Values)))))
+  (Def (Const 1) (Prog 0 0 Rec 5 0 0 0 0
+   (DDecl Params (Decl Rec "value" -1 5)) (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq (Return (Par 0)))))
+  (Def (Const 2) (Prog 0 0 Rec 5 0 0 0 0
+   (DDecl Params (Decl Rec "record" -1 5) (Decl Bits128 "replacement" -1 4))
+   (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq (Set (RElt 5 (Par 0) 0) (Par 1)) (Return (Par 0)))))
+  (Def (Const 3) (Prog 0 0 Bits128 0 0 0 0 0
+   (DDecl Params (Decl Bits128 "value" -1 4)) (DDecl Locals) (DFluid) (DEnv 4)
+   (Seq (Return (ScalarOp Flo128_BitcastBits128 (Par 0))))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0)))))

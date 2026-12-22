@@ -4,7 +4,7 @@
 --
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli Â©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
@@ -14,71 +14,22 @@ macro {
 	Z  == MachineInteger;
 }
 
-#if ALDOC
-\thistype{Partial}
-\History{Manuel Bronstein}{7/10/98}{created}
-\Usage{import from \this~T}
-\Params{ {\em T} & Type & a type\\}
-\Descr{\this(T) implements a union of T and \failed.}
-\begin{exports}
-\alexp{[]}: & T $\to$ \% & create an element\\
-\alexp{failed}: & \% & the element \failed\\
-\alexp{failed?}: & \% $\to$ \altype{Boolean} & check for the element \failed\\
-\alexp{retract}: & \% $\to$ T & convert to an element of T\\
-\end{exports}
-\begin{exports}[if $T$ has \altype{PrimitiveType} then]
-\category{\altype{PrimitiveType}}\\
-\end{exports}
-\begin{exports}[if $T$ has \altype{HashType} then]
-\category{\altype{HashType}}\\
-\end{exports}
-\begin{exports}[if $T$ has \altype{InputType} then]
-\category{\altype{InputType}}\\
-\end{exports}
-\begin{exports}[if $T$ has \altype{OutputType} then]
-\category{\altype{OutputType}}\\
-\end{exports}
-\begin{exports}[if $T$ has \altype{SerializableType} then]
-\category{\altype{SerializableType}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: Partial: Manuel Bronstein; 7/10/98; created.
++++: The union of values of $T$ with a distinguished failed value.
 Partial(T:Type): with {
 	if T has PrimitiveType then PrimitiveType;
 	if T has InputType then InputType;
 	if T has OutputType then OutputType;
 	if T has SerializableType then SerializableType;
+	+++: Wraps an element of $T$ as a successful partial value.
 	bracket: T -> %;
-#if ALDOC
-\alpage{[]}
-\Usage{[t]}
-\Signature{T}{\%}
-\Params{{\em t} & T & an element\\ }
-\Retval{Returns the element t converted to an element of \%.}
-#endif
+	+++: The distinguished failed value.
 	failed: %;
+	+++: Tests whether the partial value is failed.
 	failed?: % -> Boolean;
-#if ALDOC
-\alpage{failed}
-\altarget{\name?}
-\Usage{\name\\ \name?~x}
-\Signatures{
-\name: & \%\\
-\name?: & \% $\to$ \altype{Boolean}\\
-}
-\Params{{\em x} & \% & a partial element\\ }
-\Retval{\name~returns the special element \failed, while \name?(x) returns
-\true if x is \failed, \false otherwise.}
-#endif
+	+++: Extracts the value of $T$. The argument must not be failed.
 	retract: % -> T;
-#if ALDOC
-\alpage{retract}
-\Usage{\name~x}
-\Signature{\%}{T}
-\Params{{\em x} & \% & a partial element\\ }
-\Retval{Returns the element x converted to an element of T, provided that
-x is not \failed.}
-#endif
 } == add {
 	Rep == Record(val:T);
 	import from Rep;

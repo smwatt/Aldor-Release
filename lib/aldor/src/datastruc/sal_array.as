@@ -5,7 +5,7 @@
 --
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1998, Version 29-10-98
--- Logiciel Salli �INRIA 1998, dans sa version du 29/10/1998
+-- Logiciel Salli ©INRIA 1998, dans sa version du 29/10/1998
 -----------------------------------------------------------------------------
 
 #include "aldor"
@@ -16,19 +16,13 @@ macro {
 	Ch == Character;
 }
 
-#if ALDOC
-\thistype{Array}
-\History{Manuel Bronstein}{7/10/98}{created}
-\History{Manuel Bronstein}{21/10/99}{added exceptions}
-\Usage{import from \this~T}
-\Params{{\em T} & Type & the type of the array entries\\}
-\Descr{\this~provides arrays of entries of type $T$,
-$0$-indexed and without bound checking.}
-\begin{exports}
-\category{\altype{ArrayType}(T, \altype{PrimitiveArray} T)}\\
-\end{exports}
-#endif
 
+-- Historical documentation: Array: Manuel Bronstein; 7/10/98; created.
+-- Historical documentation: Array: Manuel Bronstein; 21/10/99; added exceptions.
+-- Historical documentation: ArrayException: Manuel Bronstein; 21/10/99; created.
+-- Historical documentation: ArrayExceptionType: Manuel Bronstein; 21/10/99; created.
+-- Historical documentation: ArrayType: Manuel Bronstein; 12/04/2000; created.
++++: Arrays of $T$, $0$-indexed and without bounds checking.
 Array(T:Type): ArrayType(T, A T) == add {
 	Rep == Record(size:Z, arr: A T);
 	import from A T;
@@ -74,139 +68,47 @@ Array(T:Type): ArrayType(T, A T) == add {
 	}
 }
 
-#if ALDOC
-\thistype{ArrayException}
-\History{Manuel Bronstein}{21/10/99}{created}
-\Usage{
-throw \this\\
-try \dots catch E in \{ E has \altype{ArrayExceptionType} $=>$ \dots \}
-}
-\Descr{\this~is an exception type thrown by array access.}
-#endif
++++: ArrayException is an exception type thrown by array access.
++++:
++++: ~~~aldor
++++: throw ArrayException
++++: try ... catch E in { E has ArrayExceptionType => ... }
++++: ~~~
 ArrayException: ArrayExceptionType == add;
 
-#if ALDOC
-\thistype{ArrayExceptionType}
-\History{Manuel Bronstein}{21/10/99}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of exceptions thrown by array access.}
-#endif
++++: Exceptions raised by array access.
 define ArrayExceptionType:Category == with;
 
-#if ALDOC
-\thistype{ArrayType}
-\History{Manuel Bronstein}{12/04/2000}{created}
-\Usage{\this(T, P): Category}
-\Params{
-{\em T} & Type & the type of the array entries\\
-{\em P} & \altype{PrimitiveArrayType} T & the type of the underlying data\\
-}
-\Descr{\this~is the category of arrays whose entries are of type $T$ and
-whose underlying data is of type $P$.}
-\begin{exports}
-\category{\altype{BoundedFiniteLinearStructureType} T}\\
-\alexp{array}: & (P, \altype{MachineInteger}) $\to$ \% &
-construction of an array\\
-\alexp{data}: & \% $\to$ P & access to raw data\\
-\alexp{new}: & \altype{MachineInteger} $\to$ \% & creation of an array\\
-\alexp{resize!}: & (\%, \altype{MachineInteger}) $\to$ \% & resize an array\\
-\alexp{sort!}: & (\%, (T, T) $\to$ \altype{Boolean}) $\to$ \% & sort an array\\
-\end{exports}
-\begin{exports}[if $T$ has \altype{TotallyOrderedType} then]
-\category{\altype{TotallyOrderedType}}\\
-\alexp{binarySearch}:
-& (T, \%) $\to$ (\altype{Boolean}, \altype{MachineInteger}) & binary search\\
-\alexp{sort!}: & \% $\to$ \% & sort an array\\
-\end{exports}
-#endif
 
++++: Arrays of $T$ represented by underlying primitive data of type ${PT}$.
 define ArrayType(T:Type, PT:PrimitiveArrayType T):
 	Category == BoundedFiniteLinearStructureType T with {
+	+++: Views the first $n$ entries of the primitive array $p$ without copying them.
 	array: (PT, Z) -> %;
-#if ALDOC
-\alpage{array}
-\Usage{\name(p, n)}
-\Signature{(P, \altype{MachineInteger})}{\%}
-\Params{
-{\em p} & P & a primitive array structure\\
-{\em n} & \altype{MachineInteger} & a number of elements\\
-}
-\Retval{Returns an array containing the first n entries of p.
-No copying is made.}
-#endif
 	if T has TotallyOrderedType then {
 		TotallyOrderedType;
+		+++: Searches an array sorted in increasing order for $t$. Returns (found?, i), with
+		+++: $0≤ i<\#a$ and $t=a.i$ when found? is true. Otherwise:
+		+++: - if $i<0$, then $t<a.0$;
+		+++: - if $i≥\#a-1$, then $t>a(\#a-1)$;
+		+++: - if $0≤ i<\#a-1$, then $a.i<t<a(i+1)$.
+		+++: Use BinarySearch directly when a different ordering is required.
 		binarySearch: (T, %) -> (Boolean, Z);
-#if ALDOC
-\alpage{binarySearch}
-\Usage{\name(t, a)}
-\Signature{(T, \%)}{(\altype{Boolean}, \altype{MachineInteger})}
-\Params{
-{\em t} & T & the value to search for\\
-{\em a} & \% & an array\\
-}
-\Retval{Returns (found?, i) such that $0 \le i < \#a$ and
-$t = a.i$ if found?~is \true. Otherwise, found?~is \false~and:
-\begin{itemize}
-\item ~if $i < 0$ then $t < a.0$;
-\item ~if $i \ge \#a - 1$ then $t > a(\#a-1)$;
-\item ~if $0 \le i < \#a - 1$, then $a.i < t < a(i+1)$.
-\end{itemize}
-The array a must be sorted in increasing order. If a is sorted with respect
-to a different order, it is still possible to use binary search, but from
-\altype{BinarySearch}.
-}
-\alseealso{\alfunc{BoundedFiniteLinearStructureType}{linearSearch}}
-#endif
 	}
+	+++: Returns the underlying primitive data without copying, for efficient repeated
+	+++: element access or passing data to C functions.
 	data: % -> PT;
-#if ALDOC
-\alpage{data}
-\Usage{\name~a}
-\Signature{\%}{P}
-\Params{ {\em a} & \% & an array\\ }
-\Retval{Returns the raw data of the array a. No copying is made. This function
-can be used for efficiency before accessing the elements of a inside a loop,
-or in order to pass the elements of a to a C function.}
-#endif
+	+++: Creates $n$ uninitialized entries, where $n$ must be nonnegative.
 	new: Z -> %;
-#if ALDOC
-\alpage{new}
-\Usage{\name~n}
-\Signature{\altype{MachineInteger}}{\%}
-\Params{ {\em n} & \altype{MachineInteger} & a nonnegative size\\ }
-\Retval{Returns an array of $n$ uninitialized entries.}
-#endif
+	+++: Resizes the array to nonnegative length $n$, retaining the existing prefix of
+	+++: length $\min(n,\#a)$. Newly added entries are uninitialized.
 	resize!: (%, Z) -> %;
-#if ALDOC
-\alpage{resize!}
-\Usage{\name(a, n)}
-\Signature{(\%,\altype{MachineInteger})}{\%}
-\Params{
-{\em a} & \% & an array\\
-{\em n} & \altype{MachineInteger} & a nonnegative size\\
-}
-\Retval{Returns an array of $n$ entries, whose first $\#a$ entries
-are the first $\#a$ entries of $a$ and whose remaining entries are
-uninitialized.}
-#endif
+	+++: Sorts $a$ in place using $x<y\iff f(x,y)$.
 	sort!: (%, (T, T) -> Boolean) -> %;
 	if T has TotallyOrderedType then {
+		+++: Sorts $a$ in place using the ordering of $T$.
 		sort!: % -> %;
 	}
-#if ALDOC
-\alpage{sort!}
-\Usage{\name~a\\ \name(a, f)}
-\Signature{(\%,(T,T) $\to$ \altype{Boolean})}{\%}
-\Params{
-{\em a} & \% & a primitive array\\
-{\em f} & (T, T) $\to$ \altype{Boolean} & a comparison function\\
-}
-\Descr{Sorts the array $a$ using the ordering
-$x < y \iff f(x,y)$. The comparison function $f$ is optional if
-$T$ has \altype{TotallyOrderedType}, in which case the order
-function of $T$ is taken.}
-#endif
 	default {
 		import from PT;
 

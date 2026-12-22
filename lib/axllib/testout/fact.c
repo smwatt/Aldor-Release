@@ -13,6 +13,7 @@ struct Fmt5 {
         FiClos X4__STAR_;
         FiWord X5_dom;
         FiBool X6;
+        FiBool X7;
 };
 static FiProg C0_fact;
 static void CF0_fact(FiEnv e1);
@@ -20,25 +21,30 @@ static FiProg C1_factorial;
 static FiWord CF1_factorial(FiEnv e1, FiWord P0_n);
 static FiProg C2_integer_MINUS_init;
 static FiWord CF2_integer_MINUS_init(FiEnv e1, FiSInt P0_idx);
+static FiProg C3_boolean_MINUS_init;
+static FiWord CF3_boolean_MINUS_init(FiEnv e1, FiSInt P0_idx);
 extern FiClos G_9M4BW_fact;
 static FiClos *pG_NQYQM_noOperation;
 extern FiClos G_GULGK_fact__factorial__84784;
 static FiClos *pG_XIPRL_runtime;
 static FiWord *pG_C26T4_integer__Integer__244;
 static FiClos *pG_KK8CX_rtLazyDomFrInit;
+static FiClos *pG_QMH1R_domainWithLayout;
 static FiClos *pG_4NZQI_lazyGetExport_BANG_;
 static FiClos *pG_R3D1K_lazyForceImport;
+static FiWord *pG_9B9PO_boolean__Boolean__545;
 static FiClos *pG_QRAZA_rtDelayedGetExport;
 static FiClos *pG_DLXW8_stdGetWordWordRetWord;
 static FiClos *pG_WJ27Y_integer;
+static FiClos *pG_P63GL_boolean;
 
 
 
 static void
 CF0_fact(FiEnv e1)
 {
-        FiWord T1;
-        FiClos T0;
+        FiWord T2;
+        FiClos T0, T1;
         PFmt5 l0;
         FiEnv e0;
         l0 = fi0New(struct Fmt5 , CENSUS_EnvLevel);
@@ -46,25 +52,31 @@ CF0_fact(FiEnv e1)
         fiCall0(void, (*pG_XIPRL_runtime));
         G_9M4BW_fact = (FiClos) (*pG_NQYQM_noOperation);
         T0 = fiClosMake(e0, C2_integer_MINUS_init);
+        T1 = fiClosMake(e0, C3_boolean_MINUS_init);
         G_GULGK_fact__factorial__84784 = fiClosMake(e0, C1_factorial);
         l0->X6 = 0L;
-        l0->X0_Integer = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T0, 
-        	0L);
+        l0->X7 = 0L;
+        T2 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T0, 0L);
+        l0->X0_Integer = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T2, 
+        	((FiWord)UINT64_C(1288)));
         l0->X5_dom = l0->X0_Integer;
         l0->X3_1 = fiCall(FiWord, (*pG_4NZQI_lazyGetExport_BANG_), l0->
         	X5_dom, 200090L, 484208045L);
-        T1 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X5_dom, 
+        T2 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T1, 0L);
+        fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T2, 
+        	((FiWord)UINT64_C(1288)));
+        T2 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X5_dom, 
         	200101L, -1296727158L);
         l0->X1__LT_ = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
-        	T1);
-        T1 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X5_dom, 
+        	T2);
+        T2 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X5_dom, 
         	200086L, 2104366580L);
         l0->X2__MINUS_ = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
-        	T1);
-        T1 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X5_dom, 
+        	T2);
+        T2 = fiCall(FiWord, (*pG_QRAZA_rtDelayedGetExport), l0->X5_dom, 
         	200083L, 2104366580L);
         l0->X4__STAR_ = fiCall(FiClos, (*pG_DLXW8_stdGetWordWordRetWord), 
-        	T1);
+        	T2);
         return ;
 }
 
@@ -79,15 +91,25 @@ static struct _FiProg  tmp0_fact = {
 static FiWord
 CF1_factorial(FiEnv e1, FiWord P0_n)
 {
-        FiWord T0, T1;
+        FiWord T0, T1, T5, T6;
+        FiEnv T4;
+        struct _FiClos  T3;
+        FiClos T2;
         PFmt5 l1;
         l1 = (PFmt5) fiEnvLevel(e1);
         T1 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X3_1);
         if ((FiBool) fiCall(FiWord, l1->X1__LT_, P0_n, T1)) goto L0;
-        T1 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X3_1);
-        T1 = fiCall(FiWord, l1->X2__MINUS_, P0_n, T1);
-        T1 = CF1_factorial(e1, (FiWord) T1);
-        T0 = fiCall(FiWord, l1->X4__STAR_, P0_n, T1);
+        T2 = l1->X4__STAR_;
+        T3 = *T2;
+        T2 = &T3;
+        T1 = P0_n;
+        T4 = e1;
+        T5 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X3_1);
+        T5 = fiCall(FiWord, l1->X2__MINUS_, P0_n, T5);
+        T6 = (FiWord) T5;
+        T5 = CF1_factorial(T4, T6);
+        T6 = T5;
+        T0 = fiCall(FiWord, T2, T1, T6);
         goto L1;
 L0:	T0 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X3_1);
 L1:	return T0;
@@ -119,11 +141,31 @@ static struct _FiProg  tmp2_integer_MINUS_init = {
         0L
 };
 
+
+static FiWord
+CF3_boolean_MINUS_init(FiEnv e1, FiSInt P0_idx)
+{
+        PFmt5 l1;
+        l1 = (PFmt5) fiEnvLevel(e1);
+        if (l1->X7) goto L0;
+        l1->X7 = 1L;
+        fiCall0(void, (*pG_P63GL_boolean));
+L0:	return (FiWord) (*pG_9B9PO_boolean__Boolean__545);
+}
+
+static struct _FiProg  tmp3_boolean_MINUS_init = {
+        (FiFun) CF3_boolean_MINUS_init,
+        0L,
+        0L,
+        0L
+};
+
 extern int
 INIT__0_fact(void)
 {
         
         extern int INIT__0_rtexns(void);
+        extern int INIT__0_boolean(void);
         extern int INIT__0_integer(void);
         extern int INIT__0_runtime(void);
         static int initialized = 0;
@@ -133,6 +175,7 @@ INIT__0_fact(void)
                 initialized = 1;
         C1_factorial = &tmp1_factorial;
         C2_integer_MINUS_init = &tmp2_integer_MINUS_init;
+        C3_boolean_MINUS_init = &tmp3_boolean_MINUS_init;
         C0_fact = &tmp0_fact;
         fiExportGlobal("G_9M4BW_fact", G_9M4BW_fact);
         fiExportGlobal("G_GULGK_fact__factorial__84784", 
@@ -142,21 +185,28 @@ INIT__0_fact(void)
         fiImportGlobal("G_C26T4_integer__Integer__2448", 
         	pG_C26T4_integer__Integer__244);
         fiImportGlobal("G_KK8CX_rtLazyDomFrInit", pG_KK8CX_rtLazyDomFrInit);
+        fiImportGlobal("G_QMH1R_domainWithLayout_BANG_", 
+        	pG_QMH1R_domainWithLayout);
         fiImportGlobal("G_4NZQI_lazyGetExport_BANG_", 
         	pG_4NZQI_lazyGetExport_BANG_);
         fiImportGlobal("G_R3D1K_lazyForceImport", pG_R3D1K_lazyForceImport);
+        fiImportGlobal("G_9B9PO_boolean__Boolean__5458", 
+        	pG_9B9PO_boolean__Boolean__545);
         fiImportGlobal("G_QRAZA_rtDelayedGetExport", 
         	pG_QRAZA_rtDelayedGetExport);
         fiImportGlobal("G_DLXW8_stdGetWordWordRetWord0", 
         	pG_DLXW8_stdGetWordWordRetWord);
         fiImportGlobal("G_WJ27Y_integer", pG_WJ27Y_integer);
+        fiImportGlobal("G_P63GL_boolean", pG_P63GL_boolean);
         if (fiFileInitializer) {
                 fiFileInitializer("rtexns");
+                fiFileInitializer("boolean");
                 fiFileInitializer("integer");
                 fiFileInitializer("runtime");
         }
         else {
                 INIT__0_rtexns();
+                INIT__0_boolean();
                 INIT__0_integer();
                 INIT__0_runtime();
         }

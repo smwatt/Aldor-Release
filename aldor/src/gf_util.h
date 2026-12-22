@@ -60,11 +60,11 @@ typedef struct foamSig {
  * to this GenFoamState and must not be shared with nested Foam programs.
  */
 typedef struct genFoamImport {
-        Syme            syme;
-        AInt            index;
-        FoamTag         kind;
-        bool            initialized;
-        bool            allocated;
+        Syme    syme;
+        AInt    index;
+        FoamTag kind;
+        bool    initialized;
+        bool    allocated;
 } *GenFoamImport;
 
 DECLARE_LIST(DomainCache);
@@ -107,6 +107,22 @@ typedef enum {
 /*
  * Structure describing the state of code generation for a single lambda.
  */
+/* Compile-time location of an activation's fluid binding cell. */
+struct gfFluidCell {
+        AInt         index, format;
+        Foam         ref;
+        gfFluidCell *next;
+};
+struct gfDataLayout {
+        TForm         type;
+        Foam          code;
+        gfDataLayout *next;
+};
+struct gfDataTail {
+        Foam     value, primary;
+        FoamList prefix, after;
+};
+
 typedef struct gfs {
         GenFoamTag      tag;            /* Type of lambda level we create */
         int             stabLevel;      /* level number of symbol table */
@@ -118,6 +134,7 @@ typedef struct gfs {
         FoamBox         params;         /* prog's parameters */
         AIntList        formatStack;    /* nested prog lexical level stack */
         AIntList        formatUsage;    /* stack of levels actually used */
+        gfFluidCell    *fluidCells;
         AIntList        fluidsUsed;     /* Fluids pushed in this scope */
         Foam            program;        /* the foam for the prog */
         int             yieldCount;     /* number of yields in prog */
@@ -139,6 +156,11 @@ typedef struct gfs {
         int             whereNest;      /* depth of where nesting at lambda */
         TForm           type;           /* return type of prog. */
         AbSyn           param;          /* params for lambda bodies. */
+        bool              dataEntry;      /* New scalar C/D entry only. */
+        FoamList          dataParameters; /* Logical source parameters. */
+        gfDataLayout     *dataLayouts; /* Entry-dominating type layout loads. */
+        bool              dataLayoutSeeding;
+        gfDataTail       *dataTail;
         AbSyn           exporter;       /* exporter for add bodies. */
         struct gfs      *parent;        /* state for parent prog */
         struct gfs      *base;          /* State saved in pushed env */
@@ -166,6 +188,7 @@ typedef struct tes {
         int             size;           /* n exports processed so far */
         Foam            self;
         Foam            selfHash;
+        FoamList        selfHashPlace; /* Optional category hash initializer */
 } *ExportState;
 /*
  * Names for extra slots needed in certain N-ary nodes.
@@ -254,6 +277,7 @@ extern AIntList         gen0LazyConstDefnList;
 extern AIntList         gen0BuiltinExports;
 
 extern TForm            gen0AbType              (AbSyn ab);
+extern TForm            gen0AbContextType       (AbSyn ab);
 extern Foam             genImplicit             (AbSyn, AbSyn, FoamTag);
 extern void             gen0AddConst            (AInt, AInt);
 extern void             gen0AddFormat           (AInt, AInt);
@@ -271,11 +295,23 @@ extern void             gen0PushFormat          (int);
 extern Foam             gen0Syme                (Syme);
 extern Foam             gen0Temp0               (int, int);
 extern Foam             gen0TempLocal0          (int, int);
+// B41.5a: private structural indices and nonnegative runtime tuple counts.
+// These are computational carriers, never replacement runtime ABI types.
+extern FoamTag          gen0IndexType           (void);
+extern FoamTag          gen0RuntimeIndexType    (void);
+extern Foam             gen0Index               (int, FoamTag = FOAM_NOp);
+extern Foam             gen0IndexEqual          (Foam, Foam, FoamTag = FOAM_NOp);
+extern Foam             gen0IndexNext           (Foam, FoamTag = FOAM_NOp);
+extern Foam             gen0IndexPrevious       (Foam, FoamTag = FOAM_NOp);
+extern Foam             gen0IndexAsSInt         (Foam, FoamTag = FOAM_NOp);
+extern Foam             gen0IndexFromSInt       (Foam, FoamTag = FOAM_NOp);
+extern void             gen0ScanFluidBindings(AbSyn);
 extern Foam             gen0NewLex              (int, int);
 extern Foam             gen0TempLex0            (int, int);
 extern Foam             gen0TempLexNth          (int, int);
 extern Foam             gen0TempFrDDecl         (AInt, bool);
 extern FoamTag          gen0Type                (TForm, AInt *);
+extern TForm            gen0ImportAbiType       (Syme);
 extern void             gen0UseStackedFormat    (AInt);
 extern void             gen0Vars                (Stab stab);
 

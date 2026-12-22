@@ -19,6 +19,7 @@
 -- an "add" chain. 
 
 #include "foamlib"
+#include "foamcount.as"
 
 --#assert ExtendReplace
 -- #assert DebugGets
@@ -161,6 +162,13 @@ export {
 		++ domainMakeDispatch(dr) wraps a dispatch vector
 		++ around a DomainRep.
 
+	-- Compiler-private scalar layout, attached without forcing the domain.
+	domainWithLayout!:	(Domain, Int) -> Domain;
+	domainLayout:		Domain -> Int;
+	-- Complete valid description for newer verified call transports. The
+	-- historical domainLayout retains its scalar-only compatibility contract.
+	domainDataLayout:	Domain -> Int;
+
 	domainAddExports!:	(DomainRep,
 				 Array Hash, Array Hash, Array Value) -> ();
 		++ domainAddExports!(dom, names, types, exports)
@@ -302,6 +310,9 @@ Domain: Conditional with {
 	resolve!:	(%, %) -> ();
 	reFill!:	(%, DispatchVector, DomainRep) -> ();
 	domainRep:	% -> DomainRep;
+	layout:		% -> Int;
+	dataLayout:	% -> Int;
+	withLayout!:	(%, Int) -> %;
 }
 == add {
 	Rep ==> Record (dispatcher:	DispatchVector, 
@@ -312,6 +323,12 @@ Domain: Conditional with {
 
 	domainRep  (td: %): DomainRep		== rep(td).domainRep;
 	dispatcher (td: %): DispatchVector	== rep(td).dispatcher;
+	layout(td: %): Int == scalarLayout dispatcher td;
+	dataLayout(td: %): Int == layout dispatcher td;
+	withLayout!(td: %, code: Int): % == {
+		rep(td).dispatcher := withLayout(dispatcher td, code);
+		td;
+	}
 
 	new (d: DomainRep) : % ==
 		per [axiomxlDispatchVector(), d];
@@ -325,7 +342,7 @@ Domain: Conditional with {
 	makeDummy(): % == per [dummyDispatchVector(), Nil DomainRep];
 
 	fill!(dom: %, val: %): () == {
-		rep(dom).dispatcher := dispatcher(val);
+		rep(dom).dispatcher := preserveLayout(dispatcher(val), dispatcher(dom));
 		rep(dom).domainRep  := domainRep(val);
 	}
 
@@ -337,7 +354,7 @@ Domain: Conditional with {
 	}
 
 	reFill!(dom: %, dv: DispatchVector, rp: DomainRep): () == {
-		rep(dom).dispatcher := dv;
+		rep(dom).dispatcher := preserveLayout(dv, dispatcher(dom));
 		rep(dom).domainRep  := rp;
 	}
 
@@ -346,7 +363,7 @@ Domain: Conditional with {
 		per [dispatcher td, domainRep td];
 
 	ncopy (dst: %, src: %) : () == {
-		rep(dst).dispatcher := rep(src).dispatcher;
+		rep(dst).dispatcher := preserveLayout(dispatcher(src), dispatcher(dst));
 		rep(dst).domainRep  := rep(src).domainRep;
 	}
 #endif
@@ -917,6 +934,10 @@ DispatchVector: Conditional with {
 	tag: 		% -> Int;
 	reserved:	% -> Reserved;
 	inheriter:	% -> DomInheritTo;
+	layout:		% -> Int;
+	scalarLayout:	% -> Int;
+	withLayout:	(%, Int) -> %;
+	preserveLayout:	(%, %) -> %;
 
 }
 == add {
@@ -941,6 +962,52 @@ DispatchVector: Conditional with {
 	hasher(dv: %): DomHasher == rep(dv).hasher;
 	namer(dv: %) : DomNamer  == rep(dv).namer;
 	inheriter(dv: %) : DomInheritTo  == rep(dv).inheriter;
+
+	-- Versioned immediate scalar codes: 1024 + FOAM carrier, with bit 8
+	-- for the foundational Generic Word representation. No managed pointer
+	-- is encoded here. This predicate is the implemented C/D call capability,
+	-- not the set of representations that can be described.
+	scalarCallLayout(code: Int): Bit ==
+		code = 1288 or (code >= 1025 and code <= 1031) or
+		(code >= 1108 and code <= 1115);
+	-- Existing FOAM carrier identities: data tags 0..14, Bits1..Bits128,
+	-- Ptr, RRec, Clos, BInt, Env, Rec/Arr/TR, Prog and tagged Box. These are
+	-- identities, not duplicated size, alignment, ABI or tracing tables.
+	validLayout(code: Int): Bit ==
+		scalarCallLayout(code) or (code >= 1024 and code <= 1038) or
+		code = 1041 or code = 1053 or code = 1054 or code = 1071 or
+		code = 1077 or (code >= 1096 and code <= 1098) or
+		code = 1106 or code = 1119;
+	layout(dv: %): Int == {
+		reserved(dv) = nil => ERROR "Missing DataType scalar layout";
+		code := reserved(dv) pretend Int;
+		not validLayout code => ERROR "Missing or invalid DataType scalar layout";
+		code;
+	}
+	scalarLayout(dv: %): Int == {
+		code := layout dv;
+		not scalarCallLayout(code) => ERROR "Unsupported DataType scalar layout for calling";
+		code;
+	}
+	withLayout(dv: %, code: Int): % == {
+		-- An erased Type interface preserves a producer's description.
+		-- It cannot invent one for an incomplete or legacy unqualified domain.
+		if code = -1288 then {
+			if reserved(dv) ~= nil then layout dv;
+			return dv;
+		}
+		not validLayout code => ERROR "Invalid DataType scalar layout";
+		reserved(dv) = (code pretend Reserved) => dv;
+		reserved(dv) ~= nil => ERROR "Conflicting DataType scalar layout";
+		-- Dispatch vectors are shared. Preserve every callback and the tag
+		-- in a type-owned copy, never update the original vector in place.
+		per [tag dv, namer dv, code pretend Reserved,
+		     getter dv, hasher dv, inheriter dv];
+	}
+	preserveLayout(dv: %, old: %): % == {
+		reserved(old) = nil => dv;
+		withLayout(dv, layout old);
+	}
 
 	-- Conditional operations.
 
@@ -1025,11 +1092,13 @@ CatObj: Conditional with {
 			DEBUG(PRINT() << "Found locally)");
 			val
 		}
-		i := 1;
+		i: RtCount := rtCountZero;
 		l := parentCount(cat);
+		stop: RtCount := rtCount(if l > 0 then l else 0);
 		DEBUG(PRINT() << "(Iterating " << l << " parents: ");
-		while i <= l repeat {
-			p := getParent(cat, i);
+		while rtCountLess(i,stop) repeat {
+			i := rtCountNext(i);
+			p := getParent(cat, rtCountInteger(i));
 			if p then {
 				val := getDefault!(p, pcent, nm, type, box);
 				val => {
@@ -1038,7 +1107,6 @@ CatObj: Conditional with {
 				}
 				DEBUG(PRINT() << " Failed))");
 			}
-			i := i + 1;
 		}
 		DEBUG(PRINT() << " Failed))");
 		nullBox();
@@ -1157,15 +1225,15 @@ CatRep: Conditional with {
 
 	addParents!(cat: %, prnts: Array CatObj): () == {
 		dom0 := dom(cat);
-		i := 0;
+		i: RtCount := rtCountZero;
 		for p: CatObj in prnts repeat {
 			if p then {
-				i := i + 1;
-				prnts.i := categoryBuild(p, dom0);
+				i := rtCountNext(i);
+				prnts(rtCountInteger(i)) := categoryBuild(p, dom0);
 			}
 		}
 		rep(cat).parents  := prnts;
-		rep(cat).nparents := i;
+		rep(cat).nparents := rtCountInteger(i);
 	}
 
 	addHashFn!(cat: %, fn: ()->Hash): () == {
@@ -1337,8 +1405,11 @@ PointerCatObj: with {
 	-- maybe should be lazier
 	build0(c: %, dom: Domain): CatObj == categoryBuild(deref c, dom);
 	
-	get0(c: %, pc: Domain, n1: Hash, n2: Hash, box: Box): Box == 
-		getDefault!(deref c, pc, n1, n2, box);
+	-- A lazy category denotes a template. Preserve deferral until lookup,
+	-- then bind it to the supplied context before preparing its defaults.
+	-- Hash/name queries above remain independent of an implementing domain.
+	get0(c: %, pc: Domain, n1: Hash, n2: Hash, box: Box): Box ==
+		getDefault!(categoryBuild(deref c, pc), pc, n1, n2, box);
 	
 	hash0(c: %): Hash == hash(deref c);
 
@@ -1541,8 +1612,12 @@ BasicTuple: BasicType with {
         import { PtrMagicEQ: (Ptr,Ptr) -> Boolean }  from Builtin ;
 	(a: %) = (b: %): Boolean == {
 		(length a) ~= (length b) => false;
-		for i in 1..length a repeat {
-			if not PtrMagicEQ( element(a,i) , element(b,i)) then return false
+		i: RtCount := rtCountZero;
+		n: RtCount := rtCount(length a);
+		while rtCountLess(i,n) repeat {
+			i := rtCountNext(i);
+			j := rtCountInteger(i);
+			if not PtrMagicEQ(element(a,j), element(b,j)) then return false
 		}
 		return true;
 	}
@@ -1563,9 +1638,12 @@ BasicTuple: BasicType with {
 		local result:SingleInteger := length(x);
 		local elem:SingleInteger;
 
-		for i in 1..length x repeat
+		i: RtCount := rtCountZero;
+		n: RtCount := rtCount(length x);
+		while rtCountLess(i,n) repeat
 		{
-			elem   := element(x,i) pretend SingleInteger;
+			i := rtCountNext(i);
+			elem   := element(x,rtCountInteger(i)) pretend SingleInteger;
 			result := xor(result, hash elem);
 		}
 
@@ -1613,9 +1691,13 @@ PtrCache: with {
 		--flag => val;
 		DEBUG(PRINT()<<NL()<<"Adding: "<<cache pretend SingleInteger
 		             <<key<<NL());
-		keys(cache).(posn(cache)+1) := key;
-		values(cache).(posn(cache)+1) := value;
-		rep(cache).posn := mod_+(posn(cache), 1, size(cache));
+		-- Valid cache positions are reduced residues, with size >= 1.
+		next: RtCount := rtCountNext(rtCount(posn(cache)));
+		index := rtCountInteger(next);
+		keys(cache).index := key;
+		values(cache).index := value;
+		rep(cache).posn := if rtCountLess(next,rtCount(size(cache)))
+			then index else 0;
 		value
 	}
 
@@ -1672,9 +1754,15 @@ CacheTable: BasicType with {
 		536870909, 1073741789, 2147483647, 4294967291
 	];
 	local lg(n: SingleInteger): SingleInteger == {
-		p := 1;
-		for i in 0.. repeat { if n <= p then return i; p := p + p; }
-		never
+		-- Called only with a bucket count from the 32-entry primes table.
+		p: RtCount := rtCountOne;
+		i: RtCount := rtCountZero;
+		limit: RtCount := rtCount(n);
+		while rtCountLess(p,limit) repeat {
+			p := Nat64__Add(p,p);
+			i := rtCountNext(i);
+		}
+		rtCountInteger(i);
 	}
 
 	-- Representation
@@ -1695,13 +1783,13 @@ CacheTable: BasicType with {
 
 	local inc!(t: %): () == {
 		import from SingleFloat;
-		rep(t).count := rep(t).count + 1;
+		rep(t).count := rtCountInteger(rtCountNext(rtCount(rep(t).count)));
 		if #t::SingleFloat/buckc(t)::SingleFloat > MaxLoad then
 			enlarge! t;
 	}
 	local dec!(t: %): () == {
 		import from SingleFloat;
-		rep(t).count := rep(t).count - 1;
+		rep(t).count := rtCountInteger(rtCountPrev(rtCount(rep(t).count)));
 		if #t::SingleFloat/buckc(t)::SingleFloat < MinLoad then
 			shrink! t;
 	}
@@ -1878,6 +1966,12 @@ domainMake(df: DomainFun DomainRep): Domain ==
 
 domainMakeDispatch(dr: DomainRep): Domain == 
 	new dr;
+
+domainWithLayout!(d: Domain, code: Int): Domain == withLayout!(d, code);
+
+domainLayout(d: Domain): Int == layout d;
+
+domainDataLayout(d: Domain): Int == dataLayout d;
 
 extendMakeDispatch(dr: DomainRep): Domain == 
 	newExtend dr;

@@ -16,87 +16,33 @@
 
 import from Machine;
 
-#if ALDOC
-\thistype{PackableType}
-\History{Manuel Bronstein}{14/6/2001}
-{adapted from DenseStorageCategory (axllib)}
-\Usage{\this: Category}
-\Descr{\this~is the category of types providing their own primitive packed
-arrays over themselves.
-You can use \altype{PackedPrimitiveArray}(T) as a packed alternative to
-\altype{PrimitiveArray}(T) whenever {\em T} provides such functions.}
-\begin{exports}
-\alexp{getPackedArray}: & (\altype{Pointer}, \altype{MachineInteger}) $\to$ \% &
-access an array element\\
-\alexp{newPackedArray}: & \altype{MachineInteger} $\to$ \altype{Pointer} &
-create an array\\
-\alexp{setPackedArray!}:
-& (\altype{Pointer}, \altype{MachineInteger}, \%) $\to$ () &
-changes an array element\\
-\end{exports}
-#endif
 
+-- Historical documentation: PackableType: Manuel Bronstein; 14/6/2001; adapted from
+-- DenseStorageCategory (axllib).
+-- Historical documentation: PrimitiveType: Manuel Bronstein; 28/9/98; created.
++++: Types providing primitive packed arrays of their own elements.
++++: PackedPrimitiveArray(T) can replace PrimitiveArray(T) when $T$ supplies these
++++: operations.
 define PackableType: Category == with {
+	+++: Returns the element at index $n$ of the primitive array at pointer $a$.
+	+++: Indexing starts at $0$.
 	getPackedArray: (Pointer, MachineInteger) -> %;
+	+++: Stores $x$ at index $n$ of the primitive array at pointer $a$. Indexing
+	+++: starts at $0$.
 	setPackedArray!: (Pointer, MachineInteger, %) -> ();
-#if ALDOC
-\alpage{getPackedArray,setPackedArray!}
-\altarget{getPackedArray}
-\altarget{setPackedArray!}
-\Usage{getPackedArray(a, n)\\ setPackedArray!(a, n, x)}
-\Signatures{
-getPackedArray: & (\altype{Pointer}, \altype{MachineInteger}) $\to$ \%\\
-setPackedArray!: & (\altype{Pointer}, \altype{MachineInteger}, \%) $\to$ ()\\
-}
-\Params{
-{\em a} & \altype{Pointer} & an array\\
-{\em n} & \altype{MachineInteger} & an index\\
-{\em x} & \% & a value\\
-}
-\Descr{getPackedArray(a, n) returns the element at position {\em n}
-in {\em a}, while setPackedArray!(a, n, x) sets the element at position {\em n}
-in {\em a}. Note that both functions are 0-indexed.}
-#endif
+	+++: Allocates primitive array storage for $n$ elements.
 	newPackedArray: MachineInteger -> Pointer;
-#if ALDOC
-\alpage{newPackedArray}
-\Usage{\name~n}
-\Signature{\altype{MachineInteger}}{\altype{Pointer}}
-\Params{{\em n} & \altype{MachineInteger} & a size\\ }
-\Retval{Returns an array for {\em n} elements}
-#endif
 }
 
-#if ALDOC
-\thistype{PrimitiveType}
-\History{Manuel Bronstein}{28/9/98}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of the most basic types.}
-\begin{exports}
-\alexp{$=$}: & (\%, \%) $\to$ \altype{Boolean} & equality test\\
-\alalias{\this}{$=$}{$\sim=$}:
-& (\%, \%) $\to$ \altype{Boolean} & inequality test\\
-\end{exports}
-#endif
 
++++: Basic types supporting equality and inequality tests.
 define PrimitiveType: Category == with {
+	+++: A true result guarantees that $a$ and $b$ represent the same element. A false
+	+++: result need not prove mathematical inequality when full equality is unavailable,
+	+++: but guarantees that they do not share the same memory location.
 	=: (%, %) -> Boolean;
+	+++: Returns the Boolean negation of the equality test $a=b$.
 	~=: (%, %) -> Boolean;
-#if ALDOC
-\alpage{$=$}
-\Usage{a = b\\ a $\sim=$ b}
-\Signatures{
-$=$: & (\%,\%) $\to$ \altype{Boolean}\\
-$\sim=$: & (\%,\%) $\to$ \altype{Boolean}\\
-}
-\Params{ {\em a, b} & \% & elements of the type\\ }
-\Retval{ If $a = b$ returns \true, then $a$ and $b$ are guaranteed to
-represent the same element of the type. The behavior if $a = b$ returns
-\false~depends on the type, since a full equality test might not be
-available. At least, it is guaranteed that $a$ and $b$ do not share the
-same memory location in that case. The semantics of $a~\sim= b$ is
-the boolean negation of $a = b$.}
-#endif
 	default { (a:%) ~= (b:%):Boolean == ~(a = b); }
 }
 
@@ -285,7 +231,6 @@ Pointer:  PrimitiveType with {
 	(a:%) ~= (b:%):Boolean	== (rep a ~= rep b)::Boolean;
 }
 
-+++ `Tuple(T)' provides functions for values of type `Tuple T'.
 extend Tuple(T: Type): with {
 	element: (%, MachineInteger) -> T;
 	dispose!: % -> ();

@@ -271,7 +271,8 @@ tcolEnsureColoursHP(void)
         no_colour = 0;
 
         /* Ensure all colour-pairs have sensible defaults */
-        for (i=0; i<sizeof(hp_cp)/sizeof(hp_cp[0]); i++) hp_cp[i] = (ColourHP)7;
+        for (i = 0; i < sizeof(hp_cp) / sizeof(hp_cp[0]); i++)
+                hp_cp[i] = (ColourHP) 7;
 
         /* If the environment variable is empty, use default colouring */
         if (!*envstr) {
@@ -413,25 +414,36 @@ tcolReadTermTags(MutString *pre, MutString *post, int n)
         FILE *handle;
         int i, patlen, class_, cmp = 1;
         char *src, *dst, *end, *nagterm, *naginfo;
-        char tag[21], pattern[103];
+        char tag[21];
+        MutString pattern;
 
         /* Check $ALDOR_TERM */
         nagterm = getenv("ALDOR_TERM");
         if (!nagterm) return; /* Set but no value */
-        (void)sprintf(pattern,"[%*s]",(int)strlen(nagterm),nagterm);
+        pattern = strPrintf("[%s]", nagterm);
         patlen = strlen(pattern);
 
         /* Check $ALDOR_TERMINFO */
         naginfo = getenv("ALDOR_TERMINFO");
-        if (!naginfo) return; /* Set but no value */
+        if (!naginfo) {
+                strFree(pattern);
+                return;
+        } /* Set but no value */
         handle = fileRdOpen(FileName::parseStatic(naginfo));
-        if (!handle) return; /* Unreadable */
+        if (!handle) {
+                strFree(pattern);
+                return;
+        } /* Unreadable */
 
         /* Scan for the text "[$ALDOR_TERM]" in file $ALDOR_TERMINFO */
         while (fgets(buffer,ALDOR_BUFSIZ,handle) &&
                 (cmp = strncmp(buffer,pattern,patlen)))
                 /*EMPTY*/ ;
-        if (cmp) return; /* EOF and terminal not found */
+        strFree(pattern);
+        if (cmp) {
+                fclose(handle);
+                return;
+        } /* EOF and terminal not found */
 
         /* Enable colouring */
         no_colour = 0;

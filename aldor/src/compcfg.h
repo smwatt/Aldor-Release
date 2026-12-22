@@ -21,6 +21,10 @@ extern void compCfgFini(void);
 extern MutString compCfgLookupString(String);
 extern bool   compCfgLookupBoolean(String);
 
+// Representation facts may select a target independently of the ABI profile.
+extern MutString compCfgLookupTargetString(String);
+extern bool      compCfgLookupTargetBoolean(String);
+
 extern void compCfgSetConfigFile(String);
 extern void compCfgSetSysName(String);
 

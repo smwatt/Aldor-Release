@@ -84,6 +84,18 @@ abPutUse(AbSyn absyn, AbUse context)
                 if (isFunnyColon(context, absyn, parent))
                         comsgWarning(absyn, ALDOR_W_FunnyColon);
                 break;
+          case AB_Splice:
+                  if (!parent || !abHasTag(parent, AB_Comma) ||
+                      (context != AB_Use_Value && context != AB_Use_RetValue &&
+                       context != AB_Use_NoValue))
+                          comsgError(
+                                  absyn, ALDOR_E_ExplicitMsg,
+                                  "A splice requires an argument or result list.");
+                  abPutUse(abArgv(absyn)[0], AB_Use_Value);
+                  break;
+          case AB_Paren:
+                abPutUse(absyn->abParen.expr,context);
+                break;
           case AB_Label:
                 abPutUse(absyn->abLabel.label, AB_Use_Label);
                 abPutUse(absyn->abLabel.expr,  context);

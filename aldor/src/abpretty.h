@@ -21,6 +21,10 @@
 #define ABPP_NOINDENT   (-1)
 
 extern MutString abPretty                  (AbSyn);
+// Observe complete identifier spellings in the ordinary printer's UTF-8 byte
+// output. Documentation can omit explicit with bodies without copying syntax.
+using AbPrettyObserver = void (*)(AbSyn, Length begin, Length end, bool declaration, void *context);
+extern MutString abPrettyObserved(AbSyn, AbPrettyObserver, void *context, bool elideWithBodies);
 extern MutString abPrettyClippedIn         (AbSyn, long clip, int indent);
 extern int    abPrettyPrint             (FILE *, AbSyn);
 extern int    abPrettyPrintClippedIn    (FILE *, AbSyn, long clip, int indent);

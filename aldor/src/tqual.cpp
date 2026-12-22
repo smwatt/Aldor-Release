@@ -15,6 +15,7 @@
 
 # include "axlobs.h"
 # include "spesym.h"
+# include "foamop.h"
 
 bool    tqDebug         = false;
 
@@ -230,7 +231,7 @@ tqGetBuiltinImports(Stab stab, TQual tq)
         /* Turn these symes into builtins */
         for (tsymes = listNil<Syme>; symes; symes = cdr(symes))
         {
-                FoamBValTag     bval;
+                AInt            bval;
                 Syme            syme = car(symes);
                 Symbol          sym = symeId(syme);
 
@@ -242,10 +243,21 @@ tqGetBuiltinImports(Stab stab, TQual tq)
 
                 /* Get the tag for this built-in (from fast info) */
                 bval = foamBValIdTag(sym);
+                if (bval == FOAM_BVAL_LIMIT) {
+                        FoamOp selector{};
+                        if (foamBuiltinForTarget(sym.string(), selector))
+                                bval = selector;
+                }
 
+                if (bval != FOAM_BVAL_LIMIT) {
+                        TForm signature = tfDefineeType(symeType(syme));
+                        if (tfIsAnyMap(signature))
+                                bval = foamBuiltinArity(FoamOp(bval),
+                                                        tfMapArgc(signature));
+                }
 
                 /* Safety check */
-                if ((bval == FOAM_BVAL_LIMIT) &&
+                if ((bval == FOAM_BVAL_LIMIT) && !foamModernStructuralBuiltin(sym.string()) &&
                         (sym != ssymArrNew) &&
                         (sym != ssymArrElt) &&
                         (sym != ssymArrSet) &&

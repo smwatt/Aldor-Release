@@ -14,7 +14,7 @@
 set -euo pipefail
 ROOT=${1:?usage: runtime-smoke.sh ALDORROOT}
 export ALDORROOT="$ROOT"
-work="$ROOT/runtime-smoke"
+work="${2:-$ROOT/runtime-smoke}"
 rm -rf "$work"; mkdir -p "$work"
 export PATH="$ROOT/bin:$ROOT/toolbin:$PATH"
 
@@ -38,7 +38,7 @@ SRC
     fi
     (cd "$work" && aldor -grun "$@" "${src##*/}") \
         >"$work/$name.out" 2>"$work/$name.err" || return 1
-    grep -qx '42' "$work/$name.out"
+    [ ! -s "$work/$name.err" ] && grep -qx '42' "$work/$name.out"
 }
 
 status=0

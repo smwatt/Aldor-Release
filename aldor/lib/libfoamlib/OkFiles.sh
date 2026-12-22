@@ -1,4 +1,4 @@
-IncSrcs="foamlib.as"
+IncSrcs="foamlib.as foamcount.as"
 AXL0Srcs="
 	lang.as machine.as basic.as foamcat.as tuple.as gener.as 
 	boolean.as segment.as sinteger.as sfloat.as pointer.as char.as 

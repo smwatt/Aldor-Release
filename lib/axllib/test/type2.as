@@ -6,11 +6,13 @@
 #include "axllib"
 
 Ag ==> (S: BasicType) -> LinearAggregate S
+-- Map domains are invariant; List accepts Type, Array accepts BasicType.
+GenericAg ==> (S: Type) -> LinearAggregate S;
 
 MyPackage: with 
-	SwapPackage: (X: Ag, Y: Ag) -> (S: BasicType) -> with (swap: X Y S -> Y X S)
+	SwapPackage: (X: Ag, Y: GenericAg) -> (S: BasicType) -> with (swap: X Y S -> Y X S)
  == add 
-	SwapPackage(X: Ag, Y: Ag)(S: BasicType): with (swap: X Y S -> Y X S)
+	SwapPackage(X: Ag, Y: GenericAg)(S: BasicType): with (swap: X Y S -> Y X S)
 	    == add
 		swap(xys: X Y S): Y X S == 
 			[[s for s: S in y]$X(S) for y: Y S in xys]$Y(X(S))

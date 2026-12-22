@@ -283,7 +283,10 @@ cfgKeyNameValue(MutString str)
         cstrParseUnquoted(str, &argc, &argv);
         if (argc != 1) {
                 printf("Bad identifier format: `%s'\n", str);
-                { static char empty[] = ""; return empty; }
+                {
+                        static char empty[] = "";
+                        return empty;
+                }
         }
 
         str = argv[0];

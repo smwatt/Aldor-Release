@@ -7,109 +7,50 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{Resultant}
-\History{Thom Mulders}{25 June 96}{created}
-\Usage{import from \this(R,P)}
-\Params{
-{\em R} & \astype{IntegralDomain} & Coefficient ring for the polynomials\\
-{\em P} & \astype{UnivariatePolynomialAlgebra0} R & A polynomial ring\\
-}
-\begin{exports}
-\asexp{lastSPRS}: & (P,P) $\to$ P & last non-zero remainder in the SPRS\\
-\asexp{extendedLastSPRS}:
-& (P,P) $\to$ (P,P,P) & extended last non-zero remainder in the SPRS\\
-\asexp{resultant}: & (P,P) $\to$ R & polynomial resultant\\
-\asexp{SPRS}:
-& (P,P) $\to$ \astype{List} P & Subresultant Polynomial Remainder Sequence\\
-\asexp{subResultantGcd}: & (P,P) $\to$ P & GCD\\
-\end{exports}
-\Descr{
-\this(R,P) implements polynomial resultant computations.
-}
-#endif
 
+-- Historical documentation: Resultant: Thom Mulders; 25 June 96; created.
++++: Resultant(R,P) implements polynomial resultant computations.
++++:
++++: $R$ denotes coefficient ring for the polynomials. $P$ denotes a polynomial
++++: ring.
 Resultant(R:IntegralDomain,P:UnivariatePolynomialAlgebra0 R ): with {
 
+	+++: lastSPRS(a,b) returns the last non-zero remainder in the subresultant polynomial
+	+++: remainder sequence of a and b. a and b both should be non-zero and $\deg(a)$
+	+++: should be at least $\deg(b)$.
+	+++:
+	+++: $a,b$ denote two polynomials.
 	lastSPRS: (P,P) -> P;
-#if ALDOC
-\aspage{lastSPRS}
-\Usage{\name(a,b)}
-\Signature{(P,P)}{P}
-\Params{
-{\em a,b} & P & Two polynomials\\
-}
-\Descr{
-\name(a,b) returns the last non-zero remainder in the subresultant
-polynomial remainder sequence of {\em a} and {\em b}. {\em a} and
-{\em b} both should be non-zero and $\deg(a)$ should be at least
-$\deg(b)$.
-}
-#endif
 
+	+++: extendedLastSPRS(a,b) returns $(r,s,t)$, where $r$ is the last non-zero
+	+++: remainder in the subresultant polynomial remainder sequence of a and b and $s,t$
+	+++: are polynomials such that $r=sa+tb$. a and b both should be non-zero and
+	+++: $\deg(a)$ should be at least $\deg(b)$.
+	+++:
+	+++: $a,b$ denote two polynomials.
 	extendedLastSPRS: (P,P) -> (P,P,P);
-#if ALDOC
-\aspage{extendedLastSPRS}
-\Usage{\name(a,b)}
-\Signature{(P,P)}{(P,P,P)}
-\Params{
-{\em a,b} & P & Two polynomials\\
-}
-\Descr{
-\name(a,b) returns $(r,s,t)$, where $r$ is the last non-zero remainder in the
-subresultant polynomial remainder sequence of {\em a} and {\em b} and $s,t$ are
-polynomials such that $r=sa+tb$. {\em a} and
-{\em b} both should be non-zero and $\deg(a)$ should be at least
-$\deg(b)$.
-}
-#endif
 
+	+++: resultant(a,b) returns the resultant of a and b. a and b both should be non-zero.
+	+++:
+	+++: $a,b$ denote two polynomials.
 	resultant: (P,P) -> R;
-#if ALDOC
-\aspage{resultant}
-\Usage{\name(a,b)}
-\Signature{(P,P)}{R}
-\Params{
-{\em a,b} & P & Two polynomials\\
-}
-\Descr{
-\name(a,b) returns the resultant of {\em a} and {\em b}. {\em a} and
-{\em b} both should be non-zero. 
-}
-#endif
 
+	+++: SPRS(a,b) returns the list of remainders in the subresultant polynomial remainder
+	+++: sequence of a and b. a and b both should be non-zero and $\deg(a)$ should be at
+	+++: least $\deg(b)$. The list has increasing degree, i.e. the first element in the
+	+++: list is the last remainder in the remainder sequence.
+	+++:
+	+++: $a,b$ denote two polynomials.
 	SPRS: (P,P) -> List P;
-#if ALDOC
-\aspage{SPRS}
-\Usage{\name(a,b)}
-\Signature{(P,P)}{\astype{List} P}
-\Params{
-{\em a,b} & P & Two polynomials\\
-}
-\Descr{
-\name(a,b) returns the list of remainders in the subresultant
-polynomial remainder sequence of {\em a} and {\em b}. {\em a} and
-{\em b} both should be non-zero and $\deg(a)$ should be at least
-$\deg(b)$. The list has increasing degree, i.e. the first element in
-the list is the last remainder in the remainder sequence.
-}
-#endif
 
 	if R has GcdDomain then {
+		+++: subResultantGcd(a,b) returns the last non-zero remainder in the subresultant
+		+++: polynomial remainder sequence of either a and b or b and a. If R is a Gcd domain,
+		+++: this is then $\gcd(a, b)$. Also returns $\gcd(a,b)$ if either $a = 0$ or
+		+++: $b = 0$.
+		+++:
+		+++: $a,b$ denote two polynomials.
 		subResultantGcd: (P,P) -> P;
-#if ALDOC
-\aspage{subResultantGcd}
-\Usage{\name(a,b)}
-\Signature{(P,P)}{P}
-\Params{
-{\em a,b} & P & Two polynomials\\
-}
-\Descr{
-\name(a,b) returns the last non-zero remainder in the subresultant
-polynomial remainder sequence of either {\em a} and {\em b} or {\em b} and
-{\em a}. If R is a Gcd domain, this is then $\gcd(a, b)$. Also returns
-$\gcd(a,b)$ if either $a = 0$ or $b = 0$.}
-#endif
 	}
 
 } == add {

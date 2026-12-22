@@ -21,6 +21,9 @@
  *            Shouldn't need this!! SMW
  */
 #include <stdint.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,9 +41,73 @@ typedef void  *Ptr;
 
 typedef Ptr       FiNil;
 typedef unsigned long int  FiWord;
+#define FI_THREAD_LOCAL __thread
+struct fiFluidStack;
+struct _FiState;
+struct _FiDynamicScope;
+struct _FiClos;
+typedef struct fiFluidStack    *FiFluidStack;
+typedef struct _FiDynamicScope *FiDynamicScope;
+typedef struct _FiState        *FiState;
+typedef FiState                 FiStateChain;
+typedef struct _FiClos         *FiClos;
+/* Common per-native-thread state. Strategy C transfer areas are transient:
+ * generated C publishes immediately before transfer and captures on entry. */
+typedef struct _FiThreadState {
+        FiWord        argBuffer[FI_GENERIC_TRANSFER_WORDS];
+        FiWord       *exceptionalBuffer;
+        unsigned long exceptionalCapacity;
+        /* Opaque active interpreter execution/snapshot, when linked in. */
+        void *interpreterContext;
+        /* Reusable interpreter snapshots; grows with nesting depth only. */
+        void *interpreterStateFreeList;
+        /* Dynamic execution state is native-thread-owned. These chains may
+         * contain jmp_buf targets and therefore must never cross threads. */
+        FiFluidStack fluidStack;
+        FiStateChain stateChain;
+        /* Ordered dynamic obligations. Separately allocated records remain
+         * valid when longjmp crosses their creating C activation. */
+        FiDynamicScope dynamicScopes;
+        FiClos         exceptionHandlers[2];
+        void (*interpreterExceptionHandler)(char *, void *);
+} FiThreadState;
+extern FI_THREAD_LOCAL FiThreadState fiThreadState;
+#define fiExceptionHandler (fiThreadState.interpreterExceptionHandler)
+/* Grow only. Return publication never changes the extra-call hysteresis. */
+extern void fiMustTailEnsureExceptionalBuffer(unsigned long words);
+/* Caller-managed extra transport. Neither the fixed area nor a FOAM object
+ * acquires management metadata. The address of the existing TLS pointer is
+ * stable even when its backing allocation moves. */
+#define FI_GENERIC_CALLER_SPILL 1
+#define FI_GENERIC_SPILL_MIN_WORDS 128UL
+#define FI_GENERIC_SPILL_SHRINK_INTERVAL 32UL
+extern FI_THREAD_LOCAL unsigned long fiMustTailExtraLowDemandCount;
+extern void fiMustTailPrepareExtraBuffer(unsigned long words);
+static inline FiWord **
+fiMustTailExtraBufferRef(void)
+{
+        return &fiThreadState.exceptionalBuffer;
+}
+#ifdef ALDOR_SPILL_TESTING
+typedef struct _FiSpillTestStats {
+        unsigned long allocationAttempts, allocations, growths, shrinks,
+                peakCapacity;
+        unsigned long capacity, lowDemandCount;
+        unsigned long growOnlyCalls, prepareCalls;
+} FiSpillTestStats;
+extern void fiMustTailSpillTestReset(void);
+extern void fiMustTailSpillTestGetStats(FiSpillTestStats *);
+extern void fiMustTailSpillTestFailNextAllocation(void);
+extern void fiMustTailSpillTestForceMovingAllocation(int);
+#endif
+/* Referenced once by each -Qmusttail generated module. A missing symbol makes
+ * an experimental object fail to link against an incompatible runtime. */
+extern void FI_GENERIC_ABI_GUARD_NAME(void);
 typedef long int  FiArb;
 typedef Ptr       FiPtr;
-typedef long      FiBool; /* Fortran-77 compatability */
+typedef long FiBool; /* Word-sized logical value; preserve the Fortran ABI. */
+typedef char FiBoolRequiresWordStorage[(sizeof(FiBool)==sizeof(FiWord)) ? 1 : -1];
+typedef char FiWordRequiresGenericAbiWidth[(CHAR_BIT*sizeof(FiWord)==FI_GENERIC_ABI_WORD_BITS) ? 1 : -1];
 typedef unsigned char FiByte;
 typedef short     FiHInt;
 typedef long      FiSInt;
@@ -74,6 +141,350 @@ typedef float   FiSFlo;
 typedef double    FiDFlo;
 typedef Ptr       (*FiFun)(void);
 
+/* Build 36.3 uninterpreted scalar carriers. No pointer/root ABI is changed. */
+#include "foamc_types.h"
+#define FOAM_BOX_NO_LEGACY_TYPE_ALIAS 1
+#include "foam_box.h"
+#undef FOAM_BOX_NO_LEGACY_TYPE_ALIAS
+typedef FoamBoxWord FiBox;
+/* B41.0a: the target C compiler checks the selected physical Box adapter.
+ * Current LoBox/NanBox encodings are 64-bit only; reject a mismatched Word
+ * rather than silently declaring that every FOAM Box has that fixed width. */
+typedef char FiBoxRequiresTargetWordStorage[(sizeof(FiBox) == sizeof(FiWord))
+                                                    ? 1
+                                                    : -1];
+
+/* Milestone 4 integrates tagged references into the existing 64-bit BTree
+ * conservative collector. Other Store backends and 32-bit targets retain the
+ * explicit safety gate; this is not a user-selectable unsafe opt-in. */
+#if UINTPTR_MAX == UINT64_MAX && (!defined(STO_USE) || STO_USE == 1)
+# define FI_NATIVE_MANAGED_BOXES 1
+#else
+# define FI_NATIVE_MANAGED_BOXES 0
+#endif
+extern FiBool fiNativeManagedBoxesSupported(void);
+
+#if FOAM_BOX_REP == FOAM_BOX_LOBOX
+# define FI_BOX_FN_BOX(name)   fiBox##name##_LoBox
+# define FI_BOX_FN_UNBOX(name) fiUnbox##name##_LoBox
+# define FI_BOX_FN_IS(name)    fiIsBox##name##_LoBox
+# define FI_BOX_CFN_BOX(name)   "fiBox" #name "_LoBox"
+# define FI_BOX_CFN_UNBOX(name) "fiUnbox" #name "_LoBox"
+# define FI_BOX_CFN_IS(name)    "fiIsBox" #name "_LoBox"
+#else
+# define FI_BOX_FN_BOX(name)   fiBox##name##_NanBoxU48
+# define FI_BOX_FN_UNBOX(name) fiUnbox##name##_NanBoxU48
+# define FI_BOX_FN_IS(name)    fiIsBox##name##_NanBoxU48
+# define FI_BOX_CFN_BOX(name)   "fiBox" #name "_NanBoxU48"
+# define FI_BOX_CFN_UNBOX(name) "fiUnbox" #name "_NanBoxU48"
+# define FI_BOX_CFN_IS(name)    "fiIsBox" #name "_NanBoxU48"
+#endif
+
+/* REP1: target-dependent constants, not the historical binary32 FiSFlo size. */
+#define fiSFixBits() ((FiSInt)FOAM_BOX_SFIX_BITC)
+#define fiSFloBits() ((FiSInt)FOAM_BOX_SFLO_BITC)
+
+#define FI_BOX_DECLARE(name, type) \
+        extern FiBox   FI_BOX_FN_BOX(name)(type); \
+        extern type    FI_BOX_FN_UNBOX(name)(FiBox); \
+        extern FiBool  FI_BOX_FN_IS(name)(FiBox)
+FI_BOX_DECLARE(Bits32, FiBits32);
+FI_BOX_DECLARE(Int32, FiBits32);
+FI_BOX_DECLARE(Flo32, FiSFlo);
+FI_BOX_DECLARE(Bits128, FiBits128);
+FI_BOX_DECLARE(Bits64, FiBits64);
+FI_BOX_DECLARE(Int64, FiBits64);
+FI_BOX_DECLARE(Nat64, FiBits64);
+FI_BOX_DECLARE(Flo64, FiDFlo);
+#define FI_BOX_DECLARE_BOUND(name, type) extern FiBox FI_BOX_FN_BOX(name)(type)
+FI_BOX_DECLARE_BOUND(Box32Bits64, FiBits64);
+FI_BOX_DECLARE_BOUND(Box32Int64, FiBits64);
+FI_BOX_DECLARE_BOUND(Box32Nat64, FiBits64);
+FI_BOX_DECLARE_BOUND(Box32Flo64, FiDFlo);
+FI_BOX_DECLARE_BOUND(Box32Bits128, FiBits128);
+FI_BOX_DECLARE_BOUND(Box64Bits128, FiBits128);
+#undef FI_BOX_DECLARE_BOUND
+/* FOAM_Rec with no format uses the existing FiWord carrier in generated C. */
+FI_BOX_DECLARE(Rec, FiWord);
+#undef FI_BOX_DECLARE
+/* Generated C is selected by its compiler. Declare both ABIs so a mismatched
+ * runtime reaches the linker's representation-suffixed symbol check. */
+#define FI_BOX_DECLARE_BOTH(name, type) \
+        extern FiBox fiBox##name##_LoBox(type); \
+        extern type fiUnbox##name##_LoBox(FiBox); \
+        extern FiBool fiIsBox##name##_LoBox(FiBox); \
+        extern FiBox fiBox##name##_NanBoxU48(type); \
+        extern type fiUnbox##name##_NanBoxU48(FiBox); \
+        extern FiBool fiIsBox##name##_NanBoxU48(FiBox)
+#if FOAM_BOX_REP == FOAM_BOX_LOBOX
+# define FI_PAIR_FN(name) fi##name##_LoBox
+#else
+# define FI_PAIR_FN(name) fi##name##_NanBoxU48
+#endif
+FI_BOX_DECLARE_BOTH(Bits32, FiBits32);
+FI_BOX_DECLARE_BOTH(Int32, FiBits32);
+FI_BOX_DECLARE_BOTH(Flo32, FiSFlo);
+FI_BOX_DECLARE_BOTH(Bits128, FiBits128);
+FI_BOX_DECLARE_BOTH(Bits64, FiBits64);
+FI_BOX_DECLARE_BOTH(Int64, FiBits64);
+FI_BOX_DECLARE_BOTH(Nat64, FiBits64);
+FI_BOX_DECLARE_BOTH(Flo64, FiDFlo);
+/* Generated modules using these visible primitive implementations retain an
+ * existing representation-suffixed runtime reference in their initializer.
+ * Invalid unboxing follows the same runtime error path as an ordinary call. */
+static inline FiBox
+fiBoxInt32Inline(FiBits32 value)
+{
+        FoamBoxWord box;
+        if (foamBoxOfInt32Bits(value, &box) != FOAM_BOX_OK)
+                return FI_BOX_FN_BOX(Int32)(value);
+        return box;
+}
+static inline FiBits32
+fiUnboxInt32Inline(FiBox box)
+{
+        uint32_t value;
+        return foamBoxAsInt32Bits(box, &value) ? value
+                                               : FI_BOX_FN_UNBOX(Int32)(box);
+}
+static inline FiBool
+fiIsBoxInt32Inline(FiBox box)
+{
+        uint32_t value;
+        return foamBoxAsInt32Bits(box, &value);
+}
+/* Signed immediate representation boundary. Native Box/Word are currently64
+ * bits by the existing runtime contract. Word is a bit carrier, not Int64 Box. */
+static inline void
+fiTryBoxIDataInline(FiWord bits, FiBox *box, FiBool *valid)
+{
+        int64_t     value;
+        FoamBoxWord result = 0;
+        memcpy(&value, &bits, sizeof(value));
+        *valid = foamBoxOfIData(value, &result) == FOAM_BOX_OK;
+        *box = *valid ? result : 0;
+}
+static inline FiWord
+fiUnboxIDataInline(FiBox box)
+{
+        int64_t value;
+        if (foamBoxAsIData(box, &value))
+                return (FiWord) (uint64_t) value;
+        /* Non-IData always fails the established Int32 type-error path. */
+        return (FiWord) FI_BOX_FN_UNBOX(Int32)(box);
+}
+static inline FiBool
+fiIsBoxIDataInline(FiBox box)
+{
+        return foamBoxTag(box) == FOAM_BOX_IDATA;
+}
+#define FI_BOX_DECLARE_BOUND_BOTH(name, type) \
+        extern FiBox fiBox##name##_LoBox(type); \
+        extern FiBox fiBox##name##_NanBoxU48(type)
+FI_BOX_DECLARE_BOUND_BOTH(Box32Bits64, FiBits64);
+FI_BOX_DECLARE_BOUND_BOTH(Box32Int64, FiBits64);
+FI_BOX_DECLARE_BOUND_BOTH(Box32Nat64, FiBits64);
+FI_BOX_DECLARE_BOUND_BOTH(Box32Flo64, FiDFlo);
+FI_BOX_DECLARE_BOUND_BOTH(Box32Bits128, FiBits128);
+FI_BOX_DECLARE_BOUND_BOTH(Box64Bits128, FiBits128);
+#undef FI_BOX_DECLARE_BOUND_BOTH
+
+/* Pair references are directly represented by MNode/code-6 Box words. */
+#define FI_PAIR_DECLARE_BOTH(name, result, args) \
+        extern result fi##name##_LoBox args; \
+        extern result fi##name##_NanBoxU48 args
+FI_PAIR_DECLARE_BOTH(Pair_New, FiBox, (FiBox, FiBox));
+FI_PAIR_DECLARE_BOTH(Pair_Car, FiBox, (FiBox));
+FI_PAIR_DECLARE_BOTH(Pair_Cdr, FiBox, (FiBox));
+FI_PAIR_DECLARE_BOTH(Pair_SetCar, void, (FiBox, FiBox));
+FI_PAIR_DECLARE_BOTH(Pair_SetCdr, void, (FiBox, FiBox));
+FI_PAIR_DECLARE_BOTH(BoxPair, FiBox, (FiBox));
+FI_PAIR_DECLARE_BOTH(UnboxPair, FiBox, (FiBox));
+FI_PAIR_DECLARE_BOTH(IsBoxPair, FiBool, (FiBox));
+#undef FI_PAIR_DECLARE_BOTH
+/* FOAM Arr references are directly represented by MNode/code-7 Box words. */
+#define FI_ARRBOX_DECLARE(name, result, args) \
+        extern result fi##name##_LoBox args; \
+        extern result fi##name##_NanBoxU48 args
+FI_ARRBOX_DECLARE(BoxArr, FiBox, (FiArr));
+FI_ARRBOX_DECLARE(UnboxArr, FiArr, (FiBox));
+FI_ARRBOX_DECLARE(IsBoxArr, FiBool, (FiBox));
+#undef FI_ARRBOX_DECLARE
+#if FOAM_BOX_REP == FOAM_BOX_LOBOX
+# define FI_ARRBOX_FN(name) fi##name##_LoBox
+#else
+# define FI_ARRBOX_FN(name) fi##name##_NanBoxU48
+#endif
+/* FOAM Het (historical RRec) references use MNode/code-4. */
+#define FI_HETBOX_DECLARE(name, result, args) \
+        extern result fi##name##_LoBox args; \
+        extern result fi##name##_NanBoxU48 args
+FI_HETBOX_DECLARE(BoxHet, FiBox, (FiRRec));
+FI_HETBOX_DECLARE(UnboxHet, FiRRec, (FiBox));
+FI_HETBOX_DECLARE(IsBoxHet, FiBool, (FiBox));
+#undef FI_HETBOX_DECLARE
+#if FOAM_BOX_REP == FOAM_BOX_LOBOX
+# define FI_HETBOX_FN(name) fi##name##_LoBox
+#else
+# define FI_HETBOX_FN(name) fi##name##_NanBoxU48
+#endif
+/* FOAM Gar (historical TR) references use MNode/code-3. */
+#define FI_GARBOX_DECLARE(name, result, args) \
+        extern result fi##name##_LoBox args; \
+        extern result fi##name##_NanBoxU48 args
+/* TR's format-specific C struct is erased to Word at an untyped BCall. */
+FI_GARBOX_DECLARE(BoxGar, FiBox, (FiWord));
+FI_GARBOX_DECLARE(UnboxGar, FiTR, (FiBox));
+FI_GARBOX_DECLARE(IsBoxGar, FiBool, (FiBox));
+#undef FI_GARBOX_DECLARE
+#if FOAM_BOX_REP == FOAM_BOX_LOBOX
+# define FI_GARBOX_FN(name) fi##name##_LoBox
+#else
+# define FI_GARBOX_FN(name) fi##name##_NanBoxU48
+#endif
+FI_BOX_DECLARE_BOTH(Rec, FiWord);
+#undef FI_BOX_DECLARE_BOTH
+/* LLP64 needs an explicit legacy/native ABI adapter, not a typedef change. */
+typedef char FiBitsRequiresBinaryStorage
+        [(sizeof(float) == 4 && sizeof(double) == 8 && CHAR_BIT == 8) ? 1 : -1];
+typedef char
+        FiWordRequiresNativeWidth[(sizeof(FiWord) == sizeof(void *)) ? 1 : -1];
+
+static inline FiBits128
+fiBits128Make(uint64_t lo, uint64_t hi)
+{
+        FiBits128 v;
+        v.lo = lo;
+        v.hi = hi;
+        return v;
+}
+static inline FiBits128 fiBitsFrom64(uint64_t x) { return fiBits128Make(x, 0); }
+static inline FiBits128 fiBitsMask(unsigned width, FiBits128 v)
+{
+        if (width < 64) {
+                v.lo &= (UINT64_C(1) << width) - 1;
+                v.hi = 0;
+        }
+        else if (width == 64) v.hi = 0;
+        return v;
+}
+/* op: and/or/xor/not/eq/sign-extension/zero-extension. Widths are checked in IR. */
+static inline FiBits128
+fiBitsOperation(unsigned width, unsigned op, unsigned sourceWidth, FiBits128 a,
+                FiBits128 b)
+{
+        FiBits128 v = a;
+        switch (op) {
+        case 0:
+                v.lo &= b.lo;
+                v.hi &= b.hi;
+                break;
+        case 1:
+                v.lo |= b.lo;
+                v.hi |= b.hi;
+                break;
+        case 2:
+                v.lo ^= b.lo;
+                v.hi ^= b.hi;
+                break;
+        case 3:
+                v.lo = ~v.lo;
+                v.hi = ~v.hi;
+                break;
+        case 4:
+                v = fiBitsFrom64(a.lo == b.lo && a.hi == b.hi);
+                break;
+        case 5:
+                if (sourceWidth < 64 && ((a.lo >> (sourceWidth - 1)) & 1)) {
+                        v.lo |= ~((UINT64_C(1) << sourceWidth) - 1);
+                        v.hi = UINT64_MAX;
+                }
+                else if (sourceWidth == 64 && (a.lo >> 63))
+                        v.hi = UINT64_MAX;
+                break;
+        case 6:
+                break;
+        }
+        return fiBitsMask(width, v);
+}
+/* Local byte copy avoids importing libc string prototypes into generated C. */
+static inline void
+fiBitsCopyBytes(void *to, const void *from, unsigned n)
+{
+        unsigned char       *d = (unsigned char *) to;
+        const unsigned char *s = (const unsigned char *) from;
+        unsigned             i;
+        for (i = 0; i < n; ++i)
+                d[i] = s[i];
+}
+static inline FiBits32
+fiBits32FromSFlo(FiSFlo f)
+{
+        FiBits32 v;
+        fiBitsCopyBytes(&v, &f, sizeof(v));
+        return v;
+}
+static inline FiSFlo
+fiSFloFromBits32(FiBits32 v)
+{
+        FiSFlo f;
+        fiBitsCopyBytes(&f, &v, sizeof(f));
+        return f;
+}
+static inline FiBits64
+fiBits64FromDFlo(FiDFlo f)
+{
+        FiBits64 v;
+        fiBitsCopyBytes(&v, &f, sizeof(v));
+        return v;
+}
+static inline FiDFlo
+fiDFloFromBits64(FiBits64 v)
+{
+        FiDFlo f;
+        fiBitsCopyBytes(&f, &v, sizeof(f));
+        return f;
+}
+static inline FiBits1
+fiBits1Value(uint64_t v)
+{
+        return (FiBits1) (v & 1);
+}
+static inline FiBits2
+fiBits2Value(uint64_t v)
+{
+        return (FiBits2) (v & 3);
+}
+static inline FiBits4
+fiBits4Value(uint64_t v)
+{
+        return (FiBits4) (v & 15);
+}
+static inline FiWord
+fiBitsBooleanValue(FiBool v)
+{
+        return v != 0;
+}
+static inline FiBool
+fiBitsNonzero(FiBits128 v)
+{
+        return v.lo != 0 || v.hi != 0;
+}
+static inline FiHInt
+fiBitsToHInt(uint64_t bits)
+{
+        unsigned short v = (unsigned short) bits;
+        return v <= SHRT_MAX ? (FiHInt) v
+                             : (FiHInt) (-1 - (FiHInt) (unsigned short) ~v);
+}
+/* Sign interpretation without implementation-defined unsigned-to-signed casts. */
+static inline FiSInt
+fiBitsToSInt(uint64_t v)
+{
+        FiWord w = (FiWord) v;
+        return w <= (FiWord) LONG_MAX ? (FiSInt) w : -1 - (FiSInt) (~w);
+}
+
 /*
  * Word-sized adapters used explicitly by the Aldor runtime interface.
  * Implementations live in foam_c.cpp so this generated-C ABI header does not
@@ -91,7 +502,6 @@ extern FiWord fiFtell      (FiWord);
 
 extern FiWord fiPowf  (FiWord, FiWord);
 extern void   fiSystemVoid(FiWord);
-
 
 /* When adding FiInt8 etc, please implement fiArrNew_Int8 too! */
 
@@ -111,11 +521,177 @@ typedef struct _FiEnv {
         FiWord  info;
 } *FiEnv;
 
+/* Experimental generic closure entry: one environment and N word slots. */
+typedef FiWord (*FiGenericEntry)(FiEnv, FiWord, FiWord, FiWord);
+
 /* If you change this then change StoFiClos as well */
-typedef struct _FiClos {
+struct _FiClos {
         FiEnv   env;
         FiProg  prog;
-} *FiClos;
+};
+
+struct progInfo;
+struct fintUnit;
+struct mFmt;
+
+/* Canonical slot type for experimental shared captured environments.  Its
+ * size and alignment intentionally match the interpreter's dataObj union;
+ * generated C environment levels use arrays/records of these cells instead
+ * of narrower scalar fields when -Qmusttail is enabled. */
+typedef union FiEnvCell FiEnvCell;
+union FiEnvCell {
+        FiNil           _fiNil;
+        FiWord          fiWord;
+        FiBox           fiBox;
+        FiBits1         fiBits1;
+        FiBits2         fiBits2;
+        FiBits4         fiBits4;
+        FiBits8         fiBits8;
+        FiBits16        fiBits16;
+        FiBits32        fiBits32;
+        FiBits64        fiBits64;
+        FiBits128       fiBits128;
+        FiArb           fiArb;
+        FiPtr           fiPtr;
+        FiBool          fiBool;
+        FiByte          fiByte;
+        FiHInt          fiHInt;
+        FiSInt          fiSInt;
+        FiChar          fiChar;
+        FiArr           fiArr;
+        FiRec           fiRec;
+        FiTR            fiTR;
+        FiWord          fiProgPos;
+        FiClos          fiClos;
+        FiEnv           fiEnv;
+        FiBInt          fiBInt;
+        FiSFlo          fiSFlo;
+        FiDFlo          fiDFlo;
+        FiProg          fiProg;
+        FiPtr           fiFluid;
+        FiEnvCell      *ptr;
+        FiWord         *labels;
+        struct progInfo *progInfo;
+        struct fintUnit *fiUnit;
+        struct mFmt     *mFmt;
+};
+
+/* Bounded DataType temporaries reuse the established interpreter/environment
+ * cell. No allocation, pointer to a temporary, or closure-layout change. The
+ * canonical payload is low word first, with unused high bits cleared. */
+typedef FiEnvCell FiRepCell;
+#define FI_REP_CELL_SCALAR(name, type, encode, decode) \
+static inline FiRepCell fiRepCellFrom##name(type value) { \
+        FiRepCell cell; \
+        cell.fiBits128.lo = (encode); \
+        cell.fiBits128.hi = 0; \
+        return cell; \
+} \
+static inline type fiRepCellTo##name(FiRepCell cell) { return (decode); }
+FI_REP_CELL_SCALAR(Word, FiWord, value, (FiWord)cell.fiBits128.lo)
+FI_REP_CELL_SCALAR(Box, FiBox, value, (FiBox)cell.fiBits128.lo)
+FI_REP_CELL_SCALAR(Bool, FiBool, value != 0, cell.fiBits128.lo != 0)
+FI_REP_CELL_SCALAR(Char, FiChar, (unsigned char)value, (FiChar)cell.fiBits128.lo)
+FI_REP_CELL_SCALAR(Byte, FiByte, value, (FiByte)cell.fiBits128.lo)
+FI_REP_CELL_SCALAR(HInt, FiHInt, (unsigned short)value, fiBitsToHInt(cell.fiBits128.lo))
+FI_REP_CELL_SCALAR(SInt, FiSInt, (FiWord)value, fiBitsToSInt(cell.fiBits128.lo))
+FI_REP_CELL_SCALAR(SFlo, FiSFlo, fiBits32FromSFlo(value), fiSFloFromBits32((FiBits32)cell.fiBits128.lo))
+FI_REP_CELL_SCALAR(DFlo, FiDFlo, fiBits64FromDFlo(value), fiDFloFromBits64(cell.fiBits128.lo))
+FI_REP_CELL_SCALAR(Bits1, FiBits1, fiBits1Value(value), fiBits1Value(cell.fiBits128.lo))
+FI_REP_CELL_SCALAR(Bits2, FiBits2, fiBits2Value(value), fiBits2Value(cell.fiBits128.lo))
+FI_REP_CELL_SCALAR(Bits4, FiBits4, fiBits4Value(value), fiBits4Value(cell.fiBits128.lo))
+FI_REP_CELL_SCALAR(Bits8, FiBits8, value, (FiBits8)cell.fiBits128.lo)
+FI_REP_CELL_SCALAR(Bits16, FiBits16, value, (FiBits16)cell.fiBits128.lo)
+FI_REP_CELL_SCALAR(Bits32, FiBits32, value, (FiBits32)cell.fiBits128.lo)
+FI_REP_CELL_SCALAR(Bits64, FiBits64, value, cell.fiBits128.lo)
+#undef FI_REP_CELL_SCALAR
+static inline FiRepCell fiRepCellFromBits128(FiBits128 value)
+{
+        FiRepCell cell;
+        cell.fiBits128 = value;
+        return cell;
+}
+static inline FiBits128 fiRepCellToBits128(FiRepCell cell)
+{ return cell.fiBits128; }
+
+/* New DataType entries use these operations; existing N3V2 entries keep
+ * their original slot/overflow contract. Extent, never allocated capacity,
+ * selects fixed versus expandable storage. Offsets are in transport words. */
+static inline FiWord fiRepCellLow(FiRepCell cell)
+{ return (FiWord)cell.fiBits128.lo; }
+static inline FiWord fiRepCellHigh(FiRepCell cell)
+{ return (FiWord)cell.fiBits128.hi; }
+static inline FiRepCell fiRepCellJoin(FiWord low, FiWord high)
+{
+        FiRepCell cell;
+        cell.fiBits128.lo = low;
+        cell.fiBits128.hi = high;
+        return cell;
+}
+static inline FiWord *fiDataBuffer(FiSInt extent)
+{ return extent <= FI_GENERIC_TRANSFER_WORDS ? fiThreadState.argBuffer : fiThreadState.exceptionalBuffer; }
+static inline FiWord fiDataBufferGet(FiSInt extent, FiSInt index)
+{ return fiDataBuffer(extent)[index]; }
+static inline void fiDataBufferSet(FiSInt extent, FiSInt index, FiWord value)
+{ fiDataBuffer(extent)[index]=value; }
+/* Destination is caller-owned activation storage, never the shared buffer.
+ * The compiler supplies room for twice the scalar argument count. */
+extern void fiDataBufferExtentError(void);
+static inline FiArr fiDataBufferCapture(FiWord *destination, FiWord mode, FiSInt count)
+{
+        FiSInt extent=mode ? (FiSInt)mode : (count>2 ? count-2 : 0);
+        if (count<0 || count>LONG_MAX/2 || (FiWord)extent>(FiWord)count*2 ||
+            (mode && extent<=count)) {
+                fiDataBufferExtentError();
+                abort();
+        }
+        /* The formal count is a C constant at generated entry sites.  Keep
+         * small captures as fixed-offset transfers, including mode-zero
+         * overflow arguments when count > 2.  With no incoming buffer words
+         * the decoder uses only registers: none of this array is read.
+         * Buffered entries still initialize every unused local slot before
+         * activation allocation or nested calls can collect or overwrite TLS.
+         */
+        if (count<=4) {
+                FiWord *source;
+                if (!extent) return (FiArr)destination;
+                source=fiDataBuffer(extent);
+                switch (count) {
+                case 4:
+                        destination[7]=extent>7 ? source[7] : 0;
+                        destination[6]=extent>6 ? source[6] : 0;
+                        /* fall through */
+                case 3:
+                        destination[5]=extent>5 ? source[5] : 0;
+                        destination[4]=extent>4 ? source[4] : 0;
+                        /* fall through */
+                case 2:
+                        destination[3]=extent>3 ? source[3] : 0;
+                        destination[2]=extent>2 ? source[2] : 0;
+                        /* fall through */
+                case 1:
+                        destination[1]=extent>1 ? source[1] : 0;
+                        destination[0]=source[0];
+                }
+                return (FiArr)destination;
+        }
+        if (extent) memcpy(destination,fiDataBuffer(extent),extent*sizeof(FiWord));
+        if (extent<count*2) memset(destination+extent,0,(count*2-extent)*sizeof(FiWord));
+        return (FiArr)destination;
+}
+/* Only new C/D calls have this exact Word3 typed ABI. Reuse the existing
+ * typed/uniform call macros, with an already captured closure operand just
+ * as for fiCall_*. No extra header-level function-pointer cast is needed. */
+#define fiDataCall(fn,mode,a,b) \
+        ((fn)->prog->fun ? fiCall_3(FiWord,fn,mode,a,b) : \
+                          fiCallUniform3(FiWord,fn,mode,a,b))
+
+/* Interpreter embedding boundary for mixed-mode hosts. Prepare before loading
+ * FOAM so closure-referenced procedure metadata remains alive. */
+void fintBridgePrepare(void);
+FiClos fintBridgeMakeClosure(char *procedureName);
+FiClos fintBridgeMakeClosureInEnv(char *procedureName, FiEnv captured);
+void fintBridgeSetActive(int active);
 
 typedef struct _FiComplexSF {
         float real;
@@ -179,6 +755,17 @@ typedef enum fiDbgTag   FiDbgTag;
         (fiProtoCFun(t,(FiEnv,FiWord,FiWord),fn)((fn)->env,(FiWord)(a1),(FiWord)(a2)))
 #define fiCall_3(t,fn,a1,a2,a3) \
         (fiProtoCFun(t,(FiEnv,FiWord,FiWord,FiWord),fn)((fn)->env,(FiWord)(a1),(FiWord)(a2),(FiWord)(a3)))
+/* Uniform opt-in generated-C closure entry; legacy calls continue through .fun. */
+#define fiCallUniform3(t,fn,a0,a1,a2) \
+        (((FiGenericEntry)(fn)->prog->fcall)((fn)->env,(FiWord)(a0),(FiWord)(a1),(FiWord)(a2)))
+#define fiCallUniform3_0(t,fn,a0,a1,a2) \
+        ((fn)->prog->fcall ? (t)fiCallUniform3(FiWord,fn,a0,a1,a2) : fiCall0(t,fn))
+#define fiCallUniform3_1(t,fn,a0,a1,a2) \
+        ((fn)->prog->fcall ? (t)fiCallUniform3(FiWord,fn,a0,a1,a2) : fiCall_1(t,fn,a0))
+#define fiCallUniform3_2(t,fn,a0,a1,a2) \
+        ((fn)->prog->fcall ? (t)fiCallUniform3(FiWord,fn,a0,a1,a2) : fiCall_2(t,fn,a0,a1))
+#define fiCallUniform3_3(t,fn,a0,a1,a2) \
+        ((fn)->prog->fcall ? (t)fiCallUniform3(FiWord,fn,a0,a1,a2) : fiCall_3(t,fn,a0,a1,a2))
 #define fiCall_4(t,fn,a1,a2,a3,a4) \
         (fiProtoCFun(t,(FiEnv,FiWord,FiWord,FiWord,FiWord),fn)((fn)->env,(FiWord)(a1),(FiWord)(a2),(FiWord)(a3),(FiWord)(a4)))
 #define fiCall_5(t,fn,a1,a2,a3,a4,a5) \
@@ -214,7 +801,7 @@ typedef enum fiDbgTag   FiDbgTag;
         32,31,30,29,28,27,26,25, \
         24,23,22,21,20,19,18,17, \
         16,15,14,13,12,11,10,9, \
-        8,7,6,5,4,3,2,1)
+        8,7,6,5,4,3,2,1,0)
 #define fiCallCat0_(a,b) a##b
 #define fiCallCat_(a,b) fiCallCat0_(a,b)
 #define fiCall(t,fn,...) \
@@ -232,8 +819,15 @@ typedef enum fiDbgTag   FiDbgTag;
 #define         fiEnvInfo(e)            (((FiEnv) (e))->info)
 extern FiEnv    fiEnvPushFun            (FiPtr, FiEnv);
 
-#define         fiEnvEnsure(e)          fiEnvEnsureFun(e)
 extern void     fiEnvEnsureFun          (FiEnv);
+/* Preserve forcing in the out-of-line ABI function, while making the common
+ * already-initialized test visible to ordinary C optimization. Evaluate the
+ * environment once; do not classify forcing as pure or hoist it in FOAM. */
+static inline void fiEnvEnsureInline(FiEnv e)
+{
+        if (e->info != (FiWord)0) fiEnvEnsureFun(e);
+}
+#define         fiEnvEnsure(e)          fiEnvEnsureInline(e)
 
 #define         fiEnvLevel0(e)          (((FiEnv)(e))->level)
 #define         fiEnvLevel1(e)          (((FiEnv)(e))->next->level)
@@ -291,6 +885,8 @@ extern FiClos   fiClosMakeFun           (FiEnv, FiProg);
 #define CENSUS_Fluid            (20)
 #define CENSUS_GlobalInfo       (21)
 #define CENSUS_SaveState        (22)
+#define CENSUS_BoxCell          (23) /* Pointer-free 128-bit Box payload. */
+#define CENSUS_ScalarStorage    (28) /* Shared reserved pointer-free payload kind. */
 /*      CENSUS_Limit            (31) [OB_Max] */
 
 /*****************************************************************************
@@ -305,6 +901,11 @@ extern FiClos   fiClosMakeFun           (FiEnv, FiProg);
                 sizeof(type)+(n)*sizeof(itype)-fiNARY*sizeof(itype),    \
                 CENSUS_TrailingArray))
 
+/* Same extent/alignment and single evaluation as traced trailing allocation. */
+#define fiNARYNewScalar(type, itype, n)                                \
+        ((type *)fi0AllocScalar(                                      \
+                sizeof(type)+(n)*sizeof(itype)-fiNARY*sizeof(itype)))
+
 /*****************************************************************************
  *
  * :: FOAM operations -- expression versions
@@ -313,8 +914,19 @@ extern FiClos   fiClosMakeFun           (FiEnv, FiProg);
 
 extern double *fiAlloc          (unsigned long);
 extern double *fi0Alloc         (unsigned long, int);
+extern double *fi0AllocScalar   (unsigned long);
 extern double *fi0RecAlloc      (unsigned long, int);
 extern void    fiFree           (Ptr);
+/* Newly generated scalar arrays select their class explicitly. Legacy Byte
+ * entry points remain traced: older Box/Env wrappers also call them. */
+static inline void *fiArrNewScalar(unsigned long bytes)
+{
+        void *array = fi0AllocScalar(bytes);
+        if (bytes) memset(array, 0, bytes);
+        return array;
+}
+#define fiARRNEW_Scalar(r,t,e,n) ((r) = (t)fiArrNewScalar((n)*sizeof(e)))
+
 extern FiChar *fiArrNew_Char    (unsigned long);
 extern FiBool *fiArrNew_Bool    (unsigned long);
 extern FiByte *fiArrNew_Byte    (unsigned long);
@@ -323,6 +935,37 @@ extern FiSInt *fiArrNew_SInt    (unsigned long);
 extern FiSFlo *fiArrNew_SFlo    (unsigned long);
 extern FiDFlo *fiArrNew_DFlo    (unsigned long);
 extern FiWord *fiArrNew_Word    (unsigned long);
+static inline FiBox *fiArrNew_Box(unsigned long n) { return (FiBox *)fiArrNew_Byte(n * sizeof(FiBox)); }
+#define fiARRNEW_Box(r,t,n) ((r) = (t)fiArrNew_Box(n))
+static inline FiEnv *fiArrNew_Env(unsigned long n) { return (FiEnv *)fiArrNew_Byte(n * sizeof(FiEnv)); }
+#define fiARRNEW_Env(r,t,n) ((r) = (t)fiArrNew_Env(n))
+static inline FiBits1 *fiArrNew_Bits1(unsigned long n) { return (FiBits1 *)fiArrNew_Byte(n * sizeof(FiBits1)); }
+#define fiARRNEW_Bits1(r,t,n) ((r) = (t)fiArrNew_Bits1(n))
+static inline FiBits2 *fiArrNew_Bits2(unsigned long n) { return (FiBits2 *)fiArrNew_Byte(n * sizeof(FiBits2)); }
+#define fiARRNEW_Bits2(r,t,n) ((r) = (t)fiArrNew_Bits2(n))
+static inline FiBits4 *fiArrNew_Bits4(unsigned long n) { return (FiBits4 *)fiArrNew_Byte(n * sizeof(FiBits4)); }
+#define fiARRNEW_Bits4(r,t,n) ((r) = (t)fiArrNew_Bits4(n))
+static inline FiBits8 *fiArrNew_Bits8(unsigned long n) { return (FiBits8 *)fiArrNew_Byte(n * sizeof(FiBits8)); }
+#define fiARRNEW_Bits8(r,t,n) ((r) = (t)fiArrNew_Bits8(n))
+#define fiArrNew_Int8 fiArrNew_Bits8
+#define fiARRNEW_Int8 fiARRNEW_Bits8
+static inline FiBits16 *fiArrNew_Bits16(unsigned long n) { return (FiBits16 *)fiArrNew_Byte(n * sizeof(FiBits16)); }
+#define fiARRNEW_Bits16(r,t,n) ((r) = (t)fiArrNew_Bits16(n))
+#define fiArrNew_Int16 fiArrNew_Bits16
+#define fiARRNEW_Int16 fiARRNEW_Bits16
+static inline FiBits32 *fiArrNew_Bits32(unsigned long n) { return (FiBits32 *)fiArrNew_Byte(n * sizeof(FiBits32)); }
+#define fiARRNEW_Bits32(r,t,n) ((r) = (t)fiArrNew_Bits32(n))
+#define fiArrNew_Int32 fiArrNew_Bits32
+#define fiARRNEW_Int32 fiARRNEW_Bits32
+static inline FiBits64 *fiArrNew_Bits64(unsigned long n) { return (FiBits64 *)fiArrNew_Byte(n * sizeof(FiBits64)); }
+#define fiARRNEW_Bits64(r,t,n) ((r) = (t)fiArrNew_Bits64(n))
+#define fiArrNew_Int64 fiArrNew_Bits64
+#define fiARRNEW_Int64 fiARRNEW_Bits64
+static inline FiBits128 *fiArrNew_Bits128(unsigned long n) { return (FiBits128 *)fiArrNew_Byte(n * sizeof(FiBits128)); }
+#define fiARRNEW_Bits128(r,t,n) ((r) = (t)fiArrNew_Bits128(n))
+#define fiArrNew_Int128 fiArrNew_Bits128
+#define fiARRNEW_Int128 fiARRNEW_Bits128
+
 extern FiPtr  *fiArrNew_Ptr     (unsigned long);
 extern FiNil  *fiArrNew_Nil     (unsigned long);
 extern FiRec  *fiArrNew_Rec     (unsigned long);
@@ -350,7 +993,7 @@ extern FiSFlo   fiSFloMax       (void);
 extern FiSFlo   fiSFloEpsilon   (void);
 extern FiSFlo   fiSFloPrev      (FiSFlo);
 extern FiSFlo   fiSFloNext      (FiSFlo);
-#define         fiSFloTimesPlus(a,b,c)  ((a)*(b)+(c))
+extern FiSFlo   fiSFloTimesPlus (FiSFlo, FiSFlo, FiSFlo);
 extern FiSFlo   fiSFloRPlus     (FiSFlo, FiSFlo, FiSInt);
 extern FiSFlo   fiSFloRMinus    (FiSFlo, FiSFlo, FiSInt);
 extern FiSFlo   fiSFloRTimes    (FiSFlo, FiSFlo, FiSInt);
@@ -369,7 +1012,7 @@ extern FiDFlo   fiDFloMax       (void);
 extern FiDFlo   fiDFloEpsilon   (void);
 extern FiDFlo   fiDFloPrev      (FiDFlo);
 extern FiDFlo   fiDFloNext      (FiDFlo);
-#define         fiDFloTimesPlus(a,b,c)  ((a)*(b)+(c))
+extern FiDFlo   fiDFloTimesPlus (FiDFlo, FiDFlo, FiDFlo);
 extern FiDFlo   fiDFloRPlus     (FiDFlo, FiDFlo, FiSInt);
 extern FiDFlo   fiDFloRMinus    (FiDFlo, FiDFlo, FiSInt);
 extern FiDFlo   fiDFloRTimes    (FiDFlo, FiDFlo, FiSInt);
@@ -394,6 +1037,7 @@ extern FiSInt   fiSIntMax       (void);
 #define         fiSIntTimesPlus(a,b,c) ((a)*(b)+(c))
 #define         fiSIntQuo(a,b)  ((a)/(b))
 #define         fiSIntRem(a,b)  ((a)%(b))
+extern FiSInt   fiSIntMod       (FiSInt, FiSInt);
 extern void     fiSIntDivide    (FiSInt, FiSInt, FiSInt *, FiSInt *);
 extern FiSInt   fiSIntGcd       (FiSInt, FiSInt);
 extern FiSInt   fiSIntTimesMod  (FiSInt, FiSInt, FiSInt);
@@ -483,6 +1127,14 @@ extern FiSInt   fiArrToSInt     (FiArr);
 extern FiBInt   fiArrToBInt     (FiArr);
 extern FiWord   fiScanSmallIntFrString  (const char *, FiWord, FiWord);
 
+/* Immutable link/build capabilities, independent of host backend identity.
+ * Explicit GMP adapters supply fiGmpProviderAvailable and retain a real GMP
+ * dependency; merely installed headers/libraries do not enable the capability.
+ * The provider returns canonical Bool0/1; this boundary does not normalize a
+ * noncanonical foreign Boolean payload. */
+extern FiBool   fiHostHasGmpProvider(void);
+extern FiBool   fiHostUsesBdwGc(void);
+extern FiBool   fiGmpProviderAvailable(void);
 extern FiWord   fiPlatformRTE   (void);
 extern FiWord   fiPlatformOS    (void);
 
@@ -572,6 +1224,7 @@ extern FiPtr    fiListCons      (FiWord, FiPtr);
 #define fiSINT_MIN(r,t)              ((r) = (t) fiSIntMin())
 #define fiSINT_MAX(r,t)              ((r) = (t) fiSIntMax())
 #define fiSINT_TIMES_PLUS(r,t,a,b,c) ((r) = (t) fiSIntTimesPlus(a,b,c))
+#define fiSINT_MOD(r,t,a,b)          ((r) = (t) fiSIntMod(a,b))
 #define fiSINT_QUO(r,t,a,b)          ((r) = (t) fiSIntQuo(a,b))
 #define fiSINT_REM(r,t,a,b)          ((r) = (t) fiSIntRem(a,b))
 #define fiSINT_GCD(r,t,a,b)          ((r) = (t) fiSIntGcd(a,b))
@@ -643,7 +1296,7 @@ extern FiPtr    fiListCons      (FiWord, FiPtr);
 #define fiHALT(r,t,i)                ((r) = (t) fiHalt(i))
 
 #define fiLIST_NIL(r,t)              ((r) = (t) ((FiPtr)0))
-#define fiLIST_EMPTYP(r,t,l)         ((r) = (t) (l))
+#define fiLIST_EMPTYP(r,t,l)         ((r) = (t) !(l))
 #define fiLIST_HEAD(r,t,l)           ((r) = (t) (((FiList *)l)->data))
 #define fiLIST_TAIL(r,t,l)           ((r) = (t) ((((FiList *)l)->next)))
 
@@ -666,22 +1319,18 @@ extern FiPtr    fiListCons      (FiWord, FiPtr);
 #define FI_ROUND_DONT_CARE(x,t) ((x) = (t) fiRoundDontCare())
 
 #define fiSFLO_TRUNC(x)         (fiSFloTruncate(x))
-#define fiSFLO_ROUND_DOWN(x)    \
-        fiSFloTruncate((x) < 0 && fiSFloFraction(x) != 0 ? (x) - (FiSFlo)1.0 : (x))
-#define fiSFLO_ROUND_UP(x)      \
-        fiSFloTruncate((x) > 0 && fiSFloFraction(x) != 0 ? (x) + (FiSFlo)1.0 : (x))
-#define fiSFLO_ROUND_ZERO(x)    (fiSFloTruncate(x))
-#define fiSFLO_ROUND_NEAREST(x) (fiSFloNearest(x))
-#define fiSFLO_ROUND(x)         (fiSFloTruncate(x))
+#define fiSFLO_ROUND_DOWN(x)    (fiSFloRound((x), fiRoundDown()))
+#define fiSFLO_ROUND_UP(x)      (fiSFloRound((x), fiRoundUp()))
+#define fiSFLO_ROUND_ZERO(x)    (fiSFloRound((x), fiRoundZero()))
+#define fiSFLO_ROUND_NEAREST(x) (fiSFloRound((x), fiRoundNearest()))
+#define fiSFLO_ROUND(x)         (fiSFloRound((x), fiRoundDontCare()))
 
 #define fiDFLO_TRUNC(x)         (fiDFloTruncate(x))
-#define fiDFLO_ROUND_DOWN(x)    \
-        fiDFloTruncate((x) < 0 && fiDFloFraction(x) != 0 ? (x) - 1.0 : (x))
-#define fiDFLO_ROUND_UP(x)      \
-        fiDFloTruncate((x) > 0 && fiDFloFraction(x) != 0 ? (x) + 1.0 : (x))
-#define fiDFLO_ROUND_ZERO(x)    (fiDFloTruncate(x))
-#define fiDFLO_ROUND_NEAREST(x) (fiDFloNearest(x))
-#define fiDFLO_ROUND(x)         (fiDFloTruncate(x))
+#define fiDFLO_ROUND_DOWN(x)    (fiDFloRound((x), fiRoundDown()))
+#define fiDFLO_ROUND_UP(x)      (fiDFloRound((x), fiRoundUp()))
+#define fiDFLO_ROUND_ZERO(x)    (fiDFloRound((x), fiRoundZero()))
+#define fiDFLO_ROUND_NEAREST(x) (fiDFloRound((x), fiRoundNearest()))
+#define fiDFLO_ROUND(x)         (fiDFloRound((x), fiRoundDontCare()))
 
 /* Here lieth the ieee754 stuff */
 void   fiInitialiseFpu            (void);
@@ -721,7 +1370,7 @@ FiWord fiDoubleHexPrintToString   (FiWord f);
 #define fiTypeArr()             (14)
 #define fiTypeTR()              (15)
 
-/* These 5 are waiting until we implement the data-types */
+/* Fixed-width compatibility queries use the implemented BitsN storage. */
 #define fiSizeOfInt8()          1
 #define fiSizeOfInt16()         2
 #define fiSizeOfInt32()         4
@@ -750,15 +1399,39 @@ FiWord fiDoubleHexPrintToString   (FiWord f);
  *
  *****************************************************************************/
 
-typedef struct fiFluidStack {
+struct fiFluidStack {
         FiWord value;
         char *tag;
         struct fiFluidStack *prev;
-} *FiFluidStack;
+};
+
+enum { FI_DYN_FLUID = 1, FI_DYN_CATCH = 2, FI_DYN_PROTECT = 3,
+       FI_DYN_ACTION = 4 };
+enum { FI_DYN_ACTION_NONE = 0, FI_DYN_ACTION_PENDING = 1,
+       FI_DYN_ACTION_RUNNING = 2, FI_DYN_ACTION_DONE = 3 };
+struct _FiDynamicScope {
+        FiDynamicScope previous;
+        FiFluidStack savedFluid;
+        FiState owner;
+        /* Optional nullary uniform closure executed before savedFluid is
+         * restored. The closure remains reachable through this heap record. */
+        FiClos action;
+        int kind;
+        int actionStatus;
+        bool linked;
+        bool finalizerPending;
+};
+extern FiDynamicScope fiDynamicScopeEnter(int kind);
+extern void fiDynamicScopeRegisterAction(FiDynamicScope scope, FiClos action);
+extern void fiDynamicScopeLeave(FiDynamicScope scope);
+extern void fiDynamicScopeUnwindTo(FiDynamicScope scope);
+extern void fiRestoreProtectState0(FiState state);
+extern void fiDynamicScopeDetachFinalizer(FiDynamicScope scope);
+extern void fiDynamicScopeRunFinalizer(FiDynamicScope scope);
 
 typedef FiFluidStack FiFluid;
 
-extern FiFluidStack fiGlobalFluidStack;
+#define fiGlobalFluidStack (fiThreadState.fluidStack)
 
 #define fiOpenFluidLevel() \
         FiFluidStack local = fiGlobalFluidStack;
@@ -767,11 +1440,23 @@ extern FiFluidStack fiGlobalFluidStack;
         fiGlobalFluidStack = local;
 
 extern  FiFluid fiAddFluid (char *);
+extern  FiWord  fiFluidCell(FiWord);
 extern  void    fiSetFluid      (FiFluid, FiWord);
 extern  void    fiKillFluid     (FiFluid);
 FiWord  fiFluidValue    (FiFluid);
 
 FiFluid fiGetFluid      (char *);
+
+/* Only wide typed bindings need an indirect value. The canonical fluid
+ * remains a Word, name and previous-binding pointer; readers and ordinary
+ * calls acquire no allocation or scope bookkeeping. Reuse the existing
+ * managed, aligned Bits128 storage, one cell per binding (not per write). */
+static inline FiFluid fiAddFluidBits128(char *name)
+{
+        FiFluid binding = fiAddFluid(name);
+        binding->value = (FiWord)fiArrNew_Bits128(1);
+        return binding;
+}
 
 
 /******************************************************************************
@@ -803,7 +1488,7 @@ extern  int     fiStoShowArgs           (FiPtr);
 
 #include <setjmp.h>
 
-typedef struct _FiState {
+struct _FiState {
         FiWord          tag;
 
         struct _FiState *next;
@@ -818,14 +1503,17 @@ typedef struct _FiState {
          */
         int             nStates;
         void          **states;
+        FiDynamicScope dynamicScope;
         jmp_buf         machineState;
 
-} FiStateBox, *FiState, *FiStateChain;
+};
+typedef struct _FiState FiStateBox;
 
-extern FiStateChain fiGlobStates;
+#define fiGlobStates (fiThreadState.stateChain)
 extern void         fiJump (FiWord tag);
 extern void         fiRestoreState0 (FiState state);
 extern void         fiSaveState0 (FiState state);
+extern void         fiSaveStateKind0 (FiState state, int kind);
 extern void         fiUnwind (FiWord, FiWord);
 extern void         fiUnhandledException _of_ ((FiWord));
 extern void         fiRegisterStateFns _of_ ((void *(*)(void), void (*)(void *)));
@@ -833,33 +1521,42 @@ extern void         fiRegisterStateFns _of_ ((void *(*)(void), void (*)(void *))
 #define fiRestoreState(x) fiRestoreState0(x)
 #define fiSaveState(state) \
         (fiSaveState0(state), setjmp(state->machineState))
+#define fiSaveStateKind(state, kind) \
+        (fiSaveStateKind0(state, kind), setjmp(state->machineState))
 
 #define fiDeclareNewState(name) \
         FiStateBox frobnitz; \
         FiState name = &frobnitz;
 
-#define fiProtect(res, expr, prot) \
+#define fiProtectDo(expr, prot) \
 {                                                       \
         fiDeclareNewState(state);                       \
+        FiDynamicScope __fiProtectScope;                \
 /**/                                                    \
-        if (!fiSaveState(state)) {                      \
+        if (!fiSaveStateKind(state, FI_DYN_PROTECT)) {  \
                 /* 1st time through */                  \
-                res = expr;                             \
-                fiRestoreState(state);                  \
+                __fiProtectScope = state->dynamicScope; \
+                expr;                                   \
+                fiRestoreProtectState0(state);          \
+                fiDynamicScopeRunFinalizer(__fiProtectScope); \
                 prot;                                   \
         }                                               \
         else { /* boing */                              \
-                fiRestoreState(state);                  \
+                __fiProtectScope = state->dynamicScope; \
+                fiRestoreProtectState0(state);          \
+                fiDynamicScopeRunFinalizer(__fiProtectScope); \
                 prot;                                   \
                 fiUnwind(state->target, state->value);  \
         }                                               \
 }
 
+#define fiProtect(res, expr, prot) fiProtectDo((res) = (expr), prot)
+
 #define fiBlock(ok, val, exn, expr)                             \
 {                                                               \
         fiDeclareNewState(state);                               \
                                                                 \
-        if (!fiSaveState(state)) {                              \
+        if (!fiSaveStateKind(state, FI_DYN_CATCH)) {            \
                 /* 1st time through */                          \
                 val = expr;                                     \
                 fiRestoreState(state);                          \
@@ -879,7 +1576,7 @@ extern void         fiRegisterStateFns _of_ ((void *(*)(void), void (*)(void *))
 {                                                               \
         fiDeclareNewState(state);                               \
                                                                 \
-        if (!fiSaveState(state)) {                              \
+        if (!fiSaveStateKind(state, FI_DYN_CATCH)) {            \
                 /* 1st time through */                          \
                 expr;                                           \
                 fiRestoreState(state);                          \
@@ -961,5 +1658,35 @@ extern FiPtr    fiRawRecordValues       (FiSInt, ...);
 #ifdef __cplusplus
 }
 #endif
+
+#include "foamc_adapter.h"
+
+/* Guard for native block scheduling, not a claim of complete disjointness.
+ * Equal starts with equal element size/stride permit pointwise exact aliasing
+ * only when the compiler has separately proved read-before-corresponding-write.
+ * Otherwise require disjoint byte envelopes. Actual C lvalue sizeof/address
+ * expressions supply layout; no FOAM/header-offset approximation is involved.
+ * Integer differences avoid undefined ordering/subtraction of unrelated C
+ * pointers. Reject overflowing envelopes conservatively. This routine neither
+ * touches managed storage nor allocates; fixed sizes inline into native tests.
+ */
+static inline int
+fiScheduleIndependent(const void *destination,size_t destinationStride,size_t destinationSize,
+                      const void *source,size_t sourceStride,size_t sourceSize,
+                      uint64_t count,int sourceMetadata,int allowExact)
+{
+        uintptr_t a=(uintptr_t)destination,b=(uintptr_t)source,as,bs;
+        uint64_t sourceCount=sourceMetadata?1:count;
+        if (!count || !destinationSize || !sourceSize || !destinationStride || !sourceStride ||
+            destinationSize>destinationStride || sourceSize>sourceStride ||
+            count-1>(UINTPTR_MAX-destinationSize)/destinationStride ||
+            sourceCount-1>(UINTPTR_MAX-sourceSize)/sourceStride) return 0;
+        as=(uintptr_t)(count-1)*destinationStride+destinationSize;
+        bs=(uintptr_t)(sourceCount-1)*sourceStride+sourceSize;
+        if (a>UINTPTR_MAX-as || b>UINTPTR_MAX-bs) return 0;
+        if (allowExact && !sourceMetadata && a==b &&
+            destinationStride==sourceStride && destinationSize==sourceSize) return 1;
+        return a<=b ? as<=b-a : bs<=a-b;
+}
 
 #endif

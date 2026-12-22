@@ -6,16 +6,9 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{CharacteristicZero}
-\History{Manuel Bronstein}{17/12/97}{created}
-\Usage{\this: Category}
-\Descr{\this~is the category of rings of characteristic $0$.}
-\begin{exports}
-\category{\altype{Ring}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: CharacteristicZero: Manuel Bronstein; 17/12/97; created.
++++: Rings of characteristic $0$.
 define CharacteristicZero: Category == Ring with {
 	default characteristic:Integer == 0;
 }

@@ -15,7 +15,41 @@
 
 # include "axlphase.h"
 # include "foam_c.h"
+# include "unicode.h"
 
+// The underscore belongs to a matchfix name only when the whole spelling
+// is present. All other underscores keep their ordinary escape semantics.
+static const Matchfix *
+scMatchfixName(const char *s, size_t &length)
+{
+        for (const auto &op : matchfixes) {
+                const char *name = (unsigned char) *s < 128 && op.asciiId
+                                           ? op.asciiId
+                                           : op.identifier;
+                if (*name != *s)
+                        continue;
+                length = strlen(name);
+                if (strncmp(s, name, length) == 0)
+                        return &op;
+        }
+        return nullptr;
+}
+
+static TokenTag
+scMathDelimiter(const char *s, size_t &length)
+{
+        for (const auto &op : matchfixes) {
+                if (op.open == KW_OBrack)
+                        continue;
+                length = strlen(op.left);
+                if (!strncmp(s, op.left, length))
+                        return op.open;
+                length = strlen(op.right);
+                if (!strncmp(s, op.right, length))
+                        return op.close;
+        }
+        return TK_LIMIT;
+}
 
 /******************************************************************************
  *
@@ -75,6 +109,24 @@ scanIsContinued(MutString line)
       }
     }
     else {
+            if ((line[i] == '-' && line[i + 1] == '-') ||
+                (line[i] == '+' && line[i + 1] == '+'))
+                    break;
+            size_t width;
+            if ((line[i] == '[' || line[i] == '(' || line[i] == '{' ||
+                 (unsigned char) line[i] == 0xe2) &&
+                scMatchfixName(line + i, width)) {
+                    i += width - 1;
+                    continue;
+            }
+            if ((unsigned char) line[i] == 0xe2) {
+                    TokenTag tag = scMathDelimiter(line + i, width);
+                    if (tag != TK_LIMIT) {
+                            unmatchedBraces += tokInfo(tag).isOpener ? 1 : -1;
+                            i += width - 1;
+                            continue;
+                    }
+            }
       switch (line[i]) {
       case '_':
         sawEscape = true;
@@ -84,10 +136,12 @@ scanIsContinued(MutString line)
         doubleEqualIsLast = false;
         break;
       case '(':
+      case '[':
       case '{':
         unmatchedBraces++;
         break;
       case ')':
+      case ']':
       case '}':
         unmatchedBraces--;
         break;
@@ -175,10 +229,12 @@ static int              scIndentation;  /* Amount line was indented */
 static FloatState       scFloatState;   /* What floats can be scanned now? */
 static bool             scIsInComment;  /* Middle of a comment? */
 static bool             scIsEscaped;    /* Is the peeked chacter escaped? */
+static SrcPos           scPreviousDoc;
+static UByte            scDocBlockLevel;
 
 # define scEndChar      0
-# define scPeekChar()   ((!scLine) ? scEndChar : scLine[scLineIndex])
-# define scNextChar()   ((!scLine) ? scEndChar : scLine[scLineIndex+1])
+# define scPeekChar()   ((!scLine) ? scEndChar : (unsigned char)scLine[scLineIndex])
+# define scNextChar()   ((!scLine) ? scEndChar : (unsigned char)scLine[scLineIndex+1])
 # define scPeekString() (scLine+scLineIndex)
 
 /*
@@ -226,8 +282,10 @@ scan(List<SrcLine> sll)
 
         tl = 0;
 
-        while ((t = scanToken()) != 0)
+        while ((t = scanToken()) != 0) {
+                if (!t.documentationLevel() && !t.is(KW_NewLine)) scDocBlockLevel = 0;
                 tl = listCons<Token>(t, tl);
+        }
 
         tl = listNReverse<Token>(tl);
 
@@ -276,6 +334,8 @@ scStart(List<SrcLine> sll)
 {
         scSrcLines  = sll;
         scTokBuf    = Buffer::create();
+        scPreviousDoc = SrcPos::none;
+        scDocBlockLevel = 0;
         scStartLine();
 }
 
@@ -407,13 +467,34 @@ scanTokenCases(void)
 
         if (scIsSysCmd)                 return scanSysCommand();
 
+        // At the start of a line there has not yet been an advance to process _.
+        if (!scIsEscaped && scPeekChar() == ESC_CHAR) scAdvance1();
         scSkipSpace();
         c = scPeekChar();
 
         if (c == scEndChar)             return 0;
         if (c == '\n')                  return scanNewLine();
 
-        if (isalpha(c) || c == '%' || c == '?' || scIsEscaped)
+        if (!scIsEscaped && (c == 0xe2 || (c == '[' && scNextChar() == '_') ||
+            ((c == '(' || c == '[' || c == '{') && scNextChar() == '|'))) {
+                size_t width;
+                const Matchfix *op = scMatchfixName(scPeekString(), width);
+                TokenTag tag = !op && c == 0xe2 ? scMathDelimiter(scPeekString(), width) : TK_LIMIT;
+                if (!op && tag == TK_LIMIT && c == 0xe2) {
+                        tag = keyLongest(scPeekString());
+                        if (tag != TK_LIMIT) width = strlen(keyString(tag));
+                }
+                if (op || tag != TK_LIMIT) {
+                        SrcPos begin = scTokPos();
+                        // Skip interior bytes literally, including the underscore.
+                        for (size_t i = 1; i < width; ++i) scAdvance0();
+                        scAdvance();
+                        return op ? Token::id(begin, scTokPos(), Symbol::internConst(op->symbol))
+                                  : Token::keyword(begin, scTokPos(), tag);
+                }
+        }
+
+        if (isalpha(c) || c == '%' || c == '?' || scIsEscaped || c >= 128)
                                         return scanWord();
         if (isdigit(c))                 return scanNumber();
         if (c == '"')                   return scanString();
@@ -429,6 +510,29 @@ scanTokenCases(void)
         return scanError();
 }
 
+// Only the current scalar and a possible combining mark are inspected.
+// No strlen/table/normalization work is added to ordinary ASCII constituents.
+local std::string_view
+scUnicodeView(void)
+{
+        const char *s = scPeekString();
+        size_t      n = 0;
+        while (n < 8 && s[n])
+                ++n;
+        return std::string_view(s, n);
+}
+
+local void
+scWarnGreekLookalike(SrcPos pos, const char *kind)
+{
+        auto match = aldor::unicode::greekLookalike(scTokText());
+        if (!match.scalar)
+                return;
+        std::string glyph;
+        aldor::unicode::append(glyph, match.scalar);
+        comsgWarnPos(pos, ALDOR_W_GreekLookalike, kind, glyph.c_str(),
+                     (unsigned) match.scalar, match.latin);
+}
 
 local Token
 scanWord(void)
@@ -439,6 +543,9 @@ scanWord(void)
         TokenTag        kno;
         Token           tok;
         String     s;
+        bool nonAscii = false;
+        bool initialEscaped = scIsEscaped;
+        List<SrcPos> funnyEscapes = 0;
 
         spos    = scStartTok();
         escaped = scIsEscaped;
@@ -448,22 +555,59 @@ scanWord(void)
         for (i = 0; ; i++) {
                 c = scPeekChar();
                 normal = isalnum(c) || c == '%' || c == '!' || c == '?';
+                size_t width = 1;
+                if (c >= 128) {
+                        width = aldor::unicode::identifierAtom(scUnicodeView());
+                        normal = width != 0;
+                        if (!normal && scIsEscaped) {
+                                uint32_t scalar;
+                                width = 0;
+                                aldor::unicode::decode(scUnicodeView(), width,
+                                                       scalar);
+                        }
+                }
+                else if (isalpha(c) && scNextChar() >= 128) {
+                        width = aldor::unicode::identifierAtom(scUnicodeView());
+                }
                 if (!normal && !scIsEscaped)
                         break;
+                escaped = escaped || scIsEscaped;
                 if (scIsEscaped && normal && i > 0)
-                        comsgWarnPos(scTokPos(), ALDOR_W_FunnyEscape);
-                scAddChar(c);
+                        funnyEscapes = listCons<SrcPos>(scTokPos(), funnyEscapes);
+                for (size_t j = 1; j < width; ++j) {
+                        nonAscii = nonAscii || scPeekChar() >= 128;
+                        scAddChar(scPeekChar());
+                        scAdvance0();
+                }
+                nonAscii = nonAscii || scPeekChar() >= 128;
+                scAddChar(scPeekChar());
                 scAdvance();
         }
+        if (i == 0) return scanError();
         epos = scEndTok();
         s    = scTokText();
+        if (nonAscii) {
+                scWarnGreekLookalike(spos, "identifier");
+                std::string canonical;
+                if (aldor::unicode::canonicalName(s, canonical)) {
+                        BUF_START(scTokBuf);
+                        scTokBuf.puts(canonical.c_str());
+                        BUF_ADD1(scTokBuf, 0);
+                        s = scTokText();
+                }
+        }
         kno  = keyTag(s);
 
         normal = isalnum(c0) || c0 == '%' || c0 == '!' || c0 == '?';
-        if (kno == TK_LIMIT && escaped && normal)
-                comsgWarnPos(spos, ALDOR_W_FunnyEscape);
+        if (kno == TK_LIMIT) {
+                funnyEscapes = listNReverse<SrcPos>(funnyEscapes);
+                for (List<SrcPos> l = funnyEscapes; l; l = cdr(l))
+                        comsgWarnPos(car(l), ALDOR_W_FunnyEscape);
+                if (initialEscaped && normal) comsgWarnPos(spos, ALDOR_W_FunnyEscape);
+        }
+        listFreeCons<SrcPos>(funnyEscapes);
 
-        if (!escaped && c0 == '?')
+        if (!initialEscaped && c0 == '?')
                 tok = Token::blank(spos, epos, Symbol::intern(s));
         else if (!escaped && kno != TK_LIMIT)
                 tok = Token::keyword(spos, epos, kno);
@@ -663,6 +807,7 @@ scanString(void)
 {
         int     c;
         SrcPos  spos, epos;
+        bool    nonAscii = false;
 
         spos = scStartTok();
         scAdvance(); /* " */
@@ -674,11 +819,49 @@ scanString(void)
                         epos = scEndTok();
                         return tokCoError(spos, epos, ALDOR_E_ScanOpenString);
                 }
+                if (scIsEscaped && (c == 'u' || c == 'U')) {
+                        unsigned digits = c == 'u' ? 4 : 6;
+                        uint32_t scalar = 0;
+                        bool complete = true;
+                        for (unsigned i = 1; i <= digits; ++i) {
+                                unsigned char h = scPeekString()[i];
+                                unsigned      value;
+                                if (h >= '0' && h <= '9')
+                                        value = h - '0';
+                                else if (h >= 'a' && h <= 'f')
+                                        value = h - 'a' + 10;
+                                else if (h >= 'A' && h <= 'F')
+                                        value = h - 'A' + 10;
+                                else {
+                                        complete = false;
+                                        break;
+                                }
+                                scalar = scalar * 16 + value;
+                        }
+                        if (complete) {
+                                for (unsigned i = 0; i < digits; ++i)
+                                        scAdvance0();
+                                scAdvance();
+                                if (!scalar || scalar > 0x10FFFF ||
+                                    (scalar >= 0xD800 && scalar <= 0xDFFF))
+                                        return Token::error(
+                                                spos, scTokPos(),
+                                                "Invalid Unicode scalar in literal escape.");
+                                std::string bytes;
+                                aldor::unicode::append(bytes, scalar);
+                                nonAscii = nonAscii || scalar >= 128;
+                                for (unsigned char b : bytes)
+                                        scAddChar(b);
+                                continue;
+                        }
+                }
+                nonAscii = nonAscii || c >= 128;
                 scAddChar(c);
                 scAdvance();
         }
         scAdvance(); /* " */
         epos = scEndTok();
+        if (nonAscii) scWarnGreekLookalike(spos, "string literal");
 
         return Token::string(spos, epos, scTokText());
 }
@@ -729,7 +912,8 @@ local Token
 scanDoc(void)
 {
         SrcPos  spos, epos;
-        bool    isPreDoc;
+        UByte   level = 2;
+        bool    interpreted;
         int     c;
         MutString  s;
 
@@ -738,8 +922,19 @@ scanDoc(void)
 
         scAdvance(); scAdvance(); /* ++ */
 
-        isPreDoc = scPeekChar() == '+';
-        if (isPreDoc) scAdvance();
+        while (level < 4 && scPeekChar() == '+') {
+                ++level;
+                scAdvance();
+        }
+        interpreted = scPeekChar() == ':';
+        if (interpreted) scAdvance();
+
+        // Physical successors form one block. Its first introducer determines
+        // attachment; original per-line markers remain available for printing.
+        bool blockStart = !scDocBlockLevel || scPreviousDoc.file() != spos.file() ||
+                          scPreviousDoc.line() + 1 != spos.line();
+        if (blockStart) scDocBlockLevel = level;
+        scPreviousDoc = spos;
 
         while ((c = scPeekChar()) != '\n' && c != scEndChar) {
                 scAddChar(c);
@@ -749,7 +944,11 @@ scanDoc(void)
         epos = scEndTok();
         s    = scTokText();
 
-        return isPreDoc ? Token::preDoc(spos, epos, s) : Token::postDoc(spos, epos, s);
+        Token token = scDocBlockLevel == 4 ? Token::comment(spos, epos, s)
+                    : scDocBlockLevel == 3 ? Token::preDoc(spos, epos, s)
+                                          : Token::postDoc(spos, epos, s);
+        token.setDocumentation(level, interpreted, blockStart);
+        return token;
 }
 
 local Token

@@ -7,57 +7,43 @@
 
 #include "algebra"
 
-#if ALDOC
-\thistype{UnivariatePolynomialSquareFree}
-\History{Laurent Bernardin}{24/5/95}{created}
-\Usage{import from \this(R, P)}
-\Params{
-{\em R} & \astype{GcdDomain} & Coefficient ring of the polynomials\\
-{\em P} & \astype{UnivariatePolynomialAlgebra0} R & A polynomial ring\\
-}
-\Descr{\this~provides implementations of various squarefree factorization
-algorithms.}
-\begin{exports}
-\asexp{musser}: & P $\to$ (R, \astype{Product} P) & Musser's algorithm\\
-\asexp{yun}: & P $\to$ (R, \astype{Product} P) & Yun's algorithm\\
-\end{exports}
-#endif
 
 macro {
 	Z	== Integer;
 	PR	== Product P;
 }
 
+-- Historical documentation: UnivariatePolynomialSquareFree: Laurent Bernardin; 24/5/95;
+-- created.
++++: UnivariatePolynomialSquareFree provides implementations of various squarefree
++++: factorization algorithms.
++++:
++++: $R$ denotes coefficient ring of the polynomials. $P$ denotes a polynomial
++++: ring.
 UnivariatePolynomialSquareFree(R:GcdDomain,
 	P:UnivariatePolynomialAlgebra0 R): with {
+		+++: Returns $(c, p_1^{e_1} \cdots p_n^{e_n})$ such that each $p_i$ is
+		+++: squarefree, the $p_i$'s have no common factors, and
+		+++:
+		+++: $$
+		+++: p = c\;\prod_{i=1}^n p_i^{e_i}\,.
+		+++: $$
+		+++:
+		+++: See yun.
+		+++:
+		+++: $p$ denotes the polynomial to factor.
 		musser:	P -> (R, PR);
-#if ALDOC
-\aspage{musser}
-\Usage{\name~p}
-\Signature{P}{(R, \astype{Product} P)}
-\Params{ {\em p} & P & The polynomial to factor\\ }
-\Retval{Returns $(c, p_1^{e_1} \cdots p_n^{e_n})$ such that
-each $p_i$ is squarefree, the $p_i$'s have no common factors, and
-$$
-p = c\;\prod_{i=1}^n p_i^{e_i}\,.
-$$
-}
-\alseealso{\asexp{yun}}
-#endif
+		+++: Returns $(c, p_1^{e_1} \cdots p_n^{e_n})$ such that each $p_i$ is
+		+++: squarefree, the $p_i$'s have no common factors, and
+		+++:
+		+++: $$
+		+++: p = c\;\prod_{i=1}^n p_i^{e_i}\,.
+		+++: $$
+		+++:
+		+++: See musser.
+		+++:
+		+++: $p$ denotes the polynomial to factor.
 		yun:	P -> (R, PR);
-#if ALDOC
-\aspage{yun}
-\Usage{\name~p}
-\Signature{P}{(R, \astype{Product} P)}
-\Params{ {\em p} & P & The polynomial to factor\\ }
-\Retval{Returns $(c, p_1^{e_1} \cdots p_n^{e_n})$ such that
-each $p_i$ is squarefree, the $p_i$'s have no common factors, and
-$$
-p = c\;\prod_{i=1}^n p_i^{e_i}\,.
-$$
-}
-\alseealso{\asexp{musser}}
-#endif
 } == add { 
 	local charac:Z == characteristic$P;
 

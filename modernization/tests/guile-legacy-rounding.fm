@@ -1,0 +1,32 @@
+; Finite common-domain controls: ties go toward zero, BInt results are exact.
+(Unit
+ (DFmt
+  (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam))
+  (DDecl Consts (Decl Prog "smoke" -1 4))
+  (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv))
+ (DDef
+  (Def (Const 0)
+   (Prog 0 10 NOp 0 8192 0 0 0 (DDecl Params) (DDecl Locals) (DFluid) (DEnv 4)
+    (Seq
+     (If (BCall BIntEQ (BCall SFloRound (SFlo 2.5) (SInt 1)) (BInt 2)) 0)
+     (BCall Halt (SInt 100)) (Label 0)
+     (If (BCall BIntEQ (BCall DFloRound (DFlo -2.5) (SInt 1)) (BInt -2)) 1)
+     (BCall Halt (SInt 101)) (Label 1)
+     (If (BCall BIntEQ (BCall SFloRound (SFlo -2.25) (SInt 3)) (BInt -3)) 2)
+     (BCall Halt (SInt 102)) (Label 2)
+     (If (BCall BIntEQ (BCall DFloRound (DFlo 2.25) (SInt 2)) (BInt 3)) 3)
+     (BCall Halt (SInt 103)) (Label 3)
+     (If (BCall BIntEQ (BCall SFloTruncate (SFlo -3.75)) (BInt -3)) 4)
+     (BCall Halt (SInt 104)) (Label 4)
+     (If (BCall BIntEQ (BCall DFloTruncate (DFlo 3.75)) (BInt 3)) 5)
+     (BCall Halt (SInt 105)) (Label 5)
+     (If (BCall SFloEQ (BCall SFloFraction (SFlo -3.75)) (SFlo -0.75)) 6)
+     (BCall Halt (SInt 106)) (Label 6)
+     (If (BCall DFloEQ (BCall DFloFraction (DFlo 3.75)) (DFlo 0.75)) 7)
+     (BCall Halt (SInt 107)) (Label 7)
+     (If (BCall SIntLE (SInt 0) (BCall PlatformRTE)) 8)
+     (BCall Halt (SInt 108)) (Label 8)
+     (If (BCall SIntLE (SInt 0) (BCall PlatformOS)) 9)
+     (BCall Halt (SInt 109)) (Label 9)
+     (Set (Glo 1) (SInt 42)) (Return (Values)))))
+  (Def (Glo 0) (Clos (Env 0) (Const 0))) (Def (Glo 1) (SInt 0))))

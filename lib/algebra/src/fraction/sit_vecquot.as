@@ -1,7 +1,7 @@
 ------------------------ sit_vecquot.as ---------------------------
 -- Copyright (c) Manuel Bronstein 1998
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it Â©INRIA 1999, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"
@@ -11,22 +11,12 @@ macro {
 	V == Vector;
 }
 
-#if ALDOC
-\thistype{VectorOverFraction}
-\History{Manuel Bronstein}{13/7/98}{created}
-\Usage{import from \this(R, Q)}
-\Params{
-{\em R} & \astype{IntegralDomain} & an integral domain\\
-{\em Q} & \astype{FractionCategory} R & a fraction domain over R\\
-}
-\Descr{\this(R, Q) provides useful conversions between
-vectors with integral and rational coefficients.}
-\begin{exports}
-\category{
-\astype{LinearCombinationFraction}(R,\astype{Vector} R,Q,\astype{Vector} Q)}\\
-\end{exports}
-#endif
 
+-- Historical documentation: VectorOverFraction: Manuel Bronstein; 13/7/98; created.
++++: VectorOverFraction(R, Q) provides useful conversions between vectors with integral
++++: and rational coefficients.
++++:
++++: $R$ denotes an integral domain. $Q$ denotes a fraction domain over R.
 VectorOverFraction(R:IntegralDomain, Q:FractionCategory R):
 	LinearCombinationFraction(R, V R, Q, V Q) == add {
 	local gcd?:Boolean == R has GcdDomain;

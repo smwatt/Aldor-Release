@@ -19,6 +19,8 @@
  */
 # include "gf_util.h"
 # include "gf_prog.h"
+# include "gf_data.h"
+# include "gf_generic.h"
 # include "gf_add.h"
 # include "gf_imps.h"
 # include "gf_rtime.h"
@@ -37,7 +39,7 @@ local void      gen0SetSymeInit (Syme, AInt);
 local Foam      gen0LazyFunGet          (TForm, Foam);
 local Foam      gen0LazyFunGetByArgs    (Length, Length, Foam);
 local Foam      gen0LazyConstGet        (Syme, Foam, Foam, Foam);
-local Foam      gen0FindLazySig         (List<AInt>, FoamTag, List<AInt>, Foam);
+local Foam      gen0FindLazySig         (List<AInt>, AInt, List<AInt>, Foam);
 local bool      gen0AIntEqual           (AInt, AInt);
 local Hash      gen0AIntHash            (AInt);
 local Foam      gen0MakeGetExport       (Foam, Foam, Foam);
@@ -58,7 +60,7 @@ local Foam      gen0DelayedInit         (Foam, int);
 local Foam      gen0DelayedGetExport    (Foam, Foam, Foam);
 local Foam      gen0GetBuiltin          (MutString, AInt, Length, Length);
 
-local FoamSig   gen0FoamSigNew          (List<AInt>, FoamTag, int, FoamTag *);
+local FoamSig   gen0FoamSigNew          (List<AInt>, AInt, int, FoamTag *);
 
 local Foam      gen0StdLazyRef          (FoamSig sig);
 local bool      gen0IsStdLazySig        (FoamSig sig);
@@ -98,6 +100,11 @@ gen0InitImport(Syme syme)
                 call = gen0GetLibImport(syme, exporter);
         else
                 call = gen0GetDomImport(syme, gen0GetDomain(exporter, idx));
+
+        // Type-valued imports may be legacy domains. Publish only a layout
+        // proved by their interface, once in the existing lazy import path.
+        if (!genIsRuntime() && tfSatDom(symeType(syme)))
+                call = gen0DataPublishType(abFrSyme(syme), call);
 
         foam = gen0NewLex(idx, importIndex);
 
@@ -347,12 +354,28 @@ gen0GetDomImport(Syme syme, Foam dom)
         });
 #endif
 
-        if (tfIsAnyMap(tf)) {
+        bool typedValue = symeDataValueABI(symeOriginal(syme));
+        if (!typedValue && symeOriginal(syme)->lib && gen0DataStoredValue(otf))
+                comsgFatal(NULL, ALDOR_E_ExplicitMsg,
+                           "DataType value export lacks typed transport contract; rebuild producer");
+        if (typedValue) {
+                // A value of abstract T may instantiate to a closure. It is
+                // still a stored value, not a method's lazy function thunk.
+                call = gen0LazyConstGet(syme, dom, name, type);
+        }
+        else if (tfIsAnyMap(tf) && gen0DataTypedMap(gen0ImportAbiType(syme))) {
+                // The concrete typed entry is selected by the domain. Keep
+                // the existing lazy value object until this operation is
+                // actually requested; do not invent a RepCell-typed thunk.
+                call = gen0LazyConstGet(syme, dom, name, type);
+        }
+        else if (tfIsAnyMap(tf)) {
                 /*
                  * NB: When calling this function, we will have to
                  * cast the arguments and return types if necessary.
                  */
-                call = gen0LazyFunGet(otf, gen0DelayedGetExport(dom, name, type));
+                call = gen0LazyFunGet(gen0ImportAbiType(syme),
+                                      gen0DelayedGetExport(dom, name, type));
         }
         else if (tfSatType(tf)) {
                 /* Don't use lazy gets for imported types. */
@@ -380,10 +403,19 @@ local bool      gen0FoamSigEqual        (FoamSig, FoamSig);
 local Foam
 gen0LazyFunGet(TForm tf, Foam forcingFn)
 {
+        if (gen0DataMap(tf)) {
+                bool controls=false;
+                for (int i = 0; i < tfMapArgc(tf); ++i)
+                        controls |= gen0DataControl(tfMapArgN(tf, i));
+                if (controls)
+                        return gen0LazyFunGetByArgs(3, 1, forcingFn);
+        }
         TForm           tfret = tfMapRet(tf);
+        bool            packed = tfIsPackedMap(tf);
         Foam            val;
         List<AInt>        inArgs;
-        FoamTag         retType;
+        /* Packed carrier plus lexical-format index, not a FoamTag. */
+        AInt            retType;
         List<AInt>        retVals;
         AInt            retfmt;
         Length          i;
@@ -391,15 +423,22 @@ gen0LazyFunGet(TForm tf, Foam forcingFn)
         inArgs = listNil<AInt>;
         for (i = 0; i < tfMapArgc(tf); i += 1) {
                 AInt type, fmt;
-                type = gen0Type(tfMapArgN(tf, i), &fmt);
+                TForm arg = tfMapArgN(tf, i);
+                if (packed) arg = tfRawType(arg);
+                type = gen0Type(arg, &fmt);
                 type = (fmt << 8) + type;
                 inArgs = listCons<AInt>(type, inArgs);
         }
         inArgs  = listNReverse<AInt>(inArgs);
 
         tfFollow(tfret);
+        // The forcing closure must have the same physical packed signature
+        // as the entry it eventually calls. Ordinary map signatures and the
+        // existing multiple-result format path remain unchanged.
+        if (packed && !tfIsMulti(tfret))
+                tfret = tfRawType(tfret);
         retType = gen0Type(tfret, &retfmt);
-        retType = (FoamTag) (retType + (retfmt << 8));
+        retType += retfmt << 8;
         retVals = listNil<AInt>;
 
         if (tfIsMulti(tfret) && !tfIsNone(tfret)) {
@@ -463,21 +502,45 @@ Foam
 gen0LazyValue(Foam var, Syme syme)
 {
         Foam    foam;
-        FoamTag type = gen0Type(symeType(syme), NULL);
+        TForm   valueType = symeType(syme);
+        FoamTag type = gen0Type(valueType, NULL);
 
-        if (symeIsImport(syme) && tfIsLibrary(symeExporter(syme)))
+        if (symeIsImport(syme) && tfIsLibrary(symeExporter(syme))) {
+                // The producer's global retains its native storage. This
+                // reader's private global getter adapts it to Word once.
+                if (gen0DataStoredValue(valueType))
+                        return gen0GenericAdapt(valueType, var, true);
                 return foamNewCast(type, var);
+        }
 
         foam = gen0BuiltinCCall(FOAM_Word,
                                 "lazyForceImport",
                                 "runtime", 1, var);
         foamSyme(var) = syme;
         foamPure(foam) = true;
+        if (gen0DataStoredValue(valueType)) {
+                Syme original = symeOriginal(syme);
+                if (original->lib && !symeDataValueABI(original))
+                        comsgFatal(
+                                NULL, ALDOR_E_ExplicitMsg,
+                                "DataType value export lacks typed transport contract; rebuild producer");
+                return gen0GenericAdapt(valueType, foam, true);
+        }
         return foamNewCast(type, foam);
 }
 
+bool
+gen0IsLazyImport(Syme syme)
+{
+        TForm type = symeType(syme);
+        Syme  original = symeOriginal(syme);
+        if (original->lib)
+                (void) symeType(original);
+        return symeDataValueABI(original) || gen0IsLazyConst(type);
+}
+
 local Foam
-gen0FindLazySig(List<AInt> inArgs, FoamTag retType, List<AInt> outVals,
+gen0FindLazySig(List<AInt> inArgs, AInt retType, List<AInt> outVals,
                 Foam forcingFn)
 {
         FoamSig         sig, realsig = NULL;
@@ -569,7 +632,7 @@ gen0AddLazySig(FoamSig sig)
 }
 
 local FoamSig
-gen0FoamSigNew(List<AInt> inArgs, FoamTag retType, int nRets, FoamTag *rets)
+gen0FoamSigNew(List<AInt> inArgs, AInt retType, int nRets, FoamTag *rets)
 {
         FoamSig new_;
 
@@ -861,7 +924,7 @@ gen0GetLazyFunFormat(FoamSig sig)
  ****************************************************************************/
 
 local void      gen0StdGetsCreate0      (List<AInt>);
-local void      gen0StdGetsCreate1      (List<AInt>, FoamTag, int);
+local void      gen0StdGetsCreate1      (List<AInt>, AInt, int);
 local MutString    gen0StdLazyName         (List<AInt>, AInt, int);
 
 /*
@@ -940,14 +1003,14 @@ gen0StdGetsCreate0(List<AInt> args)
 }
 
 local void
-gen0StdGetsCreate1(List<AInt> args, FoamTag retType, int nRets)
+gen0StdGetsCreate1(List<AInt> args, AInt retType, int nRets)
 {
         Foam     foam, decl;
         FoamSig  sig;
         MutString   name;
         AInt     idx;
 
-        retType = (FoamTag) (retType + (emptyFormatSlot << 8));
+        retType += (AInt) emptyFormatSlot << 8;
 
         sig = gen0FoamSigNew(args, retType, nRets, NULL);
         gen0AddLazySig(sig);
@@ -1055,6 +1118,7 @@ local List<AInt>  gen0GVectFindExports    (MutString);
 local void      gen0GVectPutExports     (MutString, List<AInt>);
 local void      gen0GVectIssueFn        (MutString, List<AInt>);
 local AInt      gen0GlobalRef           (Lib, Syme);
+local Foam      gen0GVectValue          (AInt);
 
 static Table<String, List<AInt>> gen0GVectTable;
 static Table<String, Foam> gen0GVectFnTable;
@@ -1220,17 +1284,16 @@ gen0GVectIssueFn(MutString libName, List<AInt> globs)
         gen0AddStmt(foamNewLabel(initLabel), NULL);
 
         for (i = len - 1; i > 0; globs = cdr(globs), i -= 1) {
-                Foam    glo = foamNewGlo(car(globs));
                 int     nextLabel = gen0State->labelNo++;
                 gen0AddStmt(foamNewIf(foamNew(FOAM_BCall, 3, FOAM_BVal_SIntNE,
                                               foamNewPar(int0),
                                               foamNewSInt(i)),
                                       nextLabel), NULL);
-                gen0AddStmt(foamNewReturn(glo), NULL);
+                gen0AddStmt(foamNewReturn(gen0GVectValue(car(globs))), NULL);
                 gen0AddStmt(foamNewLabel(nextLabel), NULL);
         }
 
-        ret = foamNewGlo(car(globs));
+        ret = gen0GVectValue(car(globs));
 
         gen0AddStmt(foamNewReturn(ret), NULL);
 
@@ -1240,6 +1303,16 @@ gen0GVectIssueFn(MutString libName, List<AInt> globs)
         gen0ProgRestoreState(saved);
 
         foamFree(flag);
+}
+
+local Foam
+gen0GVectValue(AInt index)
+{
+        Foam value = foamNewGlo(index);
+        Syme syme = foamSyme(gen0GetGlobal(index));
+        return syme && gen0DataStoredValue(symeType(syme))
+                       ? gen0GenericAdapt(symeType(syme), value, false)
+                       : value;
 }
 
 local AInt
@@ -1260,6 +1333,8 @@ gen0GlobalRef(Lib lib, Syme syme)
                             emptyFormatSlot,
                             FOAM_GDecl_Import, FOAM_Proto_Foam);
         globNo = gen0AddGlobal(decl);
+        if (gen0DataStoredValue(symeType(syme)))
+                foamSyme(gen0GetGlobal(globNo)) = syme;
 
         return globNo;
 }

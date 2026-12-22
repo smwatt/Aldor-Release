@@ -34,6 +34,10 @@ extern int   yyerrorfn         (String);
  * Node forming operations which can cause messages go here -- not in absyn.*.
  */
 extern AbSyn parseMakeJuxtapose(AbSyn, AbSyn);
+extern AbSyn parseMakeTypedPairs(SrcPos, AbSyn);
+extern AbSyn parsePrefixOperand(Token, AbSyn);
+extern AbSyn parseTypedItem(SrcPos, AbSyn);
+extern AbSyn parseBracketOp(Token, Token);
 extern AbSyn parseDeprecated(TokenTag, AbSyn);
 
 #endif /* !_PARSEBY_H_ */

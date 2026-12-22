@@ -9,91 +9,28 @@
 
 #include "aldor"
 
-#if ALDOC
-\thistype{KeyEntry}
-\History{Marc Moreno Maza}{23/5/2001}{created}
-\Usage{import from \this(K, V)}
-\Params{
-{\em K} & \builtin{Type} & the type of the keys\\
-{\em V} & \builtin{Type} & the type of the entries\\
-}
-\Descr{\this(K, V) provides pairs consisting of a key from {\em K},
-and a entry from {\em V}. When {\em K} is a \altype{PrimitiveType},
-then two pairs are equal if they share the same key.
-When {\em K} is a \altype{TotallyOrderedType}, then
-the pair {\em x} is greater than the pair {\em y} if
-$key(x) > key(y)$. Hence key-entry pairs are useful for building
-tables of entries where each slot is given by a unique key.}
-\begin{exports}
-\category{\altype{CopyableType}}\\
-\alexp{[]}: & (K, V) $\to$ \% & construction of a key-entry pair\\
-\alexp{entry}: & \% $\to$ V & get the entry\\
-\alexp{explode}: & \% $\to$ (K, V) & get the key and the entry\\
-\alexp{key}: & \% $\to$ K & get the key\\
-\alfunc{DataStructureType}{free!}: & \% $\to$ () & memory disposal\\
-\alexp{setEntry!}: & (\%, V) $\to$ V & change the entry\\
-\alexp{setKey!}: & (\%, K) $\to$ K & change the key\\
-\end{exports}
-\begin{exports}[if {\em K} has \altype{PrimitiveType} then]
-\category{\altype{PrimitiveType}}\\
-\end{exports}
-\begin{exports}[if {\em K} has \altype{TotallyOrderedType} then]
-\category{\altype{TotallyOrderedType}}\\
-\end{exports}
-#endif
 
+-- Historical documentation: KeyEntry: Marc Moreno Maza; 23/5/2001; created.
++++: Mutable key-entry pairs from $K$ and $V$. When $K$ is a PrimitiveType,
++++: pairs compare equal exactly when their keys compare equal. When $K$ is totally
++++: ordered, pair comparisons use only their keys, making pairs suitable for tables
++++: indexed by unique keys.
 KeyEntry(K:Type, V:Type): CopyableType with {
 	if K has PrimitiveType then PrimitiveType;
 	if K has TotallyOrderedType then TotallyOrderedType;
+	+++: Creates the key-entry pair $[k,v]$.
 	bracket: (K, V) -> %;
-#if ALDOC
-\alpage{[]}
-\Usage{[{\em k,v}]}
-\Signature{(K, V)}{\%}
-\Params{
-{\em k} & K & a key\\
-{\em v} & V & an entry\\
-}
-\Retval{Returns the key-entry pair [{\em k, v}].}
-#endif
+	+++: Returns the entry of the pair.
 	entry: % -> V;
+	+++: Returns (key p, entry p).
 	explode: % -> (K, V);
+	+++: Returns the key of the pair.
 	key: % -> K;
-#if ALDOC
-\alpage{entry,explode,key}
-\altarget{entry}
-\altarget{explode}
-\altarget{key}
-\Usage{entry~p\\ (k, v) := explode~p\\ key~p}
-\Signatures{
-entry: & \% $\to$ V\\
-explode: & \% $\to$ (K, V)\\
-key: & \% $\to$ K\\
-}
-\Params{ {\em p} & \% & a key-entry pair\\ }
-\Retval{entry(p) and key(p) return respectively the entry and key of {\em p},
-while explode(p) returns the pair (key p, entry p).}
-#endif
 	free!: % -> ();
+	+++: Changes the entry to $v$ and returns $v$.
 	setEntry!: (%, V) -> V;
+	+++: Changes the key to $k$ and returns $k$.
 	setKey!: (%, K) -> K;
-#if ALDOC
-\alpage{setEntry!,setKey!}
-\altarget{setEntry!}
-\altarget{setKey!}
-\Usage{setEntry!(p, v)\\ setKey!(p, k)}
-\Signatures{
-setEntry!: & (\%, V) $\to$ V\\
-setKey!: & (\%, K) $\to$ K\\
-}
-\Params{
-{\em p} & \% & a key-entry pair\\
-{\em k} & K & a key\\
-{\em v} & V & an entry\\
-}
-\Descr{setEntry!(p, v) (resp.~setKey!(p, k)) changes the entry (resp.~key)
-of {\em p} to {\em v} (resp.~{\em k}) and returns {\em v} (resp.~{\em k}).}
-#endif
 } == add {
 	Rep == Record(lft: K, rgt: V);
 	import from Rep;

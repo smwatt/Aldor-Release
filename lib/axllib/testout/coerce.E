@@ -2,8 +2,8 @@
                       ..................^
 [L14 C19] #1 (Error) There are no suitable meanings for the operator `coerce'.
    The possible types of the left hand side are:
-          -- Boolean
           -- Byte
+          -- Boolean
 
 "coerce.as", line 15: j1: Byte == false:: Integer
                       ....................^

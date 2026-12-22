@@ -24,7 +24,7 @@ UnivariatePolynomialSpread(R:Join(RationalRootRing, GcdDomain),
 		p := first l;
 		d := degree p;
 		assert(d > 0);
-		orb:List Z := [0];
+		orb:List Z := [0]$List(Z);
 		l := rest l;
 		ll:List RX := empty;
 		for q in l repeat {

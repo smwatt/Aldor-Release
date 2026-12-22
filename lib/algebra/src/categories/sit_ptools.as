@@ -15,53 +15,24 @@ macro {
 	LEAF == ExpressionTreeLeaf;
 }
 
-#if ALDOC
-\thistype{ParsingTools}
-\History{Manuel Bronstein}{30/08/99}{created}
-\Usage{import from \this~R}
-\Params{
-{\em R} & \altype{Parsable} & A parsable arithmetic system\\
-        & \altype{ArithmeticType} &\\
-}
-\Descr{\this~R provides tools for converting
-expression trees into elements of R.}
-\begin{exports}
-\alexp{evalArith}: & (Z, \altype{List}~TREE) $\to$ \builtin{Partial} R &
-Interpret an arithmetic expression\\
-\alexp{evalInt}: & TREE $\to$ \builtin{Partial} \altype{Integer} &
-Interpret an integer\\
-\end{exports}
-\begin{alwhere}
-TREE &==& \altype{ExpressionTree}\\
-Z &==& \altype{MachineInteger}\\
-\end{alwhere}
-#endif
 
+-- Historical documentation: ParsingTools: Manuel Bronstein; 30/08/99; created.
++++: ParsingTools R provides tools for converting expression trees into elements of R.
++++:
++++: $R$ denotes a parsable arithmetic system.
 ParsingTools(R:Join(Parsable, ArithmeticType)): with {
+	+++: Returns the result of evaluating $op(e_1,…,e_n)$ where $op$ is a code
+	+++: from include/algebrauid.as. Provides support for the evaluation of the operators
+	+++: $+$, $-$, $\ast$ and $∧$, as well as $/$ when R has
+	+++: CommutativeRing or FloatType.
+	+++:
+	+++: ${op}$ denotes code for an operator. $e_i$ denotes expression trees\.
 	evalArith: (MachineInteger, List TREE) -> Partial R;
-#if ALDOC
-\alpage{evalArith}
-\Usage{\name(op,[$e_1,\dots,e_n$])}
-\Signature{(\altype{MachineInteger}, \altype{List} \altype{ExpressionTree})}
-{\altype{Partial} R}
-\Params{
-{\em op} & \altype{MachineInteger} & Code for an operator\\
-$e_i$ & \altype{ExpressionTree} & Expression trees\
-}
-\Retval{Returns the result of evaluating $op(e_1,\dots,e_n)$ where
-$op$ is a code from {\tt include/algebrauid.as}. Provides support for
-the evaluation of the operators $+$, $-$, $\ast$ and $\land$,
-as well as $/$ when {\em R} has \altype{CommutativeRing} or \altype{FloatType}.}
-#endif
+	+++: Returns the value of $e$ as an integer if it is an integer-valued leaf, failed
+	+++: otherwise.
+	+++:
+	+++: $e$ denotes an expression tree.
 	evalInt: TREE -> Partial Integer;
-#if ALDOC
-\alpage{evalInt}
-\Usage{\name~e}
-\Signature{\altype{ExpressionTree}}{\altype{Partial} \altype{Integer}}
-\Params{ {\em e} & \altype{ExpressionTree} & An expression tree\\ }
-\Retval{Returns the value of $e$ as an integer if it is an
-integer--valued leaf, \failed otherwise.}
-#endif
 } == add {
 	local intdom?:Boolean	== R has IntegralDomain;
 	local float?:Boolean	== R has FloatType;

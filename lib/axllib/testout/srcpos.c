@@ -4,6 +4,17 @@
 
 #line 1 "srcpos.as"
 
+#ifdef __FAST_MATH__
+#error NonAssoc requires host floating association semantics without fast-math
+#endif
+#if defined(__clang__)
+#pragma clang fp reassociate(off)
+#pragma clang fp contract(off)
+#elif defined(__GNUC__)
+#pragma GCC optimize ("no-associative-math", "fp-contract=off")
+#else
+#error NonAssoc association enforcement is not established for this C compiler
+#endif
 #include "foam_c.h"
 
 typedef struct Fmt5  *PFmt5;
@@ -29,6 +40,7 @@ extern FiClos G_FTPNN_srcpos__f__847847226;
 static FiClos *pG_XIPRL_runtime;
 static FiWord *pG_C26T4_integer__Integer__244;
 static FiClos *pG_KK8CX_rtLazyDomFrInit;
+static FiClos *pG_QMH1R_domainWithLayout;
 static FiClos *pG_4NZQI_lazyGetExport_BANG_;
 static FiClos *pG_R3D1K_lazyForceImport;
 static FiClos *pG_QRAZA_rtDelayedGetExport;
@@ -69,8 +81,11 @@ CF0_srcpos(FiEnv e1)
         l0->X5 = 0L;
         
 #line 79
-        l0->X0_Integer = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T0, 
-        	0L);
+        T1 = fiCall(FiWord, (*pG_KK8CX_rtLazyDomFrInit), T0, 0L);
+        
+#line 79
+        l0->X0_Integer = fiCall(FiWord, (*pG_QMH1R_domainWithLayout), T1, 
+        	((FiWord)UINT64_C(1288)));
         
 #line 79
         l0->X4_dom = l0->X0_Integer;
@@ -116,20 +131,37 @@ static struct _FiProg  tmp0_srcpos = {
 static FiWord
 CF1_f(FiEnv e1, FiWord P0_n)
 {
-        FiWord T0;
+        FiWord T2, T3, T4;
+        struct _FiClos  T1;
+        FiClos T0;
         PFmt5 l1;
         
 #line 8
         l1 = (PFmt5) fiEnvLevel(e1);
         
 #line 8
-        T0 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X2_1);
+        T0 = l1->X3__STAR_;
         
 #line 8
-        T0 = fiCall(FiWord, l1->X1__PLUS_, P0_n, T0);
+        T1 = *T0;
         
 #line 8
-        return fiCall(FiWord, l1->X3__STAR_, T0, P0_n);
+        T0 = &T1;
+        
+#line 8
+        T2 = fiCall(FiWord, (*pG_R3D1K_lazyForceImport), l1->X2_1);
+        
+#line 8
+        T2 = fiCall(FiWord, l1->X1__PLUS_, P0_n, T2);
+        
+#line 8
+        T3 = (T2);
+        
+#line 8
+        T4 = P0_n;
+        
+#line 8
+        return fiCall(FiWord, T0, T3, T4);
 }
 
 static struct _FiProg  tmp1_f = {
@@ -219,6 +251,10 @@ INIT__0_srcpos(void)
         
 #line 8
         fiImportGlobal("G_KK8CX_rtLazyDomFrInit", pG_KK8CX_rtLazyDomFrInit);
+        
+#line 8
+        fiImportGlobal("G_QMH1R_domainWithLayout_BANG_", 
+        	pG_QMH1R_domainWithLayout);
         
 #line 8
         fiImportGlobal("G_4NZQI_lazyGetExport_BANG_", 

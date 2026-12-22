@@ -36,6 +36,8 @@
  ****************************************************************************/
 
 #include "of_rrfmt.h"
+#include "foamscalarsem.h"
+#include <set>
 
 /*****************************************************************************
  *
@@ -102,6 +104,7 @@ local   void            rrCacheRRFmt            (Foam /* rrfmt */, AInt);
 local   AInt            rrTranslateRRFmt        (Foam /* rrfmt */);
 local   bool            rrFoamHasRRFmt          (Foam);
 local   bool            rrIndepExpr             (Foam);
+local bool rrTypedArrayAccess(Foam);
 
 /*****************************************************************************
  *
@@ -114,7 +117,8 @@ local   bool            rrIndepExpr             (Foam);
  * This optimisation attempts to replace raw records with plain records
  * in such a way that raw record semantics are preserved. The solution
  * adopted here is to replace non-escaping raw records with plain records
- * whose fields are pointers to individual records of the correct size.
+ * whose fields point to typed single-element array cells. Their consumers must
+ * be matching index-zero AElt loads/stores; raw addresses must not escape.
  * Then all RRElt instructions operating over non-escaping raw records
  * can be replaced with RElt instructions.
  *
@@ -380,19 +384,13 @@ rrFindDefEscapes(Foam foam)
                 rr0FindDefEscapes(foam, lhs, rhs);
 
 
-        /* If the lhs is non-local but the rhs is, then the rhs escapes */
-        else if (rrIsLocal(rhs))
-        {
-                rrFindDeepEscapes(lhs);
-                rrLocalEscapes(rhs);
-        }
-
-
-        /* Otherwise both sides may contain escapes */
+        /* A stored value crosses the local raw-allocation boundary. Strip
+         * representation casts just as for calls/returns, while typed scalar
+         * field loads themselves remain safe. */
         else
         {
-                rrFindDeepEscapes(rhs);
                 rrFindDeepEscapes(lhs);
+                rrCallArgsEscape(&rhs,1);
         }
 }
 
@@ -438,7 +436,17 @@ rr0FindDefEscapes(Foam def, Foam loc, Foam val)
                  * If we can determine the raw record format statically
                  * then it is non-escaping.
                  */
-                if (!rrRRFmtIsIndependent(fmt))
+                bool hasTypeHint = rrRRFmtIsIndependent(fmt);
+                if (hasTypeHint) {
+                        Foam fields = fmt->foamRRFmt.fmt;
+                        for (AInt i = 0; i < foamArgc(fields); ++i)
+                                if (rrSizeToType(fields->foamValues.argv[i]) == FOAM_LIMIT)
+                                        hasTypeHint = false;
+                }
+                // Independence establishes a constant layout, not the types
+                // of its fields. In particular, modern Het supplies byte
+                // extents; equal sizes never identify computational types.
+                if (!hasTypeHint)
                 {
                         /* Check for escapes in format */
                         rrDefEscapes(def);
@@ -522,6 +530,36 @@ rrFindDeepEscapes(Foam foam)
         /* Raw records can escape if they are arguments to a call. */
         switch (foamTag(foam))
         {
+                case FOAM_AElt:
+                        // Only a proved typed index-zero access may consume a
+                        // field address after normalization. Other uses escape.
+                        if (rrTypedArrayAccess(foam)) {
+                                Foam field=foam->foamAElt.expr;
+                                while (foamTag(field)==FOAM_Cast) field=field->foamCast.expr;
+                                Foam raw=field->foamRRElt.data;
+                                while (foamTag(raw)==FOAM_Cast) raw=raw->foamCast.expr;
+                                rrReconcileLocal(raw);
+                                break;
+                        }
+                        foamIter(foam,arg,rrFindDeepEscapes(*arg));
+                        break;
+                case FOAM_RRElt: {
+                        // Materialized addresses, calls/returns, mismatched
+                        // loads and nonzero indexing cannot become array cells.
+                        Foam raw=foam->foamRRElt.data;
+                        while (foamTag(raw)==FOAM_Cast) raw=raw->foamCast.expr;
+                        if (rrIsLocal(raw)) rrLocalEscapes(raw);
+                        else rrFindDeepEscapes(raw);
+                        break;
+                }
+                case FOAM_Clos:
+                        foamIter(foam,arg,{
+                                Foam value=*arg;
+                                while(foamTag(value)==FOAM_Cast) value=value->foamCast.expr;
+                                if(rrIsLocal(value)) rrLocalEscapes(value);
+                                else rrFindDeepEscapes(value);
+                        });
+                        break;
                 case FOAM_Return: rrReturnEscapes(foam); break;
                 case FOAM_BCall:  rrBCallEscapes(foam); break;
                 case FOAM_CCall:  rrCCallEscapes(foam); break;
@@ -560,6 +598,7 @@ rrReturnEscapes(Foam ret)
 
         /* Get the value being returned */
         value = ret->foamReturn.value;
+        while (foamTag(value)==FOAM_Cast) value=value->foamCast.expr;
 
 
         /* Single or multi? */
@@ -618,6 +657,7 @@ rrCallArgsEscape(Foam *argv, AInt argc)
         for (i = 0;i < argc; i++)
         {
                 Foam    arg = argv[i];
+                while (foamTag(arg)==FOAM_Cast) arg=arg->foamCast.expr;
 
                 /* Mark all definitions of this local as escaping */
                 if (rrIsLocal(arg))
@@ -796,8 +836,9 @@ rr0NonEscapingLocal(Foam loc, Bitv seen, Bitv cached, Bitv escapes)
                                 return false;
 
 
-                        /* Try next definition reaching here */
-                        continue;
+                        // A cached non-escape is provisional: an ancestor
+                        // alias may have escaped later in another block.
+                        // Revisit its parents; per-query seen marks bound cycles.
                 }
 
 
@@ -955,18 +996,15 @@ rrReplaceDef(Foam def, List<Foam> *newcodep)
          * Replace
          *    (Set (Loc r) (RRNew 3 (RRFmt (Values SInt DFlo SFlo)))) with
          * with
-         *    (Set (Loc r)  (RNew 9))
-         *    (Set (RElt 9 (Loc r) 0) (RNew 6))
-         *    (Set (RElt 9 (Loc r) 1) (RNew 7))
-         *    (Set (RElt 9 (Loc r) 2) (RNew 8))
-         * and add the declarations:
-         *    (DDecl Records (Decl SInt "data" -1 4)) ; fmt 6
-         *    (DDecl Records (Decl DFlo "data" -1 4)) ; fmt 7
-         *    (DDecl Records (Decl SFlo "data" -1 4)) ; fmt 8
-         *    (DDecl Records                          ; fmt 9
-         *       (Decl Word "p1" -1 4)
-         *       (Decl Word "p2" -1 4)
-         *       (Decl Word "p3" -1 4))
+         *    (Set (Loc r) (RNew 6))
+         *    (Set (RElt 6 (Loc r) 0) (ANew SInt (SInt 1)))
+         *    (Set (RElt 6 (Loc r) 1) (ANew DFlo (SInt 1)))
+         *    (Set (RElt 6 (Loc r) 2) (ANew SFlo (SInt 1)))
+         * and add the outer record declaration:
+         *    (DDecl Records ; fmt 6
+         *       (Decl Arr "p0" -1 4)
+         *       (Decl Arr "p1" -1 4)
+         *       (Decl Arr "p2" -1 4))
          *
          * Actually, to ensure that the reaching definitions are
          * still valid we keep the original assignment and kill
@@ -1007,12 +1045,9 @@ rrReplaceDef(Foam def, List<Foam> *newcodep)
                 type = rrSizeToType(fmt->foamValues.argv[i]);
 
 
-                /*
-                 * Create a new record of this type. We could invent
-                 * a bit of foam to wrap the type in and cache these
-                 * formats just like the main format.
-                 */
-                rhs = foamNewRNew(rrNewRecordFmt(type, 1));
+                // Consumers are typed array accesses. Keep the actual
+                // element representation and GC reference classification.
+                rhs = foamNewANew(type, foamNewSInt(1));
 
 
                 /* Create a new assignment */
@@ -1084,6 +1119,73 @@ rrReplaceDeeply(Foam foam)
         return foamNewRElt(fmt, rrec, relt);
 }
 
+// Same typed layout must reach every eligible use; aliases are allowed,
+// arbitrary casts/layout reinterpretation and unknown producers are not.
+static bool
+rrSameTypedLayout(Foam loc, Foam fmt, std::set<AInt> &seen)
+{
+        if (!rrIsLocal(loc))
+                return false;
+        auto defs =
+                reinterpret_cast<List<UdInfo>>(rrReachingDefs(loc).asPointer());
+        if (!defs)
+                return false;
+        listIter(UdInfo, info, defs, {
+                Foam def = info->foam;
+                if (!rrIsDef(def))
+                        return false;
+                if (!seen.insert(rrDefNo(def)).second)
+                        continue;
+                Foam value = foamTag(def) == FOAM_Def ? def->foamDef.rhs
+                                                      : def->foamSet.rhs;
+                while (foamTag(value) == FOAM_Cast)
+                        value = value->foamCast.expr;
+                if (rrIsLocal(value)) {
+                        if (!rrSameTypedLayout(value, fmt, seen))
+                                return false;
+                }
+                else if (foamTag(value) != FOAM_RRNew ||
+                         !foamEqual(value->foamRRNew.fmt, fmt) ||
+                         value->foamRRNew.argc != foamArgc(fmt->foamRRFmt.fmt))
+                        return false;
+        });
+        return true;
+}
+
+local bool
+rrTypedArrayAccess(Foam access)
+{
+        if (foamTag(access) != FOAM_AElt)
+                return false;
+        unsigned index;
+        Foam     offset = foamSkipNonAssoc(access->foamAElt.index);
+        // Literal zero is width-independent, including when SInt's target
+        // width is unknown. Other carriers use the typed constant interface.
+        bool zero=foamTag(offset)==FOAM_SInt && offset->foamSInt.SIntData==0;
+        if (!zero && !aldor::scalar::selectIndex(offset, 1, index))
+                return false;
+        Foam field = access->foamAElt.expr;
+        while (foamTag(field) == FOAM_Cast)
+                field = field->foamCast.expr;
+        if (foamTag(field) != FOAM_RRElt)
+                return false;
+        Foam fmt = field->foamRRElt.fmt, raw = field->foamRRElt.data;
+        if (foamTag(fmt) != FOAM_RRFmt || !rrRRFmtIsIndependent(fmt))
+                return false;
+        Foam fields = fmt->foamRRFmt.fmt;
+        int  n = field->foamRRElt.field;
+        if (n < 0 || n >= foamArgc(fields) ||
+            rrSizeToType(fields->foamValues.argv[n]) !=
+                    access->foamAElt.baseType)
+                return false;
+        for (int i = 0; i < foamArgc(fields); ++i)
+                if (rrSizeToType(fields->foamValues.argv[i]) == FOAM_LIMIT)
+                        return false;
+        while (foamTag(raw) == FOAM_Cast)
+                raw = raw->foamCast.expr;
+        std::set<AInt> seen;
+        return rrSameTypedLayout(raw, fmt, seen);
+}
 
 local FoamTag
 rrSizeToType(Foam size)
@@ -1094,13 +1196,14 @@ rrSizeToType(Foam size)
          * of BCalls defining the size but we are unable to work
          * out what sort of type to associate with it.
          */
-        assert(foamTag(size) == FOAM_BCall);
+        if (foamTag(size) != FOAM_BCall) return FOAM_LIMIT;
 
 
         /* What is the call? */
         switch (size->foamBCall.op)
         {
                 case FOAM_BVal_RawRepSize:
+                        if (foamArgc(size) != 2) return FOAM_LIMIT;
                         return rrTypeToType(size->foamBCall.argv[0]);
 
 #if 0
@@ -1128,8 +1231,7 @@ rrSizeToType(Foam size)
                 case FOAM_BVal_SizeOfTR:        return FOAM_TR;
         }
 
-        bug("rrSizeToType: unknown size");
-        return FOAM_Word;
+        return FOAM_LIMIT;
 }
 
 
@@ -1137,19 +1239,17 @@ local FoamTag
 rrTypeToType(Foam size)
 {
         /* Convert a Type* call into a FOAM type. */
-        assert(foamTag(size) == FOAM_BCall);
+        if (foamTag(size) != FOAM_BCall) return FOAM_LIMIT;
 
 
         /* What is the call? */
         switch (size->foamBCall.op)
         {
-#if 0
-                case FOAM_BVal_TypeInt8:        return FOAM_Int8;
-                case FOAM_BVal_TypeInt16:       return FOAM_Int16;
-                case FOAM_BVal_TypeInt32:       return FOAM_Int32;
-                case FOAM_BVal_TypeInt64:       return FOAM_Int64;
-                case FOAM_BVal_TypeInt128:      return FOAM_Int128;
-#endif
+                /* Historical integer type codes describe raw storage.  The
+                 * target FOAM model represents 128-bit scalar storage with
+                 * Bits128; retaining the BCall identity keeps old AO data
+                 * unambiguous while allowing raw-record optimization. */
+                case FOAM_BVal_TypeInt128:      return FOAM_Bits128;
 
                 case FOAM_BVal_TypeNil:         return FOAM_Nil;
                 case FOAM_BVal_TypeChar:        return FOAM_Char;
@@ -1168,8 +1268,7 @@ rrTypeToType(Foam size)
                 case FOAM_BVal_TypeTR:          return FOAM_TR;
         }
 
-        bug("rrTypeToType: unknown type");
-        return FOAM_Word;
+        return FOAM_LIMIT;
 }
 
 
@@ -1282,7 +1381,7 @@ rrTranslateRRFmt(Foam rrfmt)
         if (!fmt)
         {
                 /* Create the record and format */
-                fmt = rrNewRecordFmt(FOAM_Word, foamArgc(rrfmt));
+                fmt = rrNewRecordFmt(FOAM_Arr, foamArgc(rrfmt));
 
 
                 /* Cache the format */

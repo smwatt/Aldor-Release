@@ -7,11 +7,13 @@
 
 I  ==> SingleInteger;
 Ag ==> (S: BasicType) -> LinearAggregate S;
+-- Map domains are invariant; List accepts Type, Array accepts BasicType.
+GenericAg ==> (S: Type) -> LinearAggregate S;
 
 -- This function takes two type constructors as arguments and
 -- produces a new function to swap aggregate data structure layers.
 
-swap(X:Ag,Y:Ag)(S:BasicType)(x:X Y S):Y X S == [[s for s in y] for y in x]
+swap(X:Ag,Y:GenericAg)(S:BasicType)(x:X Y S):Y X S == [[s for s in y] for y in x]
 
 al: Array List I := array(list(i+j-1 for i in 1..3) for j in 1..3)
 la: List Array I := swap(Array,List)(I)(al)

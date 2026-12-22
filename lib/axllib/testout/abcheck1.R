@@ -83,7 +83,7 @@
     [Defi: [Decl: map [Appl: -> [Comm: [Decl: f [Appl: -> Integer Integer]] [Decl: v VecInt]] VecInt]] [Lamb: [Comm: [Decl: f [Appl: -> Integer Integer]] [Decl: v VecInt]] VecInt [Labe: map [Sequ: 
       [Assi: [Decl: n SingleInteger] [Appl: # v]]
       [Assi: [Decl: vv VecInt] [Appl: new n]]
-      [Repe: [Appl: set! vv i [Appl: f [Appl: apply v i]]] [For: [Decl: i SingleInteger] [Appl: .. 0 [Appl: - n 1]] _]]
+      [Repe: [Appl: set! vv i [Appl: f [Appl: apply v i]]] [For: [Decl: i SingleInteger] [Appl: .. 0 [Pare: [Appl: - n 1]]] _]]
       vv
       ]
       ]]]
@@ -95,7 +95,7 @@
     [Defi: [Decl: map [Appl: -> [Comm: [Decl: f [Appl: -> [Comm: Integer Integer] Integer]] [Decl: v1 VecInt] [Decl: v2 VecInt]] VecInt]] [Lamb: [Comm: [Decl: f [Appl: -> [Comm: Integer Integer] Integer]] [Decl: v1 VecInt] [Decl: v2 VecInt]] VecInt [Labe: map [Sequ: 
       [Assi: [Decl: n SingleInteger] [Appl: minimum [Appl: # v1] [Appl: # v2]]]
       [Assi: [Decl: vv VecInt] [Appl: new n]]
-      [Repe: [Appl: set! vv i [Appl: f [Appl: apply v1 i] [Appl: apply v2 i]]] [For: [Decl: i SingleInteger] [Appl: .. 0 [Appl: - n 1]] _]]
+      [Repe: [Appl: set! vv i [Appl: f [Appl: apply v1 i] [Appl: apply v2 i]]] [For: [Decl: i SingleInteger] [Appl: .. 0 [Pare: [Appl: - n 1]]] _]]
       vv
       ]
       ]]]
@@ -108,7 +108,7 @@
       [Assi: [Decl: n SingleInteger] [Appl: minimum [Appl: # v1] [Appl: # v2]]]
       [Assi: [Decl: vv VecInt] [Appl: new n]]
       [Assi: [Decl: sum Integer] 0]
-      [Repe: [Assi: sum [Appl: + sum [Appl: * [Appl: apply v1 i] [Appl: apply v2 i]]]] [For: [Decl: i SingleInteger] [Appl: .. 0 [Appl: - n 1]] _]]
+      [Repe: [Assi: sum [Appl: + sum [Appl: * [Appl: apply v1 i] [Appl: apply v2 i]]]] [For: [Decl: i SingleInteger] [Appl: .. 0 [Pare: [Appl: - n 1]]] _]]
       sum
       ]
       ]]]

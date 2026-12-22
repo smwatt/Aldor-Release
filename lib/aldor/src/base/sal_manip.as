@@ -14,52 +14,21 @@ macro {
 	Z == MachineInteger;
 }
 
-#if ALDOC
-\thistype{WriterManipulator}
-\History{Manuel Bronstein}{26/10/98}{created}
-\Usage{import from \this}
-\Descr{\this~provides manipulators for text or binary writers.}
-\begin{exports}
-\category{\altype{OutputType}}\\
-\alexp{$<<$}: & (\altype{BinaryWriter}, \%) $\to$ \altype{BinaryWriter} &
-manipulate a binary writer\\
-\alexp{endnl}: & \% & send a newline and flush the stream\\
-\alexp{flush}: & \% & flush the stream\\
-\end{exports}
-#endif
 
+-- Historical documentation: WriterManipulator: Manuel Bronstein; 26/10/98; created.
++++: Manipulators for text and binary writers.
 WriterManipulator: OutputType with {
+	+++: Applies the manipulator to the binary writer and returns the writer after the
+	+++: action.
 	<<: (BinaryWriter, %) -> BinaryWriter;
-#if ALDOC
-\alpage{$<<$}
-\Usage{out $<<$ x}
-\Signature{(\altype{BinaryWriter}, \%)}{\altype{BinaryWriter}}
-\Params{
-{\em out} & \altype{BinaryWriter} & an output stream\\
-{\em x} & \% & a manipulator\\
-}
-\Retval{out $<<$ x takes the action given by x on the stream out
-and returns the stream after the action.}
-#endif
+	+++: Sending endnl to a text or binary writer causes a newline
+	+++: to be sent to the stream and then the stream to be flushed,
+	+++: so `s << endnl` is equivalent to `flush!(s << newline)`.
 	endnl: %;
-#if ALDOC
-\alpage{endnl}
-\Usage{\name}
-\alconstant{\%}
-\Descr{Sending \name~to a text or binary writer causes a
-\alfunc{Character}{newline}
-to be sent to the stream and then the stream to be flushed,
-so {\tt s $<<$ endnl} is equivalent to {\tt flush!(s $<<$ newline)}.}
-#endif
+	+++: Sending flush to a text or binary writer causes the stream to
+	+++: be flushed, so `s << flush` is equivalent to `flush!(s)`.
+	+++: Has no effect on unbuffered streams, such as stderr.
 	flush: %;
-#if ALDOC
-\alpage{flush}
-\Usage{\name}
-\alconstant{\%}
-\Descr{Sending \name~to a text or binary writer causes the stream to
-be flushed, so {\tt s $<<$ flush} is equivalent to {\tt flush!(s)}.
-Has no effect on unbuffered streams, such as \alfunc{TextWriter}{stderr}.}
-#endif
 } == add {
 	Rep == Ch;
 	import from Rep, Z;

@@ -1,8 +1,9 @@
 --> testgen c -O 
 
--- This works only without `-Wcheck'.  This is because the
--- real fix is to get the inliner right,
--- not hacking genc.
+-- Historically the inliner required omitting -Wcheck; the focused gate now
+-- checks both modes. The two operator getters deliberately return a domain
+-- stored in a record: constant-hash advisories are expected, and no such
+-- value is used as a dependent type in this generation regression.
 
 #include "axllib"
 
@@ -16,7 +17,7 @@ macro {
 ExpressionTreeOperator: Category == with { uniqueId: Z; }
 
 ExpressionTreeLeaf: BasicType with { leaf: Integer -> %; } == add {
-	macro Rep == Integer;
+	Rep == Integer;
 	import from Rep;
 	sample:%			== leaf(1@Integer);
 	leaf(n:Integer):%		== per n;
@@ -32,8 +33,8 @@ ExpressionTree: BasicType with {
 	macro {
 		Tree == Record(oper:OP, argum: List %);
 		Leaf == ExpressionTreeLeaf;
-		Rep == Union(uleaf: Leaf, utree: Tree);
 	}
+	Rep == Union(uleaf: Leaf, utree: Tree);
 
 	import from Rep;
 

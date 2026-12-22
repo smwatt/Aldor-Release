@@ -96,7 +96,7 @@ fileName(char *name, char *type)
 
 	n  = strlen(name) + strlen(type) + 1;
 	fn = (char *) mustAlloc(n + 1);
-	sprintf(fn, "%s.%s", name, type);
+	snprintf(fn, n + 1, "%s.%s", name, type);
 	return fn;
 }
 

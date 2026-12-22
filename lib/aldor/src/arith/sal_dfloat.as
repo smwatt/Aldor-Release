@@ -11,65 +11,21 @@
 
 macro Z == MachineInteger;
 
-#if ALDOC
-\thistype{DoubleFloat}
-\History{Manuel Bronstein}{26/10/98}{created}
-\Usage{import from \this}
-\Descr{\this~implements the single-precision signed machine floats.}
-\begin{exports}
-\category{\altype{CopyableType}}\\
-\category{\altype{FloatType}}\\
-\category{\altype{PackableType}}\\
-\alalias{\this}{**}{$\land$}: & (\%, \%) $\to$ \% & exponentiation\\
-\alexp{coerce}:
-& \altype{SingleFloat} $\to$ \% & conversion to double precision\\
-\alexp{max}: & \% & largest double--precision machine float\\
-\alexp{min}: & \% & smallest double--precision machine float\\
-\alexp{single}:
-& \% $\to$ \altype{SingleFloat} & conversion to single precision\\
-\end{exports}
-#endif
 
+-- Historical documentation: DoubleFloat: Manuel Bronstein; 26/10/98; created.
++++: Double-precision signed machine floating-point values.
 DoubleFloat: Join(CopyableType, FloatType, PackableType) with {
+	+++: Returns $x$ to the power $y$.
 	^: (%, %) -> %;
-#if ALDOC
-\alpage{**}
-\Usage{$x\land y$}
-\Signatures{$\land$: & (\%,\%) $\to$ \%\\}
-\Params{ {\em x,y} & \% & floats\\ }
-\Retval{Returns $x$ to the power $y$.}
-#endif
 	coerce: % -> DFlo$Machine;
 	coerce: DFlo$Machine -> %;
 	coerce: SingleFloat -> %;
+	+++: Converts to single precision, possibly losing precision.
 	single: % -> SingleFloat;
-#if ALDOC
-\alpage{coerce,single}
-\altarget{coerce}
-\altarget{single}
-\Usage{x::\%\\ single~y}
-\Signatures{
-coerce: & \altype{SingleFloat} $\to$ \%\\
-single: & \% $\to$ \altype{SingleFloat}\\
-}
-\Params{
-\emph{x} & \altype{SingleFloat} & a single float\\
-\emph{y} & \% & a double float\\
-}
-\Descr{coerce(x) returns x converted to a double float, while
-single(y) truncates y to a single precision float.}
-#endif
+	+++: The largest double-precision machine float.
 	max: %;
+	+++: The smallest double-precision machine float.
 	min: %;
-#if ALDOC
-\alpage{max,min}
-\altarget{max}
-\altarget{min}
-\Usage{max\\min}
-\alconstant{\%}
-\Retval{max and min return respectively the largest and the smallest
-double--precision machine floats.}
-#endif
 } == add {
 	import from Machine;
 	-- TEMPORARY: DFlo MUST BE BOXED IN 1.1.13 OR THEY CRASH AT RUNTIME
@@ -154,8 +110,8 @@ double--precision machine floats.}
 
 	-- TEMPORARY: FIX FOR 64-BIT dissemble-bug in Machine (1.1.13)
 	local b64?:Boolean	== { import from Z; bytes = 8 }
-	local maskneg:Z		== shift(-1, 32);
 	local maskpos:Z		== 2^32 - 1;
+	local maskneg:Z		== ~maskpos;
 	local patch(x:SInt):SInt == {
 		b64? => {
 			n := x::Z;

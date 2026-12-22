@@ -8,6 +8,7 @@
       (GDecl Clos "runtime" -1 4 1 Init)
       (GDecl Word "integer_Integer_244869820" -1 4 1 Foam)
       (GDecl Clos "rtLazyDomFrInit" -1 4 1 Foam)
+      (GDecl Clos "domainWithLayout!" -1 4 1 Foam)
       (GDecl Clos "lazyGetExport!" -1 4 1 Foam)
       (GDecl Clos "lazyForceImport" -1 4 1 Foam)
       (GDecl Clos "rtDelayedGetExport!" -1 4 1 Foam)
@@ -53,13 +54,17 @@
           (Set (Lex 0 5) (Bool 0))
           (Def
             (Lex 0 0 Integer)
-            (CCall Word (Glo 5 rtLazyDomFrInit) (Loc 0) (SInt 0)))
+            (CCall
+              Word
+              (Glo 6 domainWithLayout!)
+              (CCall Word (Glo 5 rtLazyDomFrInit) (Loc 0) (SInt 0))
+              (Word 1288)))
           (Def (Lex 0 4 dom) (Lex 0 0 Integer))
           (Def
             (Lex 0 2 \1)
             (CCall
               Word
-              (Glo 6 lazyGetExport!)
+              (Glo 7 lazyGetExport!)
               (Lex 0 4 dom)
               (SInt 200090)
               (SInt 484208045)))
@@ -67,10 +72,10 @@
             (Lex 0 1 +)
             (CCall
               Clos
-              (Glo 9 stdGetWordWordRetWord0)
+              (Glo 10 stdGetWordWordRetWord0)
               (CCall
                 Word
-                (Glo 8 rtDelayedGetExport!)
+                (Glo 9 rtDelayedGetExport!)
                 (Lex 0 4 dom)
                 (SInt 200084)
                 (SInt 2104366580))))
@@ -78,10 +83,10 @@
             (Lex 0 3 *)
             (CCall
               Clos
-              (Glo 9 stdGetWordWordRetWord0)
+              (Glo 10 stdGetWordWordRetWord0)
               (CCall
                 Word
-                (Glo 8 rtDelayedGetExport!)
+                (Glo 9 rtDelayedGetExport!)
                 (Lex 0 4 dom)
                 (SInt 200083)
                 (SInt 2104366580))))
@@ -89,7 +94,7 @@
             Word
             (Const 1 f)
             (Env 0)
-            (CCall Word (Glo 7 lazyForceImport) (Lex 0 2 \1)))
+            (CCall Word (Glo 8 lazyForceImport) (Lex 0 2 \1)))
           (Return (Values)))))
     (Def
       (Const 1 f)
@@ -111,11 +116,12 @@
             (CCall
               Word
               (Lex 1 3 *)
-              (CCall
-                Word
-                (Lex 1 1 +)
-                (Par 0 n)
-                (CCall Word (Glo 7 lazyForceImport) (Lex 1 2 \1)))
+              (NonAssoc
+                (CCall
+                  Word
+                  (Lex 1 1 +)
+                  (Par 0 n)
+                  (CCall Word (Glo 8 lazyForceImport) (Lex 1 2 \1))))
               (Par 0 n))))))
     (Def
       (Const 2 integer-init)
@@ -135,7 +141,7 @@
         (Seq
           (If (Lex 1 5) 0)
           (Set (Lex 1 5) (Bool 1))
-          (CCall NOp (Glo 10 integer))
+          (CCall NOp (Glo 11 integer))
           (Label 0)
           (Return (Glo 4 integer_Integer_244869820)))))
     (Def (Glo 0 gen2) (Clos (Env 0) (Const 0 gen2)))

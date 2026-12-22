@@ -1,7 +1,7 @@
 ------------------------   sit_linalg.as   -----------------------
 -- Copyright (c) Manuel Bronstein 1999
 -- Copyright (c) INRIA 1999, Version 0.1.12
--- Logiciel Sum^it �INRIA 1999, dans sa version 0.1.12
+-- Logiciel Sum^it ©INRIA 1999, dans sa version 0.1.12
 -----------------------------------------------------------------------------
 
 #include "algebra"
@@ -14,288 +14,161 @@ macro {
 	ARR == PrimitiveArray;
 }
 
-#if ALDOC
-\thistype{LinearAlgebra}
-\History{Manuel Bronstein}{25/11/99}{created}
-\Usage{import from \this(R, M)}
-\Params{
-{\em R} & \altype{CommutativeRing} & The coefficient domain\\
-{\em M} & \altype{MatrixCategory} R & A matrix type\\
-}
-\Descr{\this(R, M) provides basic linear algebra functionalities
-for matrices over $R$.}
-\begin{exports}
-\alexp{invertibleSubmatrix}:
-& M $\to$ (\altype{Boolean}, AZ, AZ) & Probable maximal minor\\
-\alexp{maxInvertibleSubmatrix}: & M $\to$ (AZ, AZ) & Maximal minor\\
-\alexp{span}: & M $\to$ AZ & Span\\
-\end{exports}
-\begin{exports}[if R has \altype{IntegralDomain} then]
-\alexp{cycle}: & (V $\to$ V, V) $\to$ (V, M) &  First dependence relation\\
-\alexp{cycle}: & (M, V) $\to$ (V, M) & First dependence relation\\
-\alexp{determinant}: & M $\to$ R & Determinant\\
-\alexp{factorOfDeterminant}:
-& M $\to$ (\altype{Boolean}, R) & Probable determinant\\
-\alexp{firstDependence}:
-& (\altype{Generator} V, \altype{MachineInteger}) $\to$ V &
-First dependence relation\\
-\alexp{inverse}: & M $\to$ (M, V) & Inverse\\
-\alexp{kernel}: & M $\to$ M & Kernel\\
-\alexp{particularSolution}: & (M, M) $\to$ (M, V) & A solution\\
-\alexp{rank}: & M $\to$ \altype{MachineInteger} & Rank\\
-\alexp{rankLowerBound}:
-& M $\to$ (\altype{Boolean}, \altype{MachineInteger}) & Probable rank\\
-\alexp{solve}: & (M, M) $\to$ (M, M, V) & All solutions\\
-\alexp{subKernel}: & M $\to$ (\altype{Boolean}, M) & Subspace of the kernel\\
-\end{exports}
-\begin{aswhere}
-AZ &==& \altype{Array} \altype{MachineInteger}\\
-V &==& \altype{Vector} R\\
-\end{aswhere}
-#endif
 
+-- Historical documentation: LinearAlgebra: Manuel Bronstein; 25/11/99; created.
++++: LinearAlgebra(R, M) provides basic linear algebra functionalities for matrices over
++++: $R$.
++++:
++++: $R$ denotes the coefficient domain. $M$ denotes a matrix type.
 LinearAlgebra(R:CommutativeRing, M:MatrixCategory R): with {
 	if R has IntegralDomain then {
+		+++: Returns $([a_0,\dots,a_n],m)$ with $\sum_{i=0}^na_iA^iv=0$ and columns
+		+++: $v,Av,\dots,A^nv$ in $m$. The relation is minimal: $v,Av,\dots,A^{n-1}v$
+		+++: are linearly independent over $R$.
+		+++:
+		+++: See firstDependence.
 		cycle: (M, V R) -> (V R, M);
+		+++: Returns $([a_0,\dots,a_n],m)$ with $\sum_{i=0}^na_if^i(v)=0$ and columns
+		+++: $v,f(v),\dots,f^n(v)$ in $m$. The relation is minimal:
+		+++: $v,f(v),\dots,f^{n-1}(v)$ are linearly independent over $R$. All iterates
+		+++: must have the same dimension.
 		cycle: (V R -> V R, V R) -> (V R, M);
-#if ALDOC
-\alpage{cycle}
-\Usage{\name(f,v)\\ \name(A,v)}
-\Signatures{
-\name: & (\altype{Vector} R $\to$ \altype{Vector} R, \altype{Vector} R)
-$\to$ (\altype{Vector} R, M)\\
-\name: & (M, \altype{Vector} R) $\to$ (\altype{Vector} R, M)\\
-}
-\Params{
-{\em f} & \altype{Vector} R $\to$ \altype{Vector} R & A map\\
-{\em A} & M & A matrix\\
-{\em v} & \altype{Vector} R & A vector whose cycle is wanted\\
-}
-\Retval{
-Returns $([a_0,\dots,a_n], m)$ where
-$$
-\sum_{i=0}^n a_i A^i v = 0
-\quad\paren{\mbox{resp.~} \sum_{i=0}^n a_i f^i(v) = 0}\,,
-$$
-and the columns of $m$ are $v,f(v),\dots,f^n(v)$
-(resp.~$v,Av,\dots,A^n v$).
-}
-\Remarks{
-The relation is as small as possible, meaning that
-$v,f(v),\dots,f^{n-1}(v)$
-(resp.~$v,Av,\dots,A^{n-1} v$)
-are linearly independent over R.
-The iterates of $v$ under $f$ must all have the same dimension.
-}
-\alseealso{\alexp{firstDependence}}
-#endif
+		+++: Returns the determinant of a.
+		+++:
+		+++: See factorOfDeterminant.
 		determinant: M -> R;
-#if ALDOC
-\alpage{determinant}
-\Usage{\name~a}
-\Signature{M}{R}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns the determinant of {\em a}.}
-\alseealso{\alexp{factorOfDeterminant}}
-#endif
+		+++: Returns $(det?, d)$ such that $d$ is always a factor of the determinant of
+		+++: a, and $d$ is exactly the determinant of $a$ if $det?$ is true.
+		+++:
+		+++: $d$ can also happen to be the determinant of $a$ when $det?$ is false,
+		+++: but the algorithm was unable to prove it.
+		+++:
+		+++: See determinant.
 		factorOfDeterminant: M -> (B, R);
-#if ALDOC
-\alpage{factorOfDeterminant}
-\Usage{\name~a}
-\Signature{M}{(\altype{Boolean}, R)}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns $(det?, d)$ such that $d$ is always a factor of
-the determinant of {\em a}, and $d$ is exactly the determinant of $a$
-if $det?$ is \true. }
-\Remarks{$d$ can also happen to be the determinant of $a$ when $det?$ is
-\false, but the algorithm was unable to prove it.}
-\alseealso{\alexp{determinant}}
-#endif
+		+++: Returns a vector v which contains the coefficients of a dependence relation among
+		+++: the vectors generated by gen. The relation is as small as possible, meaning that
+		+++: if v has dimension m then the first $m-1$ vectors generated are linearly
+		+++: independent over R. The dimension of the vectors generated by gen must be n. There
+		+++: must be a relation between the vectors generated.
+		+++:
+		+++: See cycle.
+		+++:
+		+++: ${gen}$ denotes a generator of vectors. $n$ denotes the dimension of the
+		+++: vectors generated.
 		firstDependence: (Generator V R, I) -> V R;
-#if ALDOC
-\alpage{firstDependence}
-\Usage{\name(gen,n)}
-\Signature{(\altype{Generator} \altype{Vector} R, \altype{MachineInteger})}
-{\altype{Vector} R}
-\Params{
-{\em gen} & \altype{Generator} \altype{Vector} R & A generator of vectors\\
-{\em n} & \altype{MachineInteger} & The dimension of the vectors generated\\
-}
-\Descr{
-Returns a vector {\em v} which contains the coefficients
-of a dependence relation among the vectors generated by {\em gen}. The
-relation is as small as possible, meaning that if {\em v} has
-dimension {\em m} then the first $m-1$ vectors generated are
-linearly independent over R.
-The dimension of the vectors generated by {\em gen} must be
-{\em n}. There must be a relation between the vectors generated.
-}
-\alseealso{\alexp{cycle}}
-#endif
+		+++: Returns $(b, [d_1,…,d_n])$ such that
+		+++:
+		+++: $$
+		+++: a b = \pmatrix{
+		+++: d_1 &     &        & \cr
+		+++:     & d_2 &        & \cr
+		+++:     &     & \ddots & \cr
+		+++:     &     &        & d_n \cr
+		+++: }\,.
+		+++: $$
+		+++:
+		+++: $\prod_{i=1}^n d_i ≠ 0$ if and only if $a$ is invertible. In that case,
+		+++: $a^{-1} = b d^{-1}$ where $d$ is the diagonal matrix with diagonal
+		+++: $d_1,…,d_n$. To compute the inverse of $a$ as a product of a diagonal
+		+++: matrix on the left rather than the right, let $(b,d)$ be the result of calling
+		+++: inverse on transpose from MatrixCategory($a$). Then,
+		+++: $(a^t)^{-1} = b d^{-1}$, so $a^{-1} = d^{-1} b^t$. When $R$ is a
+		+++: Field, then $d_i ∈ \{0,1\}$ for $1 ≤ i ≤ n$, so $b = a^{-1}$
+		+++: when $R$ is a Field and $a$ is invertible.
 		inverse: M -> (M, V R);
-#if ALDOC
-\alpage{inverse}
-\Usage{\name~a}
-\Signature{M}{(M, \altype{Vector} R)}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns $(b, [d_1,\dots,d_n])$ such that
-$$
-a b = \pmatrix{
-d_1 &     &        & \cr
-    & d_2 &        & \cr
-    &     & \ddots & \cr
-    &     &        & d_n \cr
-}\,.
-$$
-}
-\Remarks{$\prod_{i=1}^n d_i \ne 0$ if and only if $a$ is invertible.
-In that case, $a^{-1} = b d^{-1}$ where $d$ is the diagonal matrix
-with diagonal $d_1,\dots,d_n$. To compute the inverse of $a$ as
-a product of a diagonal matrix on the left rather than the right,
-let $(b,d)$ be the result of calling
-\name{} on \alfunc{MatrixCategory}{transpose}($a$).
-Then, $(a^t)^{-1} = b d^{-1}$, so $a^{-1} = d^{-1} b^t$.
-When $R$ is a \altype{Field}, then $d_i \in \{0,1\}$ for $1 \le i \le n$,
-so $b = a^{-1}$ when $R$ is a \altype{Field} and $a$ is invertible.}
-#endif
 	}
+	+++: Returns $(max?, [r_1,…,r_r], [c_1,…,c_r])$ where
+	+++: $r ≤ \mbox{rank}(a)$ and the submatrix of $a$ formed by the intersections
+	+++: of the rows $r_i$ and $c_i$ is always invertible. If $max?$ is true, then
+	+++: $r$ is exactly the rank of $a$ and the given minor is of maximal size.
+	+++:
+	+++: $r$ can also happen to be the rank of $a$ when $max?$ is false, but the
+	+++: algorithm was unable to prove it.
+	+++:
+	+++: See maxInvertibleSubmatrix.
 	invertibleSubmatrix: M -> (B, A I, A I);	-- rows/cols
-#if ALDOC
-\alpage{invertibleSubmatrix}
-\Usage{\name~a}
-\Signature{M}{(\altype{Boolean}, \altype{Array} \altype{MachineInteger},
-\altype{Array} \altype{MachineInteger})}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns $(max?, [r_1,\dots,r_r], [c_1,\dots,c_r])$
-where $r \le \mbox{rank}(a)$
-and the submatrix of $a$ formed by the intersections of the rows $r_i$
-and $c_i$ is always invertible. If $max?$ is \true, then $r$ is exactly
-the rank of $a$ and the given minor is of maximal size.}
-\Remarks{$r$ can also happen to be the rank of $a$ when $max?$ is \false,
-but the algorithm was unable to prove it.}
-\alseealso{\alexp{maxInvertibleSubmatrix}}
-#endif
 	if R has IntegralDomain then {
+		+++: Returns a matrix whose columns form a basis of the kernel of a.
+		+++:
+		+++: See solve,subKernel.
 		kernel: M -> M;
-#if ALDOC
-\alpage{kernel}
-\Usage{\name~a}
-\Signature{M}{M}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns a matrix whose columns form a basis of the kernel of {\em a}.}
-\alseealso{\alexp{solve},\alexp{subKernel}}
-#endif
 	}
+	+++: Returns $([r_1,…,r_r], [c_1,…,c_r])$ where $r$ is the rank of a and
+	+++: the submatrix of $a$ formed by the intersections of the rows $r_i$ and
+	+++: $c_i$ is invertible.
+	+++:
+	+++: See invertibleSubmatrix.
 	maxInvertibleSubmatrix: M -> (A I, A I);	-- rows/cols
-#if ALDOC
-\alpage{maxInvertibleSubmatrix}
-\Usage{\name~a}
-\Signature{M}{(\altype{Array} \altype{MachineInteger},
-\altype{Array} \altype{MachineInteger})}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns $([r_1,\dots,r_r], [c_1,\dots,c_r])$
-where $r$ is the rank of {\em a}
-and the submatrix of $a$ formed by the intersections of the rows $r_i$
-and $c_i$ is invertible.}
-\alseealso{\alexp{invertibleSubmatrix}}
-#endif
 	if R has IntegralDomain then {
+		+++: Returns $(m, [d_1,…,d_n])$ such that
+		+++:
+		+++: $$
+		+++: a m = b \pmatrix{
+		+++: d_1 &     &        & \cr
+		+++:     & d_2 &        & \cr
+		+++:     &     & \ddots & \cr
+		+++:     &     &        & d_n \cr
+		+++: }\,.
+		+++: $$
+		+++:
+		+++: For each $i$, $d_i ≠ 0$ if and only if the system $a x = \sth{i}$
+		+++: column of $b$ has a solution, which is then $d_i^{-1}$ times the
+		+++: $\sth{i}$ column of $m$. When $R$ is a Field, then $d_i ∈ \{0,1\}$
+		+++: for $1 ≤ i ≤ n$, so $m$ is a solution of $a x = b$ when $R$ is
+		+++: a Field and all the $d_i$'s are nonzero.
+		+++:
+		+++: See solve.
 		particularSolution: (M, M) -> (M, V R);
-#if ALDOC
-\alpage{particularSolution}
-\Usage{\name(a, b)}
-\Signature{(M, M)}{(M, \altype{Vector} R)}
-\Params{ {\em a, b} & M & Matrices\\ }
-\Retval{ Returns $(m, [d_1,\dots,d_n])$ such that
-$$
-a m = b \pmatrix{
-d_1 &     &        & \cr
-    & d_2 &        & \cr
-    &     & \ddots & \cr
-    &     &        & d_n \cr
-}\,.
-$$
-}
-\Remarks{For each $i$, $d_i \ne 0$ if and only if the system
-$a x = \sth{i}$ column of $b$ has a solution, which is then $d_i^{-1}$
-times the $\sth{i}$ column of $m$.
-When $R$ is a \altype{Field}, then $d_i \in \{0,1\}$ for $1 \le i \le n$,
-so $m$ is a solution of $a x = b$ when $R$ is a \altype{Field} and all
-the $d_i$'s are nonzero.}
-\alseealso{\alexp{solve}}
-#endif
+		+++: Returns the rank of a.
+		+++:
+		+++: See rankLowerBound,span.
 		rank: M -> I;
-#if ALDOC
-\alpage{rank}
-\Usage{\name~a}
-\Signature{M}{\altype{MachineInteger}}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns the rank of {\em a}.  }
-\alseealso{\alexp{rankLowerBound},\alexp{span}}
-#endif
+		+++: Returns $(rank?, r)$ such that $r ≤ \mbox{rank}(a)$, and $r$ is exactly
+		+++: the rank of $a$ if $rank?$ is true.
+		+++:
+		+++: $r$ can also happen to be the rank of $a$ when $rank?$ is false, but the
+		+++: algorithm was unable to prove it.
+		+++:
+		+++: See rank,span.
 		rankLowerBound: M -> (B, I);
-#if ALDOC
-\alpage{rankLowerBound}
-\Usage{\name~a}
-\Signature{M}{(\altype{Boolean}, \altype{MachineInteger})}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns $(rank?, r)$ such that $r \le \mbox{rank}(a)$,
-and $r$ is exactly the rank of $a$ if $rank?$ is \true. }
-\Remarks{$r$ can also happen to be the rank of $a$ when $rank?$ is \false,
-but the algorithm was unable to prove it.}
-\alseealso{\alexp{rank},\alexp{span}}
-#endif
 	}
+	+++: Returns $[c_1,…,c_r]$ where $r$ is the rank of a and the span of $a$
+	+++: is generated by its columns $c_1,…,c_r$.
+	+++:
+	+++: See rank.
 	span: M -> A I;
-#if ALDOC
-\alpage{span}
-\Usage{\name~a}
-\Signature{M}{\altype{Array} \altype{MachineInteger}}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns $[c_1,\dots,c_r]$ where $r$ is the rank of {\em a}
-and the span of $a$ is generated by its columns $c_1,\dots,c_r$.}
-\alseealso{\alexp{rank}}
-#endif
 	if R has IntegralDomain then {
+		+++: Returns $(w, m, [d_1,…,d_n])$ such that the columns of $w$ form a basis
+		+++: of the kernel of $a$ and
+		+++:
+		+++: $$
+		+++: a m = b \pmatrix{
+		+++: d_1 &     &        & \cr
+		+++:     & d_2 &        & \cr
+		+++:     &     & \ddots & \cr
+		+++:     &     &        & d_n \cr
+		+++: }\,.
+		+++: $$
+		+++:
+		+++: For each $i$, $d_i ≠ 0$ if and only if the system $a x = \sth{i}$
+		+++: column of $b$ has a solution, which is then $d_i^{-1}$ times the
+		+++: $\sth{i}$ column of $m$. When $R$ is a Field, then
+		+++: $d_i ∈ \{0,1\}$ for $1 ≤ i ≤ n$, so the general solution of
+		+++: $a x = b$ when $R$ is a Field and all the $d_i$'s are nonzero is
+		+++: $x = m + \sum_j r_j w_j$ where $w_j$ is the $\sth{j}$ column of
+		+++: $w$.
+		+++:
+		+++: See kernel,particularSolution.
 		solve: (M, M) -> (M, M, V R);
-#if ALDOC
-\alpage{solve}
-\Usage{\name(a, b)}
-\Signature{(M, M)}{(M, M, \altype{Vector} R)}
-\Params{ {\em a, b} & M & Matrices\\ }
-\Retval{ Returns $(w, m, [d_1,\dots,d_n])$ such that the columns
-of $w$ form a basis of the kernel of $a$ and
-$$
-a m = b \pmatrix{
-d_1 &     &        & \cr
-    & d_2 &        & \cr
-    &     & \ddots & \cr
-    &     &        & d_n \cr
-}\,.
-$$
-}
-\Remarks{For each $i$, $d_i \ne 0$ if and only if the system
-$a x = \sth{i}$ column of $b$ has a solution, which is then $d_i^{-1}$
-times the $\sth{i}$ column of $m$.
-When $R$ is a \altype{Field}, then $d_i \in \{0,1\}$ for $1 \le i \le n$,
-so the general solution of $a x = b$ when $R$ is a \altype{Field} and all
-the $d_i$'s are nonzero is $x = m + \sum_j r_j w_j$ where $w_j$ is the
-$\sth{j}$ column of $w$.}
-\alseealso{\alexp{kernel},\alexp{particularSolution}}
-#endif
+		+++: Returns $(ker?, m)$ such that the columns of $m$, which are always linearly
+		+++: independent over R, generate a subspace of the kernel of $a$, and generate the
+		+++: full kernel if $ker?$ is true.
+		+++:
+		+++: $m$ can also happen to generate the full kernel of $a$ when $ker?$ is
+		+++: false, but the algorithm was unable to prove it.
+		+++:
+		+++: See kernel.
 		subKernel: M -> (B, M);
-#if ALDOC
-\alpage{subKernel}
-\Usage{\name~a}
-\Signature{M}{(\altype{Boolean}, M)}
-\Params{ {\em a} & M & A matrix\\ }
-\Retval{ Returns $(ker?, m)$ such that the columns of $m$, which are always
-linearly independent over R, generate a subspace of the kernel of $a$,
-and generate the full kernel if $ker?$ is \true.}
-\Remarks{$m$ can also happen to generate the full kernel of $a$ when $ker?$ is
-\false, but the algorithm was unable to prove it.}
-\alseealso{\alexp{kernel}}
-#endif
 	}
 } == add {
 	local gcd?:Boolean	== R has GcdDomain;

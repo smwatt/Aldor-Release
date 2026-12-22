@@ -27,6 +27,63 @@ testCCode(void)
 {
         CCode   cco, cco1, ccov[11], ccouu[10], ccovv[10];
 
+        /* A generated statement list must survive the historical 16-bit
+         * boundary, including copying and actual C printing. Keep the
+         * existing self-test stdout golden unchanged. */
+        const int statementCounts[] = {65535, 65536, 65537};
+        for (int count : statementCounts) {
+                CCode many = ccoNewNode(CCO_Many, count);
+                if (ccoArgc(many) != (Length) count)
+                        bug("large C statement list arity");
+                for (int i = 0; i < count; ++i)
+                        ccoArgv(many)[i] = ccoStat(ccoIntOf((long) i));
+                CCode copy = ccoCopy(many);
+                if (ccoArgc(copy) != (Length) count)
+                        bug("large C statement list copy arity");
+                FILE *sink = tmpfile();
+                if (!sink)
+                        bug("large C statement list sink");
+                ccoPrint(sink, copy, CCOM_StandardC);
+                rewind(sink);
+                int statements = 0, ch;
+                while ((ch = fgetc(sink)) != EOF)
+                        if (ch == ';')
+                                ++statements;
+                if (ferror(sink) || statements != count)
+                        bug("large C statement list output");
+                if (fclose(sink))
+                        bug("large C statement list close");
+                ccoFree(copy);
+                ccoFree(many);
+        }
+
+        /* A valid declaration may exceed the old fixed 100000-byte printer
+         * buffer. Check the real printer without changing its stdout golden. */
+        {
+                const int size = 120001;
+                MutString name = strAlloc(size);
+                FILE     *sink = tmpfile();
+                if (!sink)
+                        bug("large C declaration sink");
+                memset(name, 'x', size);
+                name[size] = 0;
+                CCode large = ccoDecl(ccoInt(), ccoIdOf(name));
+                ccoPrint(sink, large, CCOM_StandardC);
+                long length = ftell(sink);
+                if (length <= size)
+                        bug("large C declaration length");
+                rewind(sink);
+                MutString output = strAlloc(length);
+                if (fread(output, 1, length, sink) != (size_t) length ||
+                    !strstr(output, name) || output[length - 1] != '\n')
+                        bug("large C declaration output");
+                if (fclose(sink))
+                        bug("large C declaration close");
+                strFree(output);
+                strFree(name);
+                ccoFree(large);
+        }
+
         printf("Parenthesization: \n");
         cco = ccoAsst(
                 ccoStarAsst(

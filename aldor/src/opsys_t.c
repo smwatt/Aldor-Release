@@ -80,7 +80,8 @@ testOpsys(void)
         for (i = 0; i < NALLOC; i++) {
                 n = NALLOC - i;
                 allocv[i] = osAlloc(&n);
-                if (!allocv[i]) exitFailure();
+                if (!allocv[i])
+                        exitFailure();
         }
         for (i = 0; i < NALLOC; i++)
                 osFree(allocv[i]);
@@ -90,7 +91,8 @@ testOpsys(void)
         for (i = 0; i < NALLOC; i++) {
                 n = i + 1;
                 allocv[i] = osAlloc(&n);
-                if (!allocv[i]) exitFailure();
+                if (!allocv[i])
+                        exitFailure();
         }
         for (i = 0; i < NALLOC; i += 2) {
                 osFree(allocv[i]);

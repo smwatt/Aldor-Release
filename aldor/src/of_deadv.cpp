@@ -35,6 +35,7 @@
 # include "axlphase.h"
 # include "gf_rtime.h"
 # include "optfoam.h"
+#include <vector>
 
 bool    dvDebug         = false;
 
@@ -72,7 +73,7 @@ local Foam      dvRenumberExpr          (Foam expr);
 local Foam      dvReplaceAssignment     (Foam lhs, Foam rhs, Foam ass);
 local void      dvElimUnusedFormats     (Foam unit);
 local void      dvRemoveNops            (Foam ufoam);
-local void      dvRemoveSeqNops         (Foam seq);
+local bool      dvRemoveSeqNops         (Foam *seq);
 
 bool dvChanged;
 
@@ -158,6 +159,13 @@ dvSetupUnit(Foam unit)
                 stoAlloc(OB_Other, nFormats*sizeof(DvUsage));
 
         for(i=0; i<nFormats; i++) dvFormatUsage[i] = dvMakeUsageVec(argv[i]);
+
+        // Trailing layouts include a mandatory header-count declaration.
+        // Keep their descriptors intact even after the last allocation/use is
+        // eliminated; readers and backends cannot consume an empty TR layout.
+        for (i=0; i<nFormats; ++i)
+                if (argv[i]->foamDDecl.usage == FOAM_DDecl_TrailingArray)
+                        dvMarkWholeFormat(i);
 
         dvKillEnsures = (bool*) stoAlloc(OB_Other,
                                  sizeof(bool)*foamArgc(unit->foamUnit.defs));
@@ -268,6 +276,12 @@ dvMarkProgUsage(int idx, Foam prog)
         dvLocals = dvMakeUsageVec(prog->foamProg.locals);
         foamOptInfo(prog)->localUsage = dvLocals;
         dvDEnv = prog->foamProg.levels;
+        /* Entry bindings are observable even when all value accesses are
+         * through lexical cells rather than FOAM_Fluid expressions. */
+        for (int i = 0; i < foamArgc(prog->foamProg.fluids); ++i)
+                dvMarkFormat(fluidsSlot,
+                             prog->foamProg.fluids->foamDFluid.argv[i],
+                             DV_Used);
 
         /* Mark the whole return format if a prog return multiple values */
         if (prog->foamProg.retType == FOAM_NOp && prog->foamProg.format!=0)
@@ -376,7 +390,7 @@ dvMarkExprUsage(Foam expr)
                   case FOAM_Proto_Fortran:      /*FALLTHROUGH*/
                   case FOAM_Proto_C:            /*FALLTHROUGH*/
                   case FOAM_Proto_Other:        /*FALLTHROUGH*/
-                        /*
+                          /*
                          * Plain Foreign functions now carry a CSig format
                          * so generated C can emit a complete prototype.
                          * Keep that signature alive exactly as for Foreign C.
@@ -517,7 +531,14 @@ dvHasSideEffect1(Foam expr)
                 }
                 break;
           case FOAM_BCall:
-                if (foamBValInfo(expr->foamBCall.op).hasSideFx) {
+                if (foamIsNewBuiltin(expr)) {
+                        if (foamBuiltinMustEvaluate(expr)) dvHasSdEfx = true;
+                        break;
+                }
+                // Historical family-zero metadata only.
+                if (expr->foamBCall.op < FOAM_BVAL_START ||
+                    expr->foamBCall.op >= FOAM_BVAL_LIMIT ||
+                    foamBValInfo(expr->foamBCall.op).hasSideFx) {
                         dvHasSdEfx = true;
                         return;
                 }
@@ -849,6 +870,9 @@ dvRenumberProg(Foam prog)
         optResetDeadvPending(prog);
 
         seq = prog->foamProg.body;
+        for (i = 0; i < foamArgc(prog->foamProg.fluids); ++i)
+                prog->foamProg.fluids->foamDFluid.argv[i] =
+                        dvNewIndex(fluidsSlot, prog->foamProg.fluids->foamDFluid.argv[i]);
 
         for (i=0; i<foamArgc(seq); i++) {
                 Foam newStmt, stmt = seq->foamSeq.argv[i];
@@ -953,6 +977,9 @@ dvRenumberExpr(Foam expr)
                 expr->foamEElt.lex =
                         dvNewIndex(expr->foamEElt.env, expr->foamEElt.lex);
                 break;
+          case FOAM_Fluid:
+                expr->foamFluid.index = dvNewIndex(fluidsSlot, expr->foamFluid.index);
+                break;
           case FOAM_Glo:
                 expr->foamGlo.index = dvNewIndex(globalsSlot, expr->foamGlo.index);
                 break;
@@ -1055,7 +1082,12 @@ dvRemoveNops(Foam unit)
                 if (foamTag(argv[i]) == FOAM_Def &&
                     foamTag(argv[i]->foamDef.rhs) == FOAM_Prog) {
                         Foam    prog = argv[i]->foamDef.rhs;
-                        dvRemoveSeqNops(prog->foamProg.body);
+                        if (dvRemoveSeqNops(&prog->foamProg.body)) {
+                                optSetCsePending(prog);
+                                optSetJFlowPending(prog);
+                                optSetCPropPending(prog);
+                                optSetPeepPending(prog);
+                        }
                 }
         }
 }
@@ -1063,36 +1095,67 @@ dvRemoveNops(Foam unit)
 /*
  * Remove the FOAM_NOps from a body of a function.
  */
+// Remove a discarded pure shell, keeping observable children in encoded FOAM
+// evaluation order. Raw records, casts, allocations and unknown operations keep
+// the existing conservative path; no size/purity-name inference is made here.
 local void
-dvRemoveSeqNops(Foam seq)
+dvDiscardInto(Foam value, StoRootVector<Foam> &statements)
 {
-        int     i, j;
+        int tag=foamTag(value);
+        if(tag==FOAM_Loc || tag==FOAM_Par || tag==FOAM_Lex || tag==FOAM_Glo) return;
+        bool shell=tag==FOAM_NonAssoc || tag==FOAM_AElt || tag==FOAM_RElt || tag==FOAM_Values;
+        if(tag==FOAM_BCall && foamIsNewBuiltin(value) && !foamBuiltinMustEvaluate(value))
+                shell=true;
+        if(shell) {
+                foamIter(value, arg, { dvDiscardInto(*arg, statements); });
+                return;
+        }
+        if(foamHasSideEffect(value) || foamIsControlFlow(value) || foamPure(value))
+                statements.push_back(value);
+}
 
-        assert (foamTag(seq) == FOAM_Seq);
-
-        for(j = i = 0; i < foamArgc(seq); i++) {
-                Foam    foam = seq->foamSeq.argv[i];
-
-                /*
-                 * A variable reference used as a complete statement has no
-                 * effect.  In particular, do not let reaching-definition or
-                 * other phase metadata in foamHdr.info make (Loc n), (Par n),
-                 * (Lex n), or (Glo n) survive as a C expression statement.
-                 * Preserve the historical rule unchanged for every other
-                 * FOAM form.
-                 */
-                if (foamTag(foam) == FOAM_Loc ||
-                    foamTag(foam) == FOAM_Par ||
-                    foamTag(foam) == FOAM_Lex ||
-                    foamTag(foam) == FOAM_Glo)
-                        continue;
-
-                if (foamHasSideEffect(foam) || foamIsControlFlow(foam) ||
-                    foamPure(foam)) {
-                        if (i != j)
-                                seq->foamSeq.argv[j] = seq->foamSeq.argv[i];
-                        j++;
+local bool
+dvRemoveSeqNops(Foam *slot)
+{
+        Foam seq=*slot;
+        assert(foamTag(seq)==FOAM_Seq);
+        // The usual statement-only body needs no allocation or copying.
+        bool revise=false;
+        for(int i=0;i<foamArgc(seq);++i) {
+                Foam f = seq->foamSeq.argv[i];
+                int  tag = foamTag(f);
+                if(tag==FOAM_NonAssoc || tag==FOAM_AElt || tag==FOAM_RElt || tag==FOAM_Values ||
+                   (tag==FOAM_BCall && foamIsNewBuiltin(f) && !foamBuiltinMustEvaluate(f)) ||
+                   tag==FOAM_Loc || tag==FOAM_Par || tag==FOAM_Lex || tag==FOAM_Glo ||
+                   !(foamHasSideEffect(f) || foamIsControlFlow(f) || foamPure(f))) {
+                        revise = true;
+                        break;
                 }
         }
-        foamArgc(seq) = j;
+        if(!revise) return false;
+        StoRootVector<Foam> statements;
+        statements.reserve(foamArgc(seq));
+        for (int i = 0; i < foamArgc(seq); ++i)
+                dvDiscardInto(seq->foamSeq.argv[i], statements);
+        bool changed=statements.size()!=unsigned(foamArgc(seq));
+        if(!changed) for(unsigned i=0;i<statements.size();++i)
+                        if (statements[i] != seq->foamSeq.argv[i]) {
+                                changed = true;
+                                break;
+                        }
+        if(!changed) return false;
+        if(statements.size()<=unsigned(foamArgc(seq))) {
+                for (unsigned i = 0; i < statements.size(); ++i)
+                        seq->foamSeq.argv[i] = statements[i];
+                foamArgc(seq)=statements.size();
+        }
+        else {
+                Foam result = foamNewEmpty(FOAM_Seq, statements.size());
+                foamPos(result) = foamPos(seq);
+                for (unsigned i = 0; i < statements.size(); ++i)
+                        result->foamSeq.argv[i] = statements[i];
+                foamFreeNode(seq);
+                *slot = result;
+        }
+        return true;
 }

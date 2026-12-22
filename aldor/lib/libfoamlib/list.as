@@ -14,6 +14,7 @@
 ---- Copyright (C) 1990-2026 Stephen M. Watt.
 
 #include "foamlib.as"
+#include "foamcount.as"
 
 define ListCategory(S: Type): Category
 == Join(FiniteLinearAggregate S, Conditional) with {
@@ -138,7 +139,11 @@ List(S: Type): ListCategory S with == FakedConditionalOperations S add {
         rec(x: %): R == value rep x;
 
         empty?(l: %): Boolean  == nil? rep l;
-        #(l: %): SingleInteger == { n:=0; for i in l repeat n:=n+1; n }
+        #(l: %): SingleInteger == {
+                rtLengthCount: RtCount := rtCountZero;
+                for i in l repeat rtLengthCount := rtCountNext(rtLengthCount);
+                rtCountInteger(rtLengthCount)
+        }
         nil: %     == per nilptr;
         empty():%  == nil;
         cons(a: S, l: %): % == per recptr [a, rep l];

@@ -8,9 +8,14 @@
 # include "axlobs.h"
 #ifdef __cplusplus
 # include <cstddef>
+# include <span>
 # include <type_traits>
 class Doc {
 public:
+        struct Part {
+                std::size_t begin, end;
+                bool interpreted;
+        };
         Doc() = default;
         constexpr Doc(std::nullptr_t) noexcept : rep_(nullptr) {}
         static Doc fromString(String);
@@ -25,6 +30,7 @@ public:
         String string() const noexcept;
         Length length() const noexcept;
         Hash hash() const noexcept;
+        std::span<const Part> parts() const noexcept;
         void * asPointer() const noexcept { return reinterpret_cast<void *>(rep_); }
         AInt packed() const noexcept { return reinterpret_cast<AInt>(rep_); }
         Doc copy() const;
@@ -41,14 +47,20 @@ public:
 private:
         struct Rep;
         explicit constexpr Doc(Rep *rep) noexcept : rep_(rep) {}
-        static Doc createEmpty(Length);
+        static Doc createEmpty(Length, Length = 0);
         static Doc makeNone();
         Rep *rep_;
 };
 static_assert(sizeof(Doc) == sizeof(void *));
 static_assert(std::is_trivially_copyable_v<Doc>);
 #else
-struct doc { bool hasCorpus; AInt hash; MutStringList lines; MutString corpus; Length cc; };
+struct doc {
+        bool          hasCorpus;
+        AInt          hash;
+        MutStringList lines;
+        MutString     corpus;
+        Length        cc, partc;
+};
 typedef struct doc *Doc;
 #define docDone(doc) ((doc)->hasCorpus)
 #define docLines(doc) ((doc)->lines)

@@ -412,6 +412,19 @@ symeTop(Syme syme)
                 listMemq<StabLevel>(stabFile(), symeDefLevel(syme));
 }
 
+// Standalone bootstrap sources predate Machine and deliberately declare the
+// historical machine names as file exports. Preserve that explicit interface;
+// a same-named type inside an unrelated domain is not a primitive declaration.
+bool
+symeLegacyMachineDeclaration(Syme syme)
+{
+        if (!symeIsExport(syme) || !(symeTop(syme) || symeIsTop(syme))) return false;
+        Symbol id=symeId(syme);
+        return id==ssymBool || id==ssymByte || id==ssymHInt || id==ssymSInt ||
+               id==ssymBInt || id==ssymChar || id==ssymSFlo || id==ssymDFlo ||
+               id==ssymNil || id==ssymPtr || id==ssymArr;
+}
+
 Hash
 symeNameCode(Syme syme)
 {
@@ -541,6 +554,7 @@ symeAddCondition(Syme syme, Sefo cond, bool pos)
                 while (i > 0) {
                         symeAddCondition(syme, abArgv(cond)[--i], pos);
                 }
+                return syme;
         }
         else
                 l = listCons<Sefo>(cond, l);
@@ -847,7 +861,7 @@ symeNewArchive(Symbol id, TForm type, StabLevel level, Archive ar)
 }
 
 Syme
-symeNewBuiltin(Symbol id, TForm type, StabLevel level, FoamBValTag bval)
+symeNewBuiltin(Symbol id, TForm type, StabLevel level, AInt bval)
 {
         Syme    syme = symeNew(SYME_Builtin, id, type, level);
         symeSetBuiltin(syme, bval);
@@ -1694,7 +1708,7 @@ int symeShowFullyToFile(FILE *file, Syme s)
 #endif
 
         cc += fprintf(file, "   %s %-9s   %s %s\n",
-                "foam kind ..........", (symeFoamKind(s) < FOAM_LIMIT) ?
+                "foam kind ..........", (symeFoamKind(s) != FOAM_LIMIT && symeFoamKind(s) < FOAM_TAG_LIMIT) ?
                         foamInfo(symeFoamKind(s)).str : "(unset)",
                 "extension ..........", symeExtension(s) ? "yes" : "no");
         return cc;
@@ -1783,4 +1797,6 @@ struct symeFieldInfo symeFieldInfo[] = {
         { SYFI_HashNum,         "hashNum",      (AInt) (int)       0 },
         { SYFI_ExtraBits,       "extraBits",    (AInt) (int)       0 },
         { SYFI_ExtendNo,        "extendNo",     (AInt) (int)       0 },
+        { SYFI_DataCarrier,     "dataCarrier",  (AInt) FOAM_LIMIT },
+        { SYFI_DataValueABI,    "dataValueABI", (AInt) 0 },
 };

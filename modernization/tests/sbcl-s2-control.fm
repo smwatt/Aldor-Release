@@ -1,0 +1,9 @@
+(Unit (DFmt
+ (DDecl Globals (GDecl Clos "smoke" -1 4 0 Init) (GDecl SInt "answer" -1 4 0 Foam) )
+ (DDecl Consts (Decl Prog "smoke" -1 4) )
+ (DDecl LocalEnv) (DDecl Fluids) (DDecl LocalEnv) )
+ (DDef (Def (Const 0) (Prog 0 112 NOp 0 8192 0 0 0
+  (DDecl Params) (DDecl Locals (Decl Bool "false" -1 4) (Decl Bool "true" -1 4) (Decl SInt "count" -1 4)) (DFluid) (DEnv 4)
+  (Seq (Set (Loc 0) (Bool 0)) (Set (Loc 1) (Bool 1)) (Set (Loc 2) (SInt 0)) (Label 0) (Set (Loc 2) (BCall SIntPlus (Loc 2) (SInt 1))) (If (BCall SIntLT (Loc 2) (SInt 4)) 0) (If (Loc 0) 1) (Goto 2) (Label 1) (BCall Halt (SInt 104)) (Label 2) (If (BCall SIntEQ (Loc 2) (SInt 4)) 100) (BCall Halt (SInt 104)) (Label 100) (If (BCall BoolEQ (Loc 0) (Bool 0)) 101) (BCall Halt (SInt 104)) (Label 101) (If (BCall BoolEQ (Loc 1) (Bool 1)) 102) (BCall Halt (SInt 104)) (Label 102) (If (BCall BoolNot (BCall BoolAnd (Loc 0) (Loc 1))) 103) (BCall Halt (SInt 104)) (Label 103) (If (BCall BoolOr (Loc 0) (Loc 1)) 104) (BCall Halt (SInt 104)) (Label 104) (If (BCall SIntEQ (Cast SInt (Loc 0)) (SInt 0)) 105) (BCall Halt (SInt 104)) (Label 105) (If (BCall SIntEQ (Cast SInt (Loc 1)) (SInt 1)) 106) (BCall Halt (SInt 104)) (Label 106) (If (BCall PtrIsNil (Nil)) 107) (BCall Halt (SInt 104)) (Label 107) (If (BCall PtrEQ (Nil) (BCall PtrNil)) 108) (BCall Halt (SInt 104)) (Label 108) (If (BCall BoolNot (Cast Bool (SInt 0))) 110) (BCall Halt (SInt 104)) (Label 110) (If (Cast Bool (SInt -1)) 111) (BCall Halt (SInt 104)) (Label 111) (Set (Glo 1) (SInt 42)) (Return (Values)))))
+
+ (Def (Glo 0) (Clos (Env 0) (Const 0))) (Def (Glo 1) (SInt 0)) ))
